@@ -78,6 +78,13 @@ List<SettingsModel> get dynSettings => [
     defaultVal: true,
     onChanged: (val) => ItemModulesModel.showDynInteraction = val,
   ),
+  const SwitchModel(
+    title: '隐藏 UP 主更新提示点',
+    subtitle: '关闭动态页 UP 主头像右上角及搜索列表中的更新蓝点',
+    leading: Icon(Icons.notifications_off_outlined),
+    setKey: SettingBoxKey.hideUpUpdateBadge,
+    defaultVal: false,
+  ),
 ];
 
 void _showDynDialog(BuildContext context) {
