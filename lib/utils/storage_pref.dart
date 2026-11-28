@@ -747,6 +747,9 @@ _setting.get(SettingBoxKey.appIconAlias, defaultValue: 'LauncherDefault');
     defaultValue: false,
   );
 
+  static bool get hideUpUpdateBadge =>
+      _setting.get(SettingBoxKey.hideUpUpdateBadge, defaultValue: false);
+
   static bool get enableShowDanmaku =>
       _setting.get(SettingBoxKey.enableShowDanmaku, defaultValue: true);
 
