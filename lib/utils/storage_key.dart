@@ -244,6 +244,7 @@ abstract final class SettingBoxKey {
       dynamicsWaterfallFlow = 'dynamicsWaterfallFlow',
       upPanelPosition = 'upPanelPosition',
       dynamicsShowAllFollowedUp = 'dynamicsShowAllFollowedUp',
+      hideUpUpdateBadge = 'hideUpUpdateBadge',
       useSideBar = 'useSideBar',
       hideSideBarLabel = 'hideSideBarLabel',
       enableMYBar = 'enableMYBar',
