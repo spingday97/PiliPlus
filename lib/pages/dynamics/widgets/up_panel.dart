@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/neu_style.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -185,7 +186,7 @@ class _UpPanelState extends State<UpPanel> {
             ),
           ],
         );
-      } else if (item.hasUpdate ?? false) {
+      } else if (!Pref.hideUpUpdateBadge && (item.hasUpdate ?? false)) {
         avatar = Stack(
           clipBehavior: .none,
           children: [
