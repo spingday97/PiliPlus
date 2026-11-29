@@ -750,6 +750,9 @@ _setting.get(SettingBoxKey.appIconAlias, defaultValue: 'LauncherDefault');
   static bool get hideUpUpdateBadge =>
       _setting.get(SettingBoxKey.hideUpUpdateBadge, defaultValue: false);
 
+  static int get mineHistoryCoverStyle =>
+      _setting.get(SettingBoxKey.mineHistoryCoverStyle, defaultValue: 1);
+
   static bool get enableShowDanmaku =>
       _setting.get(SettingBoxKey.enableShowDanmaku, defaultValue: true);
 
