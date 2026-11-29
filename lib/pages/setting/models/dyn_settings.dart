@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliPlus/models/dynamics/result.dart'
     show DynamicsDataModel, ItemModulesModel;
+import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -78,12 +79,17 @@ List<SettingsModel> get dynSettings => [
     defaultVal: true,
     onChanged: (val) => ItemModulesModel.showDynInteraction = val,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '隐藏 UP 主更新提示点',
     subtitle: '关闭动态页 UP 主头像右上角及搜索列表中的更新蓝点',
     leading: Icon(Icons.notifications_off_outlined),
     setKey: SettingBoxKey.hideUpUpdateBadge,
     defaultVal: false,
+    onChanged: (value) {
+      if (Get.isRegistered<DynamicsController>()) {
+        Get.find<DynamicsController>().hideUpUpdateBadge.value = value;
+      }
+    },
   ),
 ];
 
