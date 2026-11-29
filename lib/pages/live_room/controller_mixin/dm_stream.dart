@@ -9,7 +9,24 @@ mixin _LiveDMStreamMixin
         _LiveBlockMixin {
   LiveMessageStream? _msgStream;
   LiveMessageStream? get msgStream => _msgStream;
-
+  final List<String> unknownCmdLogs = <String>[];
+  final Map<String, int> _unknownCmdCounts = <String, int>{};
+  static const Set<String> _ignoredNoisyCmds = {
+    'SEND_GIFT',
+    'COMBO_SEND',
+    'ENTRY_EFFECT',
+    'INTERACT_WORD',
+    'LIKE_INFO_V3_UPDATE',
+    'LIKE_INFO_V3_CLICK',
+    'HOT_RANK_CHANGED',
+    'HOT_RANK_CHANGED_V2',
+    'STOP_LIVE_ROOM_LIST',
+    'NOTICE_MSG',
+    'ROOM_REAL_TIME_MESSAGE_UPDATE',
+    'POPULAR_RANK_CHANGED',
+    'AREA_RANK_CHANGED',
+  };
+            
   static final Map<String, dynamic> _emoteImgCache = <String, dynamic>{};
   static final Map<String, Future<dynamic>> _emotePending =
       <String, Future<dynamic>>{};
@@ -261,6 +278,28 @@ mixin _LiveDMStreamMixin
             }
           }
           break;
+          default:
+              final cmdStr = obj['cmd']?.toString() ?? 'NULL';
+              if (!_ignoredNoisyCmds.contains(cmdStr)) {
+                  final count = _unknownCmdCounts[cmdStr] ?? 0;
+            _unknownCmdCounts[cmdStr] = count + 1;
+            final raw = Utils.jsonEncoder.convert(obj);
+            final lower = raw.toLowerCase();
+            final isInteresting = lower.contains('sub') ||
+                lower.contains('caption') ||
+                lower.contains('trans') ||
+                lower.contains('voice') ||
+                lower.contains('asr') ||
+                lower.contains('ai');
+            if (isInteresting || count < 2) {
+              final snippet =
+                  raw.length > 800 ? raw.substring(0, 800) : raw;
+              unknownCmdLogs.add('[$cmdStr] $snippet');
+              if (unknownCmdLogs.length > 80) {
+                unknownCmdLogs.removeAt(0);
+              }
+            }
+              }
       }
     } catch (e, s) {
       if (kDebugMode) {
