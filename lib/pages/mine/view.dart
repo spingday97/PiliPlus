@@ -217,7 +217,419 @@ else
   }
 
   
-    Widget _buildBentoGrid(ThemeData theme) { final isDark = theme.brightness == Brightness.dark; final cs = theme.colorScheme; final cardBg = isDark ? cs.surfaceContainer : Colors.white; final borderColor = cs.outlineVariant.withValues(alpha: isDark ? 0.32 : 0.45); final textColor = cs.onSurface; final historyAccent = cs.primary; final downloadAccent = isDark ? const Color(0xFF4FD1C5) : const Color(0xFF0D9488); final laterAccent = isDark ? const Color(0xFFF6AD55) : const Color(0xFFD97706); final subAccent = isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED); final settingAccent = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB); if (NeuStyle.enabled) { Widget neuTile(String title, IconData icon, Color accent, VoidCallback onTap) => Expanded(child: Container(height: 96, decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 12, offset: 5), clipBehavior: Clip.antiAlias, child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Container(width: 34, height: 34, decoration: BoxDecoration(color: accent.withValues(alpha: isDark ? 0.2 : 0.12), shape: BoxShape.circle), child: Icon(icon, color: accent, size: 19)), Text(title, style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.w600))])))))); return Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: Column(children: [Row(children: [Expanded(child: Container(height: 96, decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 12, offset: 5), clipBehavior: Clip.antiAlias, child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => Get.toNamed('/history'), child: Obx(() { final item = controller.latestHistory.value; final progress = item?.progress ?? 0; final duration = item?.duration ?? 0; final ratio = item == null ? 0.0 : (progress == -1 ? 1.0 : (duration > 0 ? (progress / duration).clamp(0.05, 1.0) : 0.0)); final coverStyle = controller.historyCoverStyle.value; final coverUrl = item?.cover ?? (item?.covers?.isNotEmpty == true ? item!.covers!.first : null); final showBgCover = coverStyle == 1 && coverUrl != null && coverUrl.isNotEmpty; final showThumbCover = coverStyle == 2 && coverUrl != null && coverUrl.isNotEmpty; final content = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Row(children: [Icon(Icons.history_rounded, color: showBgCover ? Colors.white : historyAccent, size: 20), const SizedBox(width: 8), Text('观看历史', style: TextStyle(color: showBgCover ? Colors.white : textColor, fontSize: 15, fontWeight: FontWeight.w600)), if (showThumbCover) ...[const Spacer(), ClipRRect(borderRadius: BorderRadius.circular(8), child: NetworkImgLayer(src: coverUrl!, width: 44, height: 28))]]), Text(item != null ? (item.title ?? '') : '暂无最近播放', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: showBgCover ? Colors.white.withValues(alpha: 0.88) : cs.onSurfaceVariant, fontSize: 11)), Container(decoration: showBgCover ? null : NeuStyle.inset(isDark: isDark, radius: 6), child: ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: ratio, minHeight: 4, backgroundColor: showBgCover ? Colors.white.withValues(alpha: 0.24) : cs.surfaceContainerHighest, valueColor: AlwaysStoppedAnimation<Color>(showBgCover ? Colors.white : historyAccent))))]); if (showBgCover) { return Stack(fit: StackFit.expand, children: [Positioned.fill(child: NetworkImgLayer(src: coverUrl!, width: 320, height: 180)), Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.25), Colors.black.withValues(alpha: 0.72)])))), Padding(padding: const EdgeInsets.all(14), child: content)]); } return Padding(padding: const EdgeInsets.all(14), child: content); })))), const SizedBox(width: 10), neuTile('我的下载', Icons.download_rounded, downloadAccent, () => Get.toNamed('/download'))]), const SizedBox(height: 10), Row(children: [neuTile('稍后再看', Icons.watch_later_outlined, laterAccent, () => Get.toNamed('/later')), const SizedBox(width: 10), neuTile('系统设置', Icons.settings_outlined, settingAccent, () => Get.toNamed('/setting'))])])); } return Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), child: Column(children: [Row(children: [Expanded(flex: 5, child: Builder(builder: (_) { final card = InkWell(onTap: () => Get.toNamed('/history'), child: SizedBox(height: 152, child: Obx(() { final item = controller.latestHistory.value; final progress = item?.progress ?? 0; final duration = item?.duration ?? 0; final ratio = item == null ? 0.0 : (progress == -1 ? 1.0 : (duration > 0 ? (progress / duration).clamp(0.05, 1.0) : 0.0)); final coverStyle = controller.historyCoverStyle.value; final coverUrl = item?.cover ?? (item?.covers?.isNotEmpty == true ? item!.covers!.first : null); final showBgCover = coverStyle == 1 && coverUrl != null && coverUrl.isNotEmpty; final showThumbCover = coverStyle == 2 && coverUrl != null && coverUrl.isNotEmpty; final iconColor = showBgCover ? Colors.white : historyAccent; final content = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [Container(width: 38, height: 38, decoration: BoxDecoration(color: showBgCover ? Colors.white.withValues(alpha: 0.22) : historyAccent.withValues(alpha: isDark ? 0.2 : 0.12), shape: BoxShape.circle), child: Icon(Icons.history_rounded, color: iconColor, size: 22)), if (showThumbCover) ClipRRect(borderRadius: BorderRadius.circular(8), child: NetworkImgLayer(src: coverUrl!, width: 60, height: 38))]), const SizedBox(height: 10), Text('观看历史', style: TextStyle(color: showBgCover ? Colors.white : textColor, fontSize: 16, fontWeight: FontWeight.w600)), const SizedBox(height: 2), Text(item != null ? (item.title ?? '') : '暂无最近播放', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: showBgCover ? Colors.white.withValues(alpha: 0.88) : cs.onSurfaceVariant, fontSize: 11.5))]), NeuStyle.enabled && !showBgCover ? Container(decoration: NeuStyle.inset(isDark: isDark, radius: 6), child: ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: ratio, minHeight: 5, backgroundColor: cs.surfaceContainerHighest, valueColor: AlwaysStoppedAnimation<Color>(historyAccent)))) : ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: ratio, minHeight: 5, backgroundColor: showBgCover ? Colors.white.withValues(alpha: 0.24) : cs.surfaceContainerHighest, valueColor: AlwaysStoppedAnimation<Color>(iconColor)))]); if (showBgCover) { return Stack(fit: StackFit.expand, children: [Positioned.fill(child: NetworkImgLayer(src: coverUrl!, width: 320, height: 180)), Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.25), Colors.black.withValues(alpha: 0.72)])))), Padding(padding: const EdgeInsets.all(14), child: content)]); } return Padding(padding: const EdgeInsets.all(16), child: content); })); return NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: isDark, radius: 20, blur: 13, offset: 5.5), clipBehavior: Clip.antiAlias, child: Material(type: MaterialType.transparency, child: card)) : Material(color: cardBg, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: borderColor, width: 1)), clipBehavior: Clip.antiAlias, child: card); })), const SizedBox(width: 10), Expanded(flex: 6, child: Column(children: [SizedBox(height: 71, child: _buildBentoTile(title: '我的下载', icon: Icons.download_rounded, bgColor: cardBg, fgColor: textColor, borderColor: borderColor, accentColor: downloadAccent, isDark: isDark, onTap: () => Get.toNamed('/download'))), const SizedBox(height: 10), SizedBox(height: 71, child: _buildBentoTile(title: '稍后再看', icon: Icons.watch_later_outlined, bgColor: cardBg, fgColor: textColor, borderColor: borderColor, accentColor: laterAccent, isDark: isDark, onTap: () => Get.toNamed('/later')))]))]), const SizedBox(height: 10), Row(children: [Expanded(child: SizedBox(height: 68, child: _buildBentoTile(title: '我的订阅', icon: Icons.subscriptions_outlined, bgColor: cardBg, fgColor: textColor, borderColor: borderColor, accentColor: subAccent, isDark: isDark, onTap: () => Get.toNamed('/subscription')))), const SizedBox(width: 10), Expanded(child: SizedBox(height: 68, child: _buildBentoTile(title: '系统设置', icon: Icons.settings_outlined, bgColor: cardBg, fgColor: textColor, borderColor: borderColor, accentColor: settingAccent, isDark: isDark, onTap: () => Get.toNamed('/setting'))))])])); }
+    Widget _buildBentoGrid(ThemeData theme) {
+      final isDark = theme.brightness == Brightness.dark;
+    final cs = theme.colorScheme;
+    final cardBg = isDark ? cs.surfaceContainer : Colors.white;
+    final borderColor = cs.outlineVariant.withValues(alpha: isDark ? 0.32 : 0.45);
+    final textColor = cs.onSurface;
+    final historyAccent = cs.primary;
+    final downloadAccent = isDark ? const Color(0xFF4FD1C5) : const Color(0xFF0D9488);
+    final laterAccent = isDark ? const Color(0xFFF6AD55) : const Color(0xFFD97706);
+    final subAccent = isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
+    final settingAccent = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    if (NeuStyle.enabled) {
+      Widget neuTile(String title, IconData icon, Color accent, VoidCallback onTap) =>
+          Expanded(
+            child: Container(
+              height: 96,
+              decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 12, offset: 5),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: isDark ? 0.2 : 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(icon, color: accent, size: 19),
+                        ),
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 96,
+                    decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 12, offset: 5),
+                    clipBehavior: Clip.antiAlias,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: () => Get.toNamed('/history'),
+                        child: Obx(() {
+                          final item = controller.latestHistory.value;
+                          final progress = item?.progress ?? 0;
+                          final duration = item?.duration ?? 0;
+                          final ratio = item == null
+                              ? 0.0
+                              : (progress == -1
+                                  ? 1.0
+                                  : (duration > 0 ? (progress / duration).clamp(0.05, 1.0) : 0.0));
+                          final coverStyle = controller.historyCoverStyle.value;
+                          final coverUrl = item?.cover ?? (item?.covers?.isNotEmpty == true ? item!.covers!.first : null);
+                          final showBgCover = coverStyle == 1 && coverUrl != null && coverUrl.isNotEmpty;
+                          final showThumbCover = coverStyle == 2 && coverUrl != null && coverUrl.isNotEmpty;
+                          final content = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.history_rounded, color: showBgCover ? Colors.white : historyAccent, size: 20),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '观看历史',
+                                    style: TextStyle(
+                                      color: showBgCover ? Colors.white : textColor,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (showThumbCover) ...[
+                                    const Spacer(),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: NetworkImgLayer(src: coverUrl!, width: 44, height: 28),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              Text(
+                                item != null ? (item.title ?? '') : '暂无最近播放',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: showBgCover ? Colors.white.withValues(alpha: 0.88) : cs.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              Container(
+                                decoration: showBgCover ? null : NeuStyle.inset(isDark: isDark, radius: 6),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    value: ratio,
+                                    minHeight: 4,
+                                    backgroundColor: showBgCover ? Colors.white.withValues(alpha: 0.24) : cs.surfaceContainerHighest,
+                                    valueColor: AlwaysStoppedAnimation<Color>(showBgCover ? Colors.white : historyAccent),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                          if (showBgCover) {
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Positioned.fill(
+                                  child: NetworkImgLayer(src: coverUrl!, width: 320, height: 180),
+                                ),
+                                Positioned.fill(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.black.withValues(alpha: 0.25),
+                                          Colors.black.withValues(alpha: 0.72),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: content,
+                                ),
+                              ],
+                            );
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: content,
+                          );
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                neuTile('我的下载', Icons.download_rounded, downloadAccent, () => Get.toNamed('/download')),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                neuTile('稍后再看', Icons.watch_later_outlined, laterAccent, () => Get.toNamed('/later')),
+                const SizedBox(width: 10),
+                neuTile('系统设置', Icons.settings_outlined, settingAccent, () => Get.toNamed('/setting')),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: Builder(
+                  builder: (_) {
+                    final card = InkWell(
+                      onTap: () => Get.toNamed('/history'),
+                      child: SizedBox(
+                        height: 152,
+                        child: Obx(() {
+                          final item = controller.latestHistory.value;
+                          final progress = item?.progress ?? 0;
+                          final duration = item?.duration ?? 0;
+                          final ratio = item == null
+                              ? 0.0
+                              : (progress == -1
+                                  ? 1.0
+                                  : (duration > 0 ? (progress / duration).clamp(0.05, 1.0) : 0.0));
+                          final coverStyle = controller.historyCoverStyle.value;
+                          final coverUrl = item?.cover ?? (item?.covers?.isNotEmpty == true ? item!.covers!.first : null);
+                          final showBgCover = coverStyle == 1 && coverUrl != null && coverUrl.isNotEmpty;
+                          final showThumbCover = coverStyle == 2 && coverUrl != null && coverUrl.isNotEmpty;
+                          final iconColor = showBgCover ? Colors.white : historyAccent;
+                          final content = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: showBgCover
+                                              ? Colors.white.withValues(alpha: 0.22)
+                                              : historyAccent.withValues(alpha: isDark ? 0.2 : 0.12),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(Icons.history_rounded, color: iconColor, size: 22),
+                                      ),
+                                      if (showThumbCover)
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: NetworkImgLayer(src: coverUrl!, width: 60, height: 38),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    '观看历史',
+                                    style: TextStyle(
+                                      color: showBgCover ? Colors.white : textColor,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    item != null ? (item.title ?? '') : '暂无最近播放',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: showBgCover ? Colors.white.withValues(alpha: 0.88) : cs.onSurfaceVariant,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              NeuStyle.enabled && !showBgCover
+                                  ? Container(
+                                      decoration: NeuStyle.inset(isDark: isDark, radius: 6),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: LinearProgressIndicator(
+                                          value: ratio,
+                                          minHeight: 5,
+                                          backgroundColor: cs.surfaceContainerHighest,
+                                          valueColor: AlwaysStoppedAnimation<Color>(historyAccent),
+                                        ),
+                                      ),
+                                    )
+                                  : ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: LinearProgressIndicator(
+                                        value: ratio,
+                                        minHeight: 5,
+                                        backgroundColor: showBgCover ? Colors.white.withValues(alpha: 0.24) : cs.surfaceContainerHighest,
+                                        valueColor: AlwaysStoppedAnimation<Color>(iconColor),
+                                      ),
+                                    ),
+                            ],
+                          );
+                          if (showBgCover) {
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Positioned.fill(
+                                  child: NetworkImgLayer(src: coverUrl!, width: 320, height: 180),
+                                ),
+                                Positioned.fill(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.black.withValues(alpha: 0.25),
+                                          Colors.black.withValues(alpha: 0.72),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: content,
+                                ),
+                              ],
+                            );
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: content,
+                          );
+                        }),
+                      ),
+                    );
+                    return NeuStyle.enabled
+                        ? Container(
+                            decoration: NeuStyle.raised(isDark: isDark, radius: 20, blur: 13, offset: 5.5),
+                            clipBehavior: Clip.antiAlias,
+                            child: Material(type: MaterialType.transparency, child: card),
+                          )
+                        : Material(
+                            color: cardBg,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              side: BorderSide(color: borderColor, width: 1),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: card,
+                          );
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 6,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 71,
+                      child: _buildBentoTile(
+                        title: '我的下载',
+                        icon: Icons.download_rounded,
+                        bgColor: cardBg,
+                        fgColor: textColor,
+                        borderColor: borderColor,
+                        accentColor: downloadAccent,
+                        isDark: isDark,
+                        onTap: () => Get.toNamed('/download'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 71,
+                      child: _buildBentoTile(
+                        title: '稍后再看',
+                        icon: Icons.watch_later_outlined,
+                        bgColor: cardBg,
+                        fgColor: textColor,
+                        borderColor: borderColor,
+                        accentColor: laterAccent,
+                        isDark: isDark,
+                        onTap: () => Get.toNamed('/later'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 68,
+                            child: _buildBentoTile(
+                              title: '我的订阅',
+                              icon: Icons.subscriptions_outlined,
+                              bgColor: cardBg,
+                              fgColor: textColor,
+                              borderColor: borderColor,
+                              accentColor: subAccent,
+                              isDark: isDark,
+                              onTap: () => Get.toNamed('/subscription'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SizedBox(
+                            height: 68,
+                            child: _buildBentoTile(
+                              title: '系统设置',
+                              icon: Icons.settings_outlined,
+                              bgColor: cardBg,
+                              fgColor: textColor,
+                              borderColor: borderColor,
+                              accentColor: settingAccent,
+                              isDark: isDark,
+                              onTap: () => Get.toNamed('/setting'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildBentoTile({
     required String title,
