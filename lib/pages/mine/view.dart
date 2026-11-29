@@ -555,7 +555,7 @@ else
               ),
               const SizedBox(width: 10),
               Expanded(
-                flex: 6,
+                flex: 4,
                 child: Column(
                   children: [
                     SizedBox(
@@ -585,12 +585,17 @@ else
                         onTap: () => Get.toNamed('/later'),
                       ),
                     ),
+                  ],
+                ),
+              ),
+            ],
+          ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
                           child: SizedBox(
-                            height: 68,
+                            height: 60,
                             child: _buildBentoTile(
                               title: '我的订阅',
                               icon: Icons.subscriptions_outlined,
@@ -606,7 +611,7 @@ else
                         const SizedBox(width: 10),
                         Expanded(
                           child: SizedBox(
-                            height: 68,
+                            height: 60,
                             child: _buildBentoTile(
                               title: '系统设置',
                               icon: Icons.settings_outlined,
@@ -621,11 +626,6 @@ else
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
