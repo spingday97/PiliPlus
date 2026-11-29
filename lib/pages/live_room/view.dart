@@ -588,6 +588,40 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     }
   }
 
+  void _showCmdDebugDialog() {
+    final logs = liveController.unknownCmdLogs.reversed.join('\n\n');
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('CMD 抓包日志'),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            logs.isEmpty ? '暂未捕获到未知 CMD，请在直播间观看几秒后再查看' : logs,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              liveController.unknownCmdLogs.clear();
+              Get.back();
+            },
+            child: const Text('清空'),
+          ),
+          TextButton(
+            onPressed: () {
+              Utils.copyText(logs);
+            },
+            child: const Text('复制全部'),
+          ),
+          TextButton(
+            onPressed: Get.back,
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+            
   PreferredSizeWidget _buildAppBar(bool isFullScreen) {
     return AppBar(
       primary: !plPlayerController.removeSafeArea,
@@ -763,6 +797,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                     ],
                   ),
                 ),
+            PopupMenuItem(onTap: _showCmdDebugDialog, child: const Text('CMD 抓包日志')),
             ];
           },
         ),
