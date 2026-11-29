@@ -32,7 +32,7 @@ late final List<DynamicsTabType> tabs;
   late int hostMid = -1, currentMid = -1;
   late bool showLiveUp = Pref.expandDynLivePanel;
   late final _showAllUp = Pref.dynamicsShowAllFollowedUp;
-
+  final RxBool hideUpUpdateBadge = Pref.hideUpUpdateBadge.obs;
   final upPanelPosition = Pref.upPanelPosition;
 
   @override
