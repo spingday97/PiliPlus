@@ -390,6 +390,32 @@ List<SettingsModel> get styleSettings => _prioritizeStyle([
     subtitle: '删除或调换动态标签页',
     leading: const Icon(Icons.toc_outlined),
   ),
+  NormalModel(
+    title: '我的页观看历史封面',
+    leading: const Icon(Icons.photo_outlined),
+    getSubtitle: () => switch (Pref.mineHistoryCoverStyle) {
+      1 => '当前：背景底图',
+      2 => '当前：小缩略图',
+      _ => '当前：关闭',
+    },
+    onTap: (context, setState) async {
+      final res = await showDialog<int>(
+        context: context,
+        builder: (context) => SelectDialog<int>(
+          title: '我的页观看历史封面',
+          value: Pref.mineHistoryCoverStyle,
+          values: const [(0, '关闭'), (1, '背景底图'), (2, '小缩略图')],
+        ),
+      );
+      if (res != null) {
+        GStorage.setting.put(SettingBoxKey.mineHistoryCoverStyle, res);
+        if (Get.isRegistered<MineController>()) {
+          Get.find<MineController>().historyCoverStyle.value = res;
+        }
+        setState();
+      }
+    },
+  ),
  PopupModel<_UiStyle>(
      title: '界面风格',
      leading: const Icon(Icons.style_outlined),
