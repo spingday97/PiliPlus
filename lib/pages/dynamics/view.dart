@@ -677,7 +677,7 @@ class _SearchUpBottomSheetState extends State<_SearchUpBottomSheet> {
                                     ),
                                   ),
                                 ),
-                              ] else if (entry.hasUpdate) ...[
+                              ] else if (!Pref.hideUpUpdateBadge && entry.hasUpdate) ...[
                                 const SizedBox(width: 8),
                                 Container(
                                   width: 7,
