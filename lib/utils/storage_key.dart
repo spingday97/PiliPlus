@@ -245,6 +245,7 @@ abstract final class SettingBoxKey {
       upPanelPosition = 'upPanelPosition',
       dynamicsShowAllFollowedUp = 'dynamicsShowAllFollowedUp',
       hideUpUpdateBadge = 'hideUpUpdateBadge',
+      mineHistoryCoverStyle = 'mineHistoryCoverStyle',
       useSideBar = 'useSideBar',
       hideSideBarLabel = 'hideSideBarLabel',
       enableMYBar = 'enableMYBar',
