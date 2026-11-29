@@ -186,21 +186,25 @@ class _UpPanelState extends State<UpPanel> {
             ),
           ],
         );
-      } else if (!Pref.hideUpUpdateBadge && (item.hasUpdate ?? false)) {
-        avatar = Stack(
-          clipBehavior: .none,
-          children: [
-            avatar,
-            Positioned(
-              top: 0,
-              right: 4,
-              child: Badge(
-                smallSize: 8,
-                backgroundColor: theme.colorScheme.primary,
+      } else if (item.hasUpdate ?? false) {
+        final rawAvatar = avatar;
+        avatar = Obx(() {
+          if (controller.hideUpUpdateBadge.value) return rawAvatar;
+          return Stack(
+            clipBehavior: .none,
+            children: [
+              rawAvatar,
+              Positioned(
+                top: 0,
+                right: 4,
+                child: Badge(
+                  smallSize: 8,
+                  backgroundColor: theme.colorScheme.primary,
+                ),
               ),
-            ),
-          ],
-        );
+            ],
+          );
+        });
       }
     }
 
