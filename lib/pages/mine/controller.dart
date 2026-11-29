@@ -39,6 +39,7 @@ class MineController extends GetxController with AccountMixin {
   // 用户状态 动态、关注、粉丝
   final Rx<UserStat> userStat = const UserStat().obs;
   final Rxn<HistoryItemModel> latestHistory = Rxn<HistoryItemModel>();
+  final RxInt historyCoverStyle = Pref.mineHistoryCoverStyle.obs;
 
   final Rx<ThemeType> themeType = Pref.themeType.obs;
 
