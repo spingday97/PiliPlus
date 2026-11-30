@@ -10,6 +10,7 @@ mixin _LiveDMStreamMixin
   LiveMessageStream? _msgStream;
   LiveMessageStream? get msgStream => _msgStream;
   final List<String> unknownCmdLogs = <String>[];
+  bool enableCmdCapture = false;
   final Map<String, int> _unknownCmdCounts = <String, int>{};
   static const Set<String> _ignoredNoisyCmds = {
     'SEND_GIFT',
@@ -280,7 +281,7 @@ mixin _LiveDMStreamMixin
           break;
           default:
               final cmdStr = obj['cmd']?.toString() ?? 'NULL';
-              if (!_ignoredNoisyCmds.contains(cmdStr)) {
+              if (enableCmdCapture && !_ignoredNoisyCmds.contains(cmdStr)) {
                   final count = _unknownCmdCounts[cmdStr] ?? 0;
             _unknownCmdCounts[cmdStr] = count + 1;
             final raw = Utils.jsonEncoder.convert(obj);
