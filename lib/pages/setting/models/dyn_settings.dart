@@ -28,39 +28,16 @@ List<SettingsModel> get dynSettings => [
     ),
   ),
   SwitchModel(
-    title: '显示动态警告/争议信息',
-    leading: const Icon(Icons.warning_amber_rounded),
-    setKey: SettingBoxKey.showDynDispute,
+    title: '隐藏 UP 主更新提示点',
+    subtitle: '关闭动态页 UP 主头像右上角及搜索列表中的更新蓝点',
+    leading: Icon(Icons.notifications_off_outlined),
+    setKey: SettingBoxKey.hideUpUpdateBadge,
     defaultVal: false,
-    onChanged: (val) => ItemModulesModel.showDynDispute = val,
-  ),
-  getBanWordModel(
-    title: '动态关键词过滤',
-    key: SettingBoxKey.banWordForDyn,
     onChanged: (value) {
-      DynamicsDataModel.banWordForDyn = value;
-      DynamicsDataModel.enableFilter = value.pattern.isNotEmpty;
+      if (Get.isRegistered<DynamicsController>()) {
+        Get.find<DynamicsController>().hideUpUpdateBadge.value = value;
+      }
     },
-  ),
-  const SwitchModel(
-    title: '发布/转发动态反诈',
-    subtitle: '发布/转发动态后检查动态是否可见',
-    leading: Icon(CustomIcons.shield_published),
-    setKey: SettingBoxKey.enableCreateDynAntifraud,
-    defaultVal: false,
-  ),
-  SwitchModel(
-    title: '屏蔽带货动态',
-    leading: const Icon(CustomIcons.shopping_bag_not_interested),
-    setKey: SettingBoxKey.antiGoodsDyn,
-    defaultVal: false,
-    onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
-  ),
-  const SwitchModel(
-    title: '动态/专栏详情页展示底部操作栏',
-    leading: Icon(Icons.more_horiz),
-    setKey: SettingBoxKey.showDynActionBar,
-    defaultVal: true,
   ),
   PopupModel(
     title: '动态展示',
@@ -79,17 +56,40 @@ List<SettingsModel> get dynSettings => [
     defaultVal: true,
     onChanged: (val) => ItemModulesModel.showDynInteraction = val,
   ),
+  const SwitchModel(
+    title: '动态/专栏详情页展示底部操作栏',
+    leading: Icon(Icons.more_horiz),
+    setKey: SettingBoxKey.showDynActionBar,
+    defaultVal: true,
+  ),
   SwitchModel(
-    title: '隐藏 UP 主更新提示点',
-    subtitle: '关闭动态页 UP 主头像右上角及搜索列表中的更新蓝点',
-    leading: Icon(Icons.notifications_off_outlined),
-    setKey: SettingBoxKey.hideUpUpdateBadge,
+    title: '显示动态警告/争议信息',
+    leading: const Icon(Icons.warning_amber_rounded),
+    setKey: SettingBoxKey.showDynDispute,
     defaultVal: false,
+    onChanged: (val) => ItemModulesModel.showDynDispute = val,
+  ),
+  getBanWordModel(
+    title: '动态关键词过滤',
+    key: SettingBoxKey.banWordForDyn,
     onChanged: (value) {
-      if (Get.isRegistered<DynamicsController>()) {
-        Get.find<DynamicsController>().hideUpUpdateBadge.value = value;
-      }
+      DynamicsDataModel.banWordForDyn = value;
+      DynamicsDataModel.enableFilter = value.pattern.isNotEmpty;
     },
+  ),
+  SwitchModel(
+    title: '屏蔽带货动态',
+    leading: const Icon(CustomIcons.shopping_bag_not_interested),
+    setKey: SettingBoxKey.antiGoodsDyn,
+    defaultVal: false,
+    onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
+  ),
+  const SwitchModel(
+    title: '发布/转发动态反诈',
+    subtitle: '发布/转发动态后检查动态是否可见',
+    leading: Icon(CustomIcons.shield_published),
+    setKey: SettingBoxKey.enableCreateDynAntifraud,
+    defaultVal: false,
   ),
 ];
 
