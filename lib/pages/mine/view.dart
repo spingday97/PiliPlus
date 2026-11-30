@@ -25,7 +25,6 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:PiliPlus/utils/neu_style.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
@@ -168,8 +167,8 @@ class _MediaPageState extends CommonPageState<MinePage>
                       topPadding,
                       hasCustomBg,
                     ),
-                    NeuStyle.enabled ? Container(margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), decoration: NeuStyle.raised(isDark: theme.brightness == Brightness.dark, radius: 20, blur: 10, offset: 4), child: _buildUserStatsRow(theme, secondary)) : _buildUserStatsRow(theme, secondary),
-if (NeuStyle.enabled || Pref.iosStyleUi || Pref.modernCardUi)
+                    _buildUserStatsRow(theme, secondary),
+if (Pref.iosStyleUi || Pref.modernCardUi)
   _buildBentoGrid(theme)
 else
                     _buildActions(secondary),
@@ -228,176 +227,7 @@ else
     final laterAccent = isDark ? const Color(0xFFF6AD55) : const Color(0xFFD97706);
     final subAccent = isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
     final settingAccent = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
-    if (NeuStyle.enabled) {
-      Widget neuTile(String title, IconData icon, Color accent, VoidCallback onTap) =>
-          Expanded(
-            child: Container(
-              height: 96,
-              decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 12, offset: 5),
-              clipBehavior: Clip.antiAlias,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: isDark ? 0.2 : 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(icon, color: accent, size: 19),
-                        ),
-                        Text(
-                          title,
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 96,
-                    decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 12, offset: 5),
-                    clipBehavior: Clip.antiAlias,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(
-                        onTap: () => Get.toNamed('/history'),
-                        child: Obx(() {
-                          final item = controller.latestHistory.value;
-                          final progress = item?.progress ?? 0;
-                          final duration = item?.duration ?? 0;
-                          final ratio = item == null
-                              ? 0.0
-                              : (progress == -1
-                                  ? 1.0
-                                  : (duration > 0 ? (progress / duration).clamp(0.05, 1.0) : 0.0));
-                          final coverStyle = controller.historyCoverStyle.value;
-                          final coverUrl = item?.cover ?? (item?.covers?.isNotEmpty == true ? item!.covers!.first : null);
-                          final showBgCover = coverStyle == 1 && coverUrl != null && coverUrl.isNotEmpty;
-                          final showThumbCover = coverStyle == 2 && coverUrl != null && coverUrl.isNotEmpty;
-                          final content = Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.history_rounded, color: showBgCover ? Colors.white : historyAccent, size: 20),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '观看历史',
-                                    style: TextStyle(
-                                      color: showBgCover ? Colors.white : textColor,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  if (showThumbCover) ...[
-                                    const Spacer(),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: NetworkImgLayer(src: coverUrl!, width: 44, height: 28),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              Text(
-                                item != null ? (item.title ?? '') : '暂无最近播放',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: showBgCover ? Colors.white.withValues(alpha: 0.88) : cs.onSurfaceVariant,
-                                  fontSize: 11,
-                                ),
-                              ),
-                              Container(
-                                decoration: showBgCover ? null : NeuStyle.inset(isDark: isDark, radius: 6),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: ratio,
-                                    minHeight: 4,
-                                    backgroundColor: showBgCover ? Colors.white.withValues(alpha: 0.24) : cs.surfaceContainerHighest,
-                                    valueColor: AlwaysStoppedAnimation<Color>(showBgCover ? Colors.white : historyAccent),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                          if (showBgCover) {
-                            return Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                Positioned.fill(
-                                  child: NetworkImgLayer(src: coverUrl!, width: 320, height: 180),
-                                ),
-                                Positioned.fill(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [
-                                          Colors.black.withValues(alpha: 0.25),
-                                          Colors.black.withValues(alpha: 0.72),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: content,
-                                ),
-                              ],
-                            );
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: content,
-                          );
-                        }),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                neuTile('我的下载', Icons.download_rounded, downloadAccent, () => Get.toNamed('/download')),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                neuTile('稍后再看', Icons.watch_later_outlined, laterAccent, () => Get.toNamed('/later')),
-                const SizedBox(width: 10),
-                neuTile('系统设置', Icons.settings_outlined, settingAccent, () => Get.toNamed('/setting')),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Column(
@@ -476,20 +306,7 @@ else
                                   ),
                                 ],
                               ),
-                              NeuStyle.enabled && !showBgCover
-                                  ? Container(
-                                      decoration: NeuStyle.inset(isDark: isDark, radius: 6),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(4),
-                                        child: LinearProgressIndicator(
-                                          value: ratio,
-                                          minHeight: 5,
-                                          backgroundColor: cs.surfaceContainerHighest,
-                                          valueColor: AlwaysStoppedAnimation<Color>(historyAccent),
-                                        ),
-                                      ),
-                                    )
-                                  : ClipRRect(
+                              ClipRRect(
                                       borderRadius: BorderRadius.circular(4),
                                       child: LinearProgressIndicator(
                                         value: ratio,
@@ -535,13 +352,7 @@ else
                         }),
                       ),
                     );
-                    return NeuStyle.enabled
-                        ? Container(
-                            decoration: NeuStyle.raised(isDark: isDark, radius: 20, blur: 13, offset: 5.5),
-                            clipBehavior: Clip.antiAlias,
-                            child: Material(type: MaterialType.transparency, child: card),
-                          )
-                        : Material(
+                    return Material(
                             color: cardBg,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(20),
@@ -659,10 +470,10 @@ else
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),),
-          if (isIos && !NeuStyle.enabled) Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.outline.withValues(alpha: 0.55)),     //),
+          if (isIos) Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.outline.withValues(alpha: 0.55)),     //),
             ],
           ),
-        ); if (NeuStyle.enabled) { return Container(decoration: NeuStyle.raised(isDark: theme.brightness == Brightness.dark, radius: 18, blur: 12, offset: 5), child: Material(color: Colors.transparent, borderRadius: BorderRadius.circular(18), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(18), child: tileChild))); } return Material(color: bgColor, shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: isIos ? theme.dividerColor : borderColor, width: isIos ? 0.5 : 1)), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, borderRadius: radius, child: tileChild));
+        );  return Material(color: bgColor, shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: isIos ? theme.dividerColor : borderColor, width: isIos ? 0.5 : 1)), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, borderRadius: radius, child: tileChild));
   }
 
   Widget _buildTopBannerAndUser(
@@ -922,7 +733,7 @@ else
                 ? Stack(
                     clipBehavior: .none,
                     children: [
-                     NeuStyle.enabled ? Container(padding: const EdgeInsets.all(3), decoration: NeuStyle.raised(isDark: theme.brightness == Brightness.dark, radius: 32, blur: 8, offset: 3), child: NetworkImgLayer(src: userInfo.face, type: .avatar, width: 55, height: 55)) :  NetworkImgLayer(
+                      NetworkImgLayer(
                         src: userInfo.face,
                         type: .avatar,
                         width: 55,
