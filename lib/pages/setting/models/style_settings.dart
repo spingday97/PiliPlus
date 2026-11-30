@@ -419,11 +419,11 @@ List<SettingsModel> get styleSettings => _prioritizeStyle([
  PopupModel<_UiStyle>(
      title: '界面风格',
      leading: const Icon(Icons.style_outlined),
-     value: () => Pref.iosStyleUi ? _UiStyle.ios : (Pref.modernCardUi ? _UiStyle.modern : _UiStyle.md3),
+     value: () => Pref.modernCardUi ? _UiStyle.modern : _UiStyle.md3,
      items: _UiStyle.values,
      onSelected: (value, setState) {
          GStorage.setting.put(SettingBoxKey.modernCardUi, value == _UiStyle.modern);
-         GStorage.setting.put(SettingBoxKey.iosStyleUi, value == _UiStyle.ios);
+         GStorage.setting.put(SettingBoxKey.iosStyleUi, false);
          setState();
          Get.forceAppUpdate();
          },
@@ -495,8 +495,7 @@ return [for (final bucket in prioritized) ...bucket, ...rest];
 }
     enum _UiStyle implements EnumWithLabel {
     md3(0, '原版 MD3'),
-        modern(1, '现代轻卡片'),
-        ios(2, '新拟态风');
+        modern(1, '现代轻卡片');
         final int code;
         @override
         final String label;
