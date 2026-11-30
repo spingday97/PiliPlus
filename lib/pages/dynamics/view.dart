@@ -17,7 +17,6 @@ import 'package:PiliPlus/pages/dynamics_tab/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
-import 'package:PiliPlus/utils/neu_style.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -147,7 +146,153 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   }
 
   Widget _buildLiveStrip(ColorScheme colorScheme) {
-    return Obx(() { final followUp = switch (_dynamicsController.loadingState.value) { Success(:final response) => response, _ => null }; final liveItems = followUp?.liveUsers?.items ?? const <LiveUserItem>[]; final upList = followUp?.upList ?? const <UpItem>[]; if (liveItems.isEmpty && upList.isEmpty) { return const SizedBox.shrink(); } final liveUids = liveItems.map((e) => e.mid).toSet(); final dedupUpList = upList.where((e) => !liveUids.contains(e.mid)).toList(); return SizedBox(height: 78, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 14), itemCount: liveItems.length + dedupUpList.length, separatorBuilder: (_, _) => const SizedBox(width: 12), itemBuilder: (context, index) { if (index < liveItems.length) { final item = liveItems[index]; return GestureDetector(onTap: () => PageUtils.toLiveRoom(item.roomId), child: SizedBox(width: 56, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [Container(width: 48, height: 48, padding: const EdgeInsets.all(2), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: colorScheme.primary, width: 2)), child: NetworkImgLayer(width: 44, height: 44, type: ImageType.avatar, src: item.face)), Positioned(bottom: -3, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), decoration: BoxDecoration(color: colorScheme.primary, borderRadius: BorderRadius.circular(4)), child: Text('LIVE', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: colorScheme.onPrimary, height: 1.0))))]), const SizedBox(height: 4), Text(item.uname ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant))]))); } final item = dedupUpList[index - liveItems.length]; return GestureDetector(onTap: () => _dynamicsController.onSelectUp(_dynamicsController.currentMid == item.mid ? -1 : item.mid), child: SizedBox(width: 56, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Stack(clipBehavior: Clip.none, children: [NetworkImgLayer(width: 48, height: 48, type: ImageType.avatar, src: item.face), if (!_dynamicsController.hideUpUpdateBadge.value && item.hasUpdate == true) Positioned(top: 0, right: 0, child: Container(width: 10, height: 10, decoration: BoxDecoration(color: Colors.blue, shape: BoxShape.circle, border: Border.all(color: colorScheme.surface, width: 1.5))))]), const SizedBox(height: 4), Text(item.uname ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant))]))); })); });
+    return Obx(() {
+      final followUp = switch (_dynamicsController.loadingState.value) {
+        Success(:final response) => response,
+        _ => null,
+      };
+      final liveItems = followUp?.liveUsers?.items ?? const <LiveUserItem>[];
+      final upList = followUp?.upList ?? const <UpItem>[];
+      if (liveItems.isEmpty && upList.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      final liveUids = liveItems.map((e) => e.mid).toSet();
+      final dedupUpList = upList.where((e) => !liveUids.contains(e.mid)).toList();
+      return SizedBox(
+        height: 78,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          itemCount: liveItems.length + dedupUpList.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (context, index) {
+            if (index < liveItems.length) {
+              final item = liveItems[index];
+              return GestureDetector(
+                onTap: () => PageUtils.toLiveRoom(item.roomId),
+                child: SizedBox(
+                  width: 56,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: colorScheme.primary,
+                                width: 2,
+                              ),
+                            ),
+                            child: NetworkImgLayer(
+                              width: 44,
+                              height: 44,
+                              type: ImageType.avatar,
+                              src: item.face,
+                            ),
+                          ),
+                          Positioned(
+                            bottom: -3,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'LIVE',
+                                style: TextStyle(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w800,
+                                  color: colorScheme.onPrimary,
+                                  height: 1.0,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.uname ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+            final item = dedupUpList[index - liveItems.length];
+            return GestureDetector(
+              onTap: () => _dynamicsController.onSelectUp(
+                _dynamicsController.currentMid == item.mid ? -1 : item.mid,
+              ),
+              child: SizedBox(
+                width: 56,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        NetworkImgLayer(
+                          width: 48,
+                          height: 48,
+                          type: ImageType.avatar,
+                          src: item.face,
+                        ),
+                        if (!_dynamicsController.hideUpUpdateBadge.value &&
+                            item.hasUpdate == true)
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: Colors.blue,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colorScheme.surface,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.uname ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    });
   }
 
   void _showSearchUpSheet(BuildContext context) {
@@ -182,7 +327,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   }
 
   Widget upPanelPart(ColorScheme colorScheme) {
-    final isTop = NeuStyle.enabled || upPanelPosition == .top;
+    final isTop = upPanelPosition == .top;
     final needBg = upPanelPosition.index > 2;
     final panel = Material(
       type: needBg ? .canvas : .transparency,
@@ -209,7 +354,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       margin: isTop
           ? const .fromLTRB(10, 4, 10, 6)
           : const .fromLTRB(8, 6, 4, 8),
-      decoration: NeuStyle.enabled ? NeuStyle.inset(isDark: colorScheme.brightness == Brightness.dark, radius: 18) : BoxDecoration(
+      decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         borderRadius: .circular(16),
         border: .all(
@@ -263,7 +408,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
     super.build(context);
     final colorScheme = ColorScheme.of(context);
     final isModern = Pref.modernCardUi;
-    final isIos = Pref.iosStyleUi;
+    const isIos = false;
     final isDark = colorScheme.brightness == Brightness.dark;
     Widget? drawer;
     Widget? endDrawer;
@@ -279,13 +424,13 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
     );
 
     Widget child = tabView;
-    final neuTabBar = isIos ? Container(margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), padding: const EdgeInsets.all(4), decoration: NeuStyle.inset(isDark: isDark, radius: 14), child: SizedBox(height: 36, child: TabBar(dividerHeight: 0, isScrollable: false, dividerColor: Colors.transparent, indicatorSize: TabBarIndicatorSize.tab, indicatorWeight: 0, indicator: NeuStyle.raised(isDark: isDark, radius: 10, blur: 6, offset: 2), labelColor: colorScheme.onSurface, unselectedLabelColor: colorScheme.outline, controller: _dynamicsController.tabController, labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600), unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal), tabs: _dynamicsController.tabs.map((e) => Tab(text: e.label)).toList(), onTap: (index) { if (!_dynamicsController.tabController.indexIsChanging) { _dynamicsController.animateToTop(); } }))) : null;
+    
     
     if (!isModern || isIos) {
       if (_useLiveFirstLayout && !isIos) {
         actions = _actionPill(colorScheme);
       } else {
-        if (NeuStyle.enabled) { child = Column(children: [if (neuTabBar != null) neuTabBar, Expanded(child: child)]); actions = Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 36, height: 36, margin: const EdgeInsets.only(right: 10), decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 7, offset: 3), child: IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(), tooltip: '搜索关注的 UP 主', icon: const Icon(Icons.search, size: 19), onPressed: () => _showSearchUpSheet(context))), Container(width: 36, height: 36, margin: const EdgeInsets.only(right: 14), decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 7, offset: 3), child: IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(), tooltip: '发布动态', icon: const Icon(Icons.add, size: 20), onPressed: () => CreateDynPanel.onCreateDyn(context)))]); } else switch (upPanelPosition) {
+        switch (upPanelPosition) {
           case .top:
             child = Column(
               children: [
