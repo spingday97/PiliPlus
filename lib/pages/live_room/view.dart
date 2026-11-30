@@ -596,10 +596,24 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         title: const Text('CMD 抓包日志'),
         content: SingleChildScrollView(
           child: SelectableText(
-            logs.isEmpty ? '暂未捕获到未知 CMD，请在直播间观看几秒后再查看' : logs,
+            logs.isEmpty ? '暂未捕获到未知 CMD，可点击「开启抓包」后在直播间观看几秒再查看' : logs,
           ),
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              liveController.enableCmdCapture = !liveController.enableCmdCapture;
+              Get.back();
+              SmartDialog.showToast(
+                liveController.enableCmdCapture
+                    ? '已开启抓包，请观看几秒后再点开'
+                    : '已暂停抓包',
+              );
+            },
+            child: Text(
+              liveController.enableCmdCapture ? '暂停抓包' : '开启抓包',
+            ),
+          ),
           TextButton(
             onPressed: () {
               liveController.unknownCmdLogs.clear();
