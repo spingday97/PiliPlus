@@ -125,13 +125,19 @@ class LiveRoomController extends GetxController
   }) {
     if (videoUrl == null) {
       return null;
-    }
+    } 
+      final bool canUseMedia3 = Platform.isAndroid &&
+              Pref.useAndroidLiveMedia3 &&
+          stream.isNotEmpty &&
+          stream.getOrFirst(streamIndex).protocolName == 'http_hls' &&
+          !plPlayerController.onlyPlayAudio.value;
     return plPlayerController.setDataSource(
       NetworkSource(videoSource: videoUrl!, audioSource: null),
       isLive: true,
       autoplay: autoplay,
       isVertical: isPortrait.value,
-      autoFullScreenFlag: autoFullScreenFlag,
+      autoFullScreenFlag: autoFullScreenFlag, 
+        useMedia3: canUseMedia3,
     );
   }
 
@@ -217,7 +223,21 @@ class LiveRoomController extends GetxController
           }
         }
       } catch (_) {}
-    }
+    } 
+      if (Platform.isAndroid && Pref.useAndroidLiveMedia3 && stream.isNotEmpty) {
+          final cur = stream.getOrFirst(streamIndex);
+          if (cur.protocolName != 'http_hls') {
+              for (var (i, s) in stream.indexed) {
+                  if (s.protocolName == 'http_hls' && s.format.isNotEmpty) {
+                      streamIndex = i;
+                      final fIdx = s.format.indexWhere((f) => f.formatName == 'fmp4');
+                      formatIndex = fIdx >= 0 ? fIdx : 0;
+                      codecIndex = 0;
+                      break;
+                  }
+              }
+          }
+      }
   }
 
   Future<void>? initLiveUrl({
