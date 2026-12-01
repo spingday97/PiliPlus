@@ -508,7 +508,7 @@ class AiClient {
           {'type': 'text', 'text': currentUserText},
           {
             'type': 'image_url',
-            'image_url': {'url': 'data:image/jpeg;base64,$b64'},
+            'image_url': {'url': 'data:image/png;base64,$b64'},
           },
         ],
       });
@@ -619,7 +619,7 @@ class AiClient {
           if (imageBytes != null)
             {
               'inlineData': {
-                'mimeType': 'image/jpeg',
+                'mimeType': 'image/png',
                 'data': base64Encode(imageBytes),
               },
             },
