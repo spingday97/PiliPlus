@@ -2,6 +2,8 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/neu_style.dart';
 import 'dart:io' show Platform;
 import 'dart:math';
+import 'package:PiliPlus/services/ai/ai_chat_sheet.dart';
+import 'package:PiliPlus/services/ai/ai_service.dart';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -1446,12 +1448,110 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 },
               ),
             ),
+if (AiStorage.loadConfig().enabled)
+  SizedBox.square(
+  dimension: 36,
+child: IconButton(
+  padding: EdgeInsets.zero,
+tooltip: 'AI 视频助手',
+onPressed: _openVideoAiSheet,
+icon: Icon(
+  size: 20,
+Icons.auto_awesome_outlined,
+color: colorScheme.primary,
+),
+),
+),
             const SizedBox(width: 14),
           ],
         ),
       ),
     );
   }
+
+void _openVideoAiSheet() {
+  showAiChatSheet(
+  context: context,
+title: 'AI 视频助手',
+defaultPersonaId: 'assistant',
+captureFrame: () async {
+  try {
+  return await videoDetailController.plPlayerController
+    .videoPlayerController
+    ?.screenshot(format: 'image/jpeg');
+} catch (_) {
+  return null;
+}
+},
+contextBuilder: () async {
+  final sb = StringBuffer();
+try {
+  final dynamic vc = videoDetailController;
+final bvid = vc.bvid?.toString();
+if (bvid != null && bvid.isNotEmpty) sb.writeln('BV号：$bvid');
+final pos = videoDetailController.plPlayerController.position.value;
+sb.writeln(
+  '当前播放进度：${pos.inMinutes}:${(pos.inSeconds % 60).toString().padLeft(2, '0')}',
+);
+try {
+  final dynamic ugc = vc.ugcIntroCtr.videoDetail.value;
+final title = ugc?.title?.toString();
+final desc = ugc?.desc?.toString();
+final author = ugc?.owner?.name?.toString();
+if (title != null && title.isNotEmpty) sb.writeln('标题：$title');
+if (author != null && author.isNotEmpty) sb.writeln('UP主：$author');
+if (desc != null && desc.isNotEmpty) {
+  sb.writeln(
+  '简介：${desc.length > 600 ? desc.substring(0, 600) : desc}',
+);
+}
+} catch (_) {
+  try {
+  final title = vc.watchLaterTitle?.toString();
+if (title != null && title.isNotEmpty) sb.writeln('标题：$title');
+} catch (_) {}
+}
+} catch (_) {}
+
+try {
+  final dynamic state = _videoReplyController.loadingState.value;
+final dynamic list = state?.response;
+if (list is List && list.isNotEmpty) {
+  sb.writeln('【热评节选】');
+final limit = list.length > 10 ? 10 : list.length;
+for (int i = 0; i < limit; i++) {
+  try {
+  final dynamic r = list[i];
+final msg = r?.content?.message?.toString().trim();
+if (msg != null && msg.isNotEmpty) {
+  sb.writeln(
+  '- ${msg.length > 140 ? msg.substring(0, 140) : msg}',
+);
+}
+} catch (_) {}
+}
+}
+} catch (_) {}
+
+return sb.toString();
+},
+quickActions: const [
+  AiQuickAction(
+  label: '一句话省流',
+prompt: '请结合视频标题、简介和热评，用最精炼的话帮我省流总结核心内容与看点。',
+),
+AiQuickAction(
+  label: '看评论区风向',
+prompt: '总结一下目前热评里大家主要在讨论什么，有没有勘误、补充信息或避坑点。',
+),
+AiQuickAction(
+  label: '看一眼当前画面',
+prompt: '帮我看一下当前视频这一帧画面里的关键信息、文字或细节。',
+attachFrame: true,
+),
+],
+);
+}
 
   Widget videoPlayer({required double width, required double height}) {
     final isFullScreen = this.isFullScreen;
