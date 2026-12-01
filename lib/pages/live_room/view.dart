@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:PiliPlus/services/ai/ai_chat_sheet.dart';
 import 'package:PiliPlus/services/ai/ai_service.dart';
@@ -1072,16 +1074,20 @@ Icons.auto_awesome_outlined,
     return child;
   }
 
-void _openLiveAiSheet() 
+void _openLiveAiSheet()  {
   showAiChatSheet(
   context: context,
 title: 'AI 直播搭子',
 defaultPersonaId: 'companion',
 captureFrame: () async {
   try {
-  return await plPlayerController.videoPlayerController
+    final img = await plPlayerController.videoPlayerController
     ?.screenshot();
-} catch (_) {
+          if (img == null) return null;
+          final data = await img.toByteData(format: ui.ImageByteFormat.png);
+          img.dispose();
+          return data?.buffer.asUint8List();
+  } catch (_) {
   return null;
 }
 },
