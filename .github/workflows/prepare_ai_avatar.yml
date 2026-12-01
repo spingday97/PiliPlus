@@ -2,6 +2,11 @@ name: Prepare AI Avatar WebP Assets
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/images/ai_avatar_raw/**'
+      - '!assets/images/ai_avatar_raw/README.md'
 
 permissions:
   contents: write
@@ -13,31 +18,52 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ffmpeg and Python deps
+      - name: Ensure ffmpeg and Python deps
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
           python3 -m pip install --upgrade pillow numpy
 
-      - name: Download and convert 5 avatar animations to transparent 200x200 15fps WebP
+      - name: Convert local raw avatars to transparent 200x200 15fps WebP
         run: |
-          mkdir -p /tmp/raw_avatars assets/images/ai_avatar
+          mkdir -p /tmp/raw_frames assets/images/ai_avatar
 
           cat << 'EOF' > /tmp/process_avatars.py
           import os
-          import subprocess
           import glob
+          import subprocess
           from collections import deque
           import numpy as np
           from PIL import Image
 
-          ASSETS = {
-              "idle": "https://github.com/user-attachments/assets/0903d60d-c2ec-4278-941e-d7c894da8a27",
-              "laugh": "https://github.com/user-attachments/assets/e5541a77-1592-40d5-a159-216c4f3db5a4",
-              "shock": "https://github.com/user-attachments/assets/bfadaf3b-d51e-413e-95a3-32e3862ffc4a",
-              "smug": "https://github.com/user-attachments/assets/592e35e7-a56e-4e15-9a8b-24c9d8134f00",
-              "drag": "https://github.com/user-attachments/assets/4905991c-1edf-402e-9ae9-0104bca7576c",
-          }
+          NAMES = ["idle", "laugh", "shock", "smug", "drag"]
+          RAW_DIR = "assets/images/ai_avatar_raw"
+
+          raw_files = sorted([
+              p for p in glob.glob(os.path.join(RAW_DIR, "*"))
+              if os.path.isfile(p) and not os.path.basename(p).lower().endswith((".md", ".txt", ".gitkeep"))
+          ])
+          if not raw_files:
+              raise RuntimeError(f"No raw avatar files found in {RAW_DIR}")
+
+          mapping = {}
+          remaining = []
+          for path in raw_files:
+              stem = os.path.splitext(os.path.basename(path))[0].lower()
+              matched = next((n for n in NAMES if stem == n or n in stem), None)
+              if matched and matched not in mapping:
+                  mapping[matched] = path
+              else:
+                  remaining.append(path)
+
+          for n in NAMES:
+              if n not in mapping and remaining:
+                  mapping[n] = remaining.pop(0)
+
+          missing = [n for n in NAMES if n not in mapping]
+          if missing:
+              raise RuntimeError(f"Missing avatar files for: {missing}. Found: {raw_files}")
 
           def flood_fill_white_bg(img: Image.Image, thresh: int = 235, feather: int = 20) -> Image.Image:
               rgba = img.convert("RGBA")
@@ -49,7 +75,6 @@ jobs:
               b = arr[:, :, 2].astype(np.int16)
               a = arr[:, :, 3]
 
-              # Near-white candidate mask (low saturation & high brightness, or already transparent)
               max_c = np.maximum(np.maximum(r, g), b)
               min_c = np.minimum(np.minimum(r, g), b)
               is_white = ((min_c >= thresh) & ((max_c - min_c) <= 24)) | (a < 20)
@@ -83,7 +108,6 @@ jobs:
 
               arr[bg, 3] = 0
 
-              # 1px edge anti-aliasing feathering on pixels adjacent to removed background
               bg_up = np.pad(bg[1:, :], ((0, 1), (0, 0)), constant_values=False)
               bg_dn = np.pad(bg[:-1, :], ((1, 0), (0, 0)), constant_values=False)
               bg_lt = np.pad(bg[:, 1:], ((0, 0), (0, 1)), constant_values=False)
@@ -107,20 +131,17 @@ jobs:
               canvas.paste(resized, ((200 - nw) // 2, (200 - nh) // 2), resized)
               return canvas
 
-          for name, url in ASSETS.items():
-              raw_path = f"/tmp/raw_avatars/{name}.bin"
-              frames_dir = f"/tmp/raw_avatars/frames_{name}"
+          for name in NAMES:
+              src = mapping[name]
+              frames_dir = f"/tmp/raw_frames/{name}"
               os.makedirs(frames_dir, exist_ok=True)
-
-              subprocess.run(["curl", "-fSL", url, "-o", raw_path], check=True)
               subprocess.run(
-                  ["ffmpeg", "-y", "-i", raw_path, "-vf", "fps=15", f"{frames_dir}/frame_%04d.png"],
+                  ["ffmpeg", "-y", "-i", src, "-vf", "fps=15", f"{frames_dir}/frame_%04d.png"],
                   check=True,
               )
-
               frame_paths = sorted(glob.glob(f"{frames_dir}/frame_*.png"))
               if not frame_paths:
-                  raise RuntimeError(f"No frames extracted for {name}")
+                  raise RuntimeError(f"No frames extracted for {name} from {src}")
 
               processed = [fit_200(flood_fill_white_bg(Image.open(p))) for p in frame_paths]
               out_path = f"assets/images/ai_avatar/{name}.webp"
@@ -135,16 +156,19 @@ jobs:
                   quality=82,
                   method=4,
               )
-              print(f"Saved {out_path}: {len(processed)} frames, {os.path.getsize(out_path)} bytes")
+              print(f"Saved {out_path} from {src}: {len(processed)} frames, {os.path.getsize(out_path)} bytes")
+
+          for p in raw_files:
+              os.remove(p)
           EOF
 
           python3 /tmp/process_avatars.py
-          rm -rf /tmp/raw_avatars /tmp/process_avatars.py
+          rm -rf /tmp/raw_frames /tmp/process_avatars.py
 
-      - name: Commit generated WebP assets
+      - name: Commit generated WebP assets and clean raw files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add assets/images/ai_avatar/*.webp
-          git diff --cached --quiet || git commit -m "Add processed 200x200 15fps transparent WebP AI avatar assets"
+          git add -A assets/images/ai_avatar assets/images/ai_avatar_raw
+          git diff --cached --quiet || git commit -m "Generate 200x200 15fps transparent WebP AI avatar assets and remove raw uploads"
           git push
