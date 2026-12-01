@@ -115,6 +115,7 @@ class AiContextBuilder {
 你必须只输出一个合法的 JSON 对象，不要包含多余解释文字，格式如下：
 {
   "reply": "给用户展示的简短自然口语回复",
+  "mood": "idle | laugh | shock | smug",
   "action": "none | search_video | search_live | open_live | open_video | open_user | go_home",
   "params": {
     "keyword": "搜索关键词（可选）",
@@ -123,7 +124,7 @@ class AiContextBuilder {
       "mid": "UP主数字UID（仅在已知时填写，严禁编造）"
   }
 }
-若不需要跳转页面，action 必须为 "none"。''');
+若不需要跳转页面，action 必须为 "none"。mood 请根据回复语气和视频/直播吐槽内容自主返回情绪动作：爆笑/开心用 "laugh"，震惊/离谱用 "shock"，得意/调侃/坏笑用 "smug"，普通平淡用 "idle"。''');
     }
 
     final page = AiPageContextTracker.current.value;
