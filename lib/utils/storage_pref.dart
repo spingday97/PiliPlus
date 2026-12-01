@@ -890,6 +890,12 @@ _setting.get(SettingBoxKey.appIconAlias, defaultValue: 'LauncherDefault');
       'cache': 'yes',
       'demuxer-max-bytes': (effectiveSizeMb * 0x100000).toStringAsFixed(0),
       'demuxer-max-back-bytes': '0',
+      'demuxer-readahead-secs': '8.000',
+      'cache-pause-initial': 'yes',
+      'cache-pause-wait': '1.000',
+      'network-timeout': '8',
+      'stream-lavf-o':
+          'reconnect=1,reconnect_streamed=1,reconnect_delay_max=2,rw_timeout=8000000',
     };
     final sec = Pref.liveBufferSec;
     if (sec > 0) {
