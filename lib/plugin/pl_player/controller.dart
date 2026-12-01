@@ -773,7 +773,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         return;
       }
 
-      updateDuration(duration ?? _videoPlayerController!.state.duration);
+      updateDuration(duration ?? _videoPlayerController?.state.duration ?? Duration.zero);
       position.value = buffered.value = seekTo?.inSeconds ?? 0;
 
       dataStatus.value = .loaded;
@@ -937,7 +937,6 @@ final texId = await m3.open(
 );
 media3TextureId.value = texId;
 dataStatus.value = DataStatus.loaded;
-playerStatus = _autoPlay ? .playing : .paused;
 return;
 }
 if (media3TextureId.value != null) {
@@ -1002,6 +1001,13 @@ if (player == null) {
   Future<void>? refreshPlayer() {
     if (dataSource is FileSource) {
       return null;
+    }
+    if (useMedia3 && dataSource is NetworkSource) {
+      return LiveMedia3Player.instance
+          .open((dataSource as NetworkSource).videoSource, autoplay: true)
+          .then((texId) {
+            media3TextureId.value = texId;
+          });
     }
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
       var media = ctr.current.last;
@@ -1427,6 +1433,15 @@ if (player == null) {
 
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
+    if (useMedia3 && media3TextureId.value != null) {
+      if (LiveMedia3Player.instance.isPlaying.value) {
+        await pause();
+      } else {
+        await play(hideControls: false);
+      }
+      return;
+    }
+    if (videoPlayerController == null) return;
     if (!isLive && isCompleted) {
       await videoPlayerController!.seek(Duration.zero);
       await videoPlayerController!.play();
