@@ -915,10 +915,14 @@ final m3 = LiveMedia3Player.instance;
 
     m3.onStateChanged = (buffering, playing, ready) {
   isBuffering.value = buffering;
-  if (playing) {
-    playerStatus = .playing;
-  } else if (ready) {
-    playerStatus = .paused;
+  if (playing || ready) {
+      final nextStatus = playing ? PlayerStatus.playing : PlayerStatus.paused;
+      if (playerStatus != nextStatus) {
+          playerStatus = nextStatus;
+          for (final listener in _statusListeners) {
+              listener(nextStatus);
+          }
+      }
   }
   dataStatus.value = DataStatus.loaded;
 };
@@ -1275,7 +1279,12 @@ if (player == null) {
     if (useMedia3 && media3TextureId.value != null) {
       await LiveMedia3Player.instance.play();
       audioSessionHandler?.setActive(true);
-      playerStatus = .playing;
+      if (playerStatus != PlayerStatus.playing) {
+          playerStatus = PlayerStatus.playing;
+          for (final listener in _statusListeners) {
+              listener(PlayerStatus.playing);
+          }
+      }
       return;
     }
       
@@ -1290,7 +1299,12 @@ if (player == null) {
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
     if (useMedia3 && media3TextureId.value != null) {
       await LiveMedia3Player.instance.pause();
-      playerStatus = .paused;
+      if (playerStatus != PlayerStatus.paused) {
+          playerStatus = PlayerStatus.paused;
+          for (final listener in _statusListeners) {
+              listener(PlayerStatus.paused);
+          }
+      }
       if (!isInterrupt) {
         audioSessionHandler?.setActive(false);
       }
