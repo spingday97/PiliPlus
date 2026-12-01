@@ -2,6 +2,8 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/neu_style.dart';
 import 'dart:io' show Platform;
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:PiliPlus/services/ai/ai_chat_sheet.dart';
 import 'package:PiliPlus/services/ai/ai_service.dart';
 
@@ -1476,9 +1478,13 @@ title: 'AI 视频助手',
 defaultPersonaId: 'assistant',
 captureFrame: () async {
   try {
-  return await videoDetailController.plPlayerController
-    .videoPlayerController
-    ?.screenshot();
+  final img = await videoDetailController.plPlayerController
+              .videoPlayerController
+              ?.screenshot();
+          if (img == null) return null;
+          final data = await img.toByteData(format: ui.ImageByteFormat.png);
+          img.dispose();
+          return data?.buffer.asUint8List();
 } catch (_) {
   return null;
 }
