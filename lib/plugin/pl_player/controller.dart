@@ -29,6 +29,7 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/services/live_media3_player.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
@@ -77,7 +78,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   Player? _videoPlayerController;
   VideoController? _videoController;
 
-  static PlPlayerController? _instance;
+  final RxnInt media3TextureId = RxnInt();
+ final RxInt media3Width = 0.obs;
+ final RxInt media3Height = 0.obs;
+ bool useMedia3 = false;
+    static PlPlayerController? _instance;
 
   PlayerStatus playerStatus = .paused;
 
@@ -723,11 +728,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     Volume? volume,
     bool autoFullScreenFlag = false,
     int? rotate,
-  }) async {
+  bool useMedia3 = false,
+    }) async {
     try {
       _processing = true;
       this.isLive = isLive;
-      _videoType = videoType ?? VideoType.ugc;
+      this.useMedia3 = useMedia3 && Platform.isAndroid;
+        _videoType = videoType ?? VideoType.ugc;
       this.width = width;
       this.height = height;
       this.dataSource = dataSource;
@@ -900,10 +907,45 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     isBuffering.value = false;
     _heartDuration = 0;
     danmakuController?.clear();
+    if (useMedia3 && dataSource is NetworkSource) {
+      await _videoPlayerController?.stop();
+final m3 = LiveMedia3Player.instance;
+        
 
-    var player = _videoPlayerController;
 
-    if (player == null) {
+    m3.onStateChanged = (buffering, playing, ready) {
+  isBuffering.value = buffering;
+  if (playing) {
+    playerStatus = .playing;
+  } else if (ready) {
+    playerStatus = .paused;
+  }
+  dataStatus.value = DataStatus.loaded;
+};
+m3.onVideoSizeChanged = (w, h) {
+  media3Width.value = w;
+  media3Height.value = h;
+  width = w;
+  height = h;
+};
+m3.onError = (msg) {
+  SmartDialog.showToast('Media3 播放异常: $msg');
+};
+final texId = await m3.open(
+  dataSource.videoSource,
+  autoplay: _autoPlay,
+);
+media3TextureId.value = texId;
+dataStatus.value = DataStatus.loaded;
+playerStatus = _autoPlay ? .playing : .paused;
+return;
+}
+if (media3TextureId.value != null) {
+  media3TextureId.value = null;
+  await LiveMedia3Player.instance.dispose();
+}
+var player = _videoPlayerController;
+if (player == null) {
       player = await _initPlayer();
       if (_playerCount == 0) {
         _removeListeners();
@@ -1224,7 +1266,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (repeat) {
       await seekTo(Duration.zero);
     }
-
+    if (useMedia3 && media3TextureId.value != null) {
+      await LiveMedia3Player.instance.play();
+      audioSessionHandler?.setActive(true);
+      playerStatus = .playing;
+      return;
+    }
+      
     await _videoPlayerController?.play();
 
     audioSessionHandler?.setActive(true);
@@ -1234,7 +1282,15 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 暂停播放
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
-    await _videoPlayerController?.pause();
+    if (useMedia3 && media3TextureId.value != null) {
+      await LiveMedia3Player.instance.pause();
+      playerStatus = .paused;
+      if (!isInterrupt) {
+        audioSessionHandler?.setActive(false);
+      }
+      return;
+    }
+      await _videoPlayerController?.pause();
     playerStatus = .paused;
 
     // 主动暂停时让出音频焦点
@@ -1694,7 +1750,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (kDebugMode) {
       debugPrint('dispose player');
     }
-    _videoPlayerController?.dispose();
+    media3TextureId.value = null;
+    LiveMedia3Player.instance.dispose();
+      _videoPlayerController?.dispose();
     _videoPlayerController = null;
     _videoController = null;
     _instance = null;
