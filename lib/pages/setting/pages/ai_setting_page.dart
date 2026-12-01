@@ -1,5 +1,6 @@
 import 'package:PiliPlus/services/ai/ai_service.dart';
-import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 class AiSettingPage extends StatefulWidget {
@@ -216,6 +217,7 @@ class _AiSettingPageState extends State<AiSettingPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: Get.back),
         title: const Text('AI 助手与搭子'),
         actions: [
           TextButton.icon(
@@ -284,7 +286,6 @@ class _AiSettingPageState extends State<AiSettingPage> {
                     decoration: const InputDecoration(
                       labelText: 'Base URL',
                       hintText: 'https://api.deepseek.com/v1',
-                      border: OutlineInputBorder(),
                     ),
                     onChanged: (_) => _save(),
                   ),
@@ -294,7 +295,6 @@ class _AiSettingPageState extends State<AiSettingPage> {
                     obscureText: _obscureKey,
                     decoration: InputDecoration(
                       labelText: 'API Key',
-                      border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscureKey ? Icons.visibility_off : Icons.visibility,
@@ -311,7 +311,6 @@ class _AiSettingPageState extends State<AiSettingPage> {
                     decoration: const InputDecoration(
                       labelText: '主力文本模型',
                       hintText: 'deepseek-chat / gemini-3.8-flash',
-                      border: OutlineInputBorder(),
                     ),
                     onChanged: (_) => _save(),
                   ),
@@ -321,7 +320,6 @@ class _AiSettingPageState extends State<AiSettingPage> {
                     decoration: const InputDecoration(
                       labelText: '视觉/看图模型（可选，留空复用主力模型）',
                       hintText: 'gemini-3.8-flash / gpt-4o-mini',
-                      border: OutlineInputBorder(),
                     ),
                     onChanged: (_) => _save(),
                   ),
@@ -407,7 +405,6 @@ class _AiSettingPageState extends State<AiSettingPage> {
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                       labelText: '每日软上限（超出时提醒）',
-                      border: OutlineInputBorder(),
                     ),
                     onChanged: (_) => _save(),
                   ),
