@@ -221,6 +221,7 @@ class AiStructuredReply {
   String get keyword => (params['keyword'] ?? '').trim();
   String get roomId => (params['room_id'] ?? '').trim();
   String get bvid => (params['bvid'] ?? '').trim();
+  String get mid => (params['mid'] ?? '').trim();
 }
 
 class AiCompanionTokenUsage {
