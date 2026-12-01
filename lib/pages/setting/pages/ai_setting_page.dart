@@ -72,8 +72,8 @@ class _AiSettingPageState extends State<AiSettingPage> {
         _config = _config.copyWith(
           provider: AiProviderType.gemini,
           baseUrl: 'https://generativelanguage.googleapis.com',
-          textModel: 'gemini-2.5-flash',
-          visionModel: 'gemini-2.5-flash',
+          textModel: 'gemini-3.8-flash',
+          visionModel: 'gemini-3.8-flash',
         );
       }
       _baseUrlCtrl.text = _config.baseUrl;
@@ -310,7 +310,7 @@ class _AiSettingPageState extends State<AiSettingPage> {
                     controller: _textModelCtrl,
                     decoration: const InputDecoration(
                       labelText: '主力文本模型',
-                      hintText: 'deepseek-chat / gemini-2.5-flash',
+                      hintText: 'deepseek-chat / gemini-3.8-flash',
                       border: OutlineInputBorder(),
                     ),
                     onChanged: (_) => _save(),
@@ -320,7 +320,7 @@ class _AiSettingPageState extends State<AiSettingPage> {
                     controller: _visionModelCtrl,
                     decoration: const InputDecoration(
                       labelText: '视觉/看图模型（可选，留空复用主力模型）',
-                      hintText: 'gemini-2.5-flash / gpt-4o-mini',
+                      hintText: 'gemini-3.8-flash / gpt-4o-mini',
                       border: OutlineInputBorder(),
                     ),
                     onChanged: (_) => _save(),
