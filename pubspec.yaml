@@ -263,6 +263,7 @@ flutter:
 
   assets:
     - path: assets/images/
+    - path: assets/images/ai_avatar/
     - path: assets/images/logo/
     - path: assets/images/logo/ico/
       platforms: [windows]
