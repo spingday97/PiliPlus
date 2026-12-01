@@ -5,6 +5,9 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:PiliPlus/services/ai/ai_chat_sheet.dart';
+import 'package:PiliPlus/services/ai_companion/ai_config.dart';
+import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
+import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';
 import 'package:PiliPlus/services/ai/ai_service.dart';
 
 import 'package:PiliPlus/common/assets.dart';
@@ -173,6 +176,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     videoSourceInit();
 
     addObserverMobile(this);
+    _registerVideoAiContext();
   }
 
   // 获取视频资源，初始化播放器
@@ -339,6 +343,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   void dispose() {
+    AiPageContextTracker.unregister(AiPageKind.video);
     plPlayerController
       ?..removeStatusLister(playerListener)
       ..removePositionListener(positionListener);
@@ -1450,7 +1455,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 },
               ),
             ),
-if (AiStorage.loadConfig().enabled)
+if (AiCompanionStorage.loadConfig().enabled)
   SizedBox.square(
   dimension: 36,
 child: IconButton(
@@ -1471,93 +1476,52 @@ color: colorScheme.primary,
     );
   }
 
-void _openVideoAiSheet() {
-  showAiChatSheet(
-  context: context,
-title: 'AI 视频助手',
-defaultPersonaId: 'assistant',
-captureFrame: () async {
-  try {
-  final img = await videoDetailController.plPlayerController
-              .videoPlayerController
-              ?.screenshot();
-          if (img == null) return null;
-          final data = await img.toByteData(format: ui.ImageByteFormat.png);
-          img.dispose();
-          return data?.buffer.asUint8List();
-} catch (_) {
-  return null;
-}
-},
-contextBuilder: () async {
-  final sb = StringBuffer();
-try {
-  final dynamic vc = videoDetailController;
-final bvid = vc.bvid?.toString();
-if (bvid != null && bvid.isNotEmpty) sb.writeln('BV号：$bvid');
-final pos = videoDetailController.plPlayerController.position.value;
-sb.writeln(
-  '当前播放进度：${pos ~/ 60}:${(pos % 60).toString().padLeft(2, '0')}',
-);
-try {
-  final dynamic ugc = vc.ugcIntroCtr.videoDetail.value;
-final title = ugc?.title?.toString();
-final desc = ugc?.desc?.toString();
-final author = ugc?.owner?.name?.toString();
-if (title != null && title.isNotEmpty) sb.writeln('标题：$title');
-if (author != null && author.isNotEmpty) sb.writeln('UP主：$author');
-if (desc != null && desc.isNotEmpty) {
-  sb.writeln(
-  '简介：${desc.length > 600 ? desc.substring(0, 600) : desc}',
-);
-}
-} catch (_) {
-  try {
-  final title = vc.watchLaterTitle?.toString();
-if (title != null && title.isNotEmpty) sb.writeln('标题：$title');
-} catch (_) {}
-}
-} catch (_) {}
+  void _registerVideoAiContext() {
+    String title = '';
+    String author = '';
+    String bvid = '';
+    try {
+      final dynamic vc = videoDetailController;
+      bvid = vc.bvid?.toString() ?? '';
+      try {
+        final dynamic ugc = vc.ugcIntroCtr.videoDetail.value;
+        title = ugc?.title?.toString() ?? '';
+        author = ugc?.owner?.name?.toString() ?? '';
+      } catch (_) {
+        try {
+          title = vc.watchLaterTitle?.toString() ?? '';
+        } catch (_) {}
+      }
+    } catch (_) {}
+    AiPageContextTracker.register(
+      AiActivePageContext(
+        kind: AiPageKind.video,
+        bvid: bvid,
+        title: title,
+        author: author,
+        positionSecondsProvider: () =>
+            videoDetailController.plPlayerController.position.value,
+        captureFrame: () async {
+          try {
+            final img = await videoDetailController.plPlayerController
+                .videoPlayerController
+                ?.screenshot();
+            if (img == null) return null;
+            final data = await img.toByteData(format: ui.ImageByteFormat.png);
+            img.dispose();
+            return data?.buffer.asUint8List();
+          } catch (_) {
+            return null;
+          }
+        },
+      ),
+    );
+  }
 
-try {
-  final dynamic state = _videoReplyController.loadingState.value;
-final dynamic list = state?.response;
-if (list is List && list.isNotEmpty) {
-  sb.writeln('【热评节选】');
-final limit = list.length > 10 ? 10 : list.length;
-for (int i = 0; i < limit; i++) {
-  try {
-  final dynamic r = list[i];
-final msg = r?.content?.message?.toString().trim();
-if (msg != null && msg.isNotEmpty) {
-  sb.writeln(
-  '- ${msg.length > 140 ? msg.substring(0, 140) : msg}',
-);
-}
-} catch (_) {}
-}
-}
-} catch (_) {}
-
-return sb.toString();
-},
-quickActions: const [
-  AiQuickAction(
-  label: '一句话省流',
-prompt: '请结合视频标题、简介和热评，用最精炼的话帮我省流总结核心内容与看点。',
-),
-AiQuickAction(
-  label: '看评论区风向',
-prompt: '总结一下目前热评里大家主要在讨论什么，有没有勘误、补充信息或避坑点。',
-),
-AiQuickAction(
-  label: '看一眼当前画面',
-prompt: '帮我看一下当前视频这一帧画面里的关键信息、文字或细节。',
-attachFrame: true,
-),
-],
-);
-}
+  void _openVideoAiSheet() {
+    _registerVideoAiContext();
+    AiFloatingController.instance.openPanel();
+  }
 
   Widget videoPlayer({required double width, required double height}) {
     final isFullScreen = this.isFullScreen;
