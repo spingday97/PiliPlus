@@ -189,8 +189,8 @@ class _SettingPageState extends State<SettingPage> {
                     : Text(item.subtitle!, style: subTitleStyle),
               ),
             ),
+        ListTile(onTap: () => Get.toNamed('/aiSetting'), leading: const Icon(Icons.auto_awesome_outlined), title: Text('AI 助手与搭子', style: titleStyle), subtitle: Text('OpenAI 兼容 / Gemini、人设与 Token 统计', style: subTitleStyle)),  onTap: () => LoginPageController.switchAccountDialog(context),
         ListTile(
-          onTap: () => LoginPageController.switchAccountDialog(context),
           leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: theme.colorScheme.primaryContainer.withValues(alpha: 0.55), shape: BoxShape.circle), child: Center(child: const Icon(Icons.switch_account_outlined))),
           title: Text('切换账号', style: titleStyle),
         ),
@@ -424,6 +424,7 @@ class _SettingPageState extends State<SettingPage> {
           ),
         ]),
         buildGroup('系统与关于', [
+          buildTile(icon: const Icon(Icons.auto_awesome_outlined), iconColor: const Color(0xFF00B894), title: 'AI 助手与搭子', subtitle: 'OpenAI 兼容 / Gemini、人设与 Token 统计', onTap: () => Get.toNamed('/aiSetting')),
           buildSettingTile(SettingType.extraSetting, '更多设置'),
           buildSettingTile(SettingType.about, '关于与检查更新'),
         ]),
