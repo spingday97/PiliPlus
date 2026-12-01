@@ -266,6 +266,7 @@ appIconAlias = 'appIconAlias',
       liveCdnUrl = 'liveCdnUrl',
       saveReply = 'saveReply',
       appFont = 'appFont',
+      useAndroidLiveMedia3 = 'useAndroidLiveMedia3',
       foldDepth = 'foldDepth';
 }
 
