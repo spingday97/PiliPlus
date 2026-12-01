@@ -883,6 +883,9 @@ _setting.get(SettingBoxKey.appIconAlias, defaultValue: 'LauncherDefault');
     };
   }
 
+  static bool get useAndroidLiveMedia3 =>
+      _setting.get(SettingBoxKey.useAndroidLiveMedia3, defaultValue: false);
+
   static Map<String, String> initLiveBuffer() {
     final liveBufMb = liveBufferSize;
     final effectiveSizeMb = liveBufMb > 0 ? liveBufMb : bufferSize * 2;
