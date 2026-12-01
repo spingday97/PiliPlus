@@ -276,6 +276,17 @@ class _AiSettingPageState extends State<AiSettingPage> {
                     _save();
                   },
                 ),
+SwitchListTile(
+  title: const Text('关闭深度思考（推荐，加速响应）'),
+  subtitle: const Text('命中火山方舟节点时自动注入 thinking: disabled，降低首字延迟'),
+  value: _config.disableThinking,
+  onChanged: (v) {
+    setState(
+      () => _config = _config.copyWith(disableThinking: v),
+    );
+    _save();
+  },
+),
               ],
             ),
           ),
