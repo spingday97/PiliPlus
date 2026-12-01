@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:PiliPlus/services/ai/ai_chat_sheet.dart';
+import 'package:PiliPlus/services/ai/ai_service.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -1028,6 +1030,21 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                     ),
                   ),
                 ),
+if (AiStorage.loadConfig().enabled)
+  SizedBox(
+  width: 34,
+height: 34,
+child: IconButton(
+  style: IconButton.styleFrom(padding: EdgeInsets.zero),
+tooltip: 'AI 直播搭子',
+onPressed: _openLiveAiSheet,
+icon: const Icon(
+  size: 21,
+color: baseWhite,
+Icons.auto_awesome_outlined,
+),
+),
+),
               ],
             ),
           ),
@@ -1054,6 +1071,76 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     }
     return child;
   }
+
+void _openLiveAiSheet() 
+  showAiChatSheet(
+  context: context,
+title: 'AI 直播搭子',
+defaultPersonaId: 'companion',
+captureFrame: () async {
+  try {
+  return await plPlayerController.videoPlayerController
+    ?.screenshot(format: 'image/jpeg');
+} catch (_) {
+  return null;
+}
+},
+contextBuilder: () async {
+  final sb = StringBuffer();
+sb.writeln('直播间ID：${liveController.roomId}');
+try {
+  final dynamic info = liveController.roomInfoH5.value;
+final title = info?.roomInfo?.title?.toString();
+final uname = info?.anchorInfo?.baseInfo?.uname?.toString();
+if (uname != null && uname.isNotEmpty) sb.writeln('主播：$uname');
+if (title != null && title.isNotEmpty) sb.writeln('标题：$title');
+} catch (_) {}
+
+final rawTexts = <String>[];
+final list = liveController.messages;
+final start = list.length > 80 ? list.length - 80 : 0;
+for (int i = start; i < list.length; i++) {
+  final dynamic item = list[i];
+String? text;
+try {
+  if (item is Map) {
+  text = (item['text'] ?? item['msg'] ?? item['message'])?.toString();
+} else {
+  text = (item.text ?? item.msg ?? item.message)?.toString();
+}
+} catch (_) {
+  try {
+  text = item?.text?.toString();
+} catch (_) {
+  try {
+  text = item?.msg?.toString();
+} catch (_) {}
+}
+}
+if (text != null && text.trim().isNotEmpty) {
+  rawTexts.add(text.trim());
+}
+}
+sb.writeln(AiDanmakuCompressor.compress(rawTexts));
+return sb.toString();
+},
+quickActions: const [
+  AiQuickAction(
+  label: '刚才在笑什么',
+prompt: '结合近期弹幕，用2-3句话告诉我刚才直播间发生了什么、大家为什么在刷这些弹幕。',
+),
+AiQuickAction(
+  label: '翻译近期弹幕',
+prompt: '请找出近期弹幕里的日文或外语内容，翻译成自然中文并顺便解释一下梗。',
+),
+AiQuickAction(
+  label: '看一眼画面',
+prompt: '帮我看一下当前直播画面里发生了什么，结合弹幕跟我聊聊。',
+attachFrame: true,
+),
+],
+);
+        }{
 
   WidgetStateProperty<Color?>? _overlayColor(ColorScheme colorScheme) =>
       WidgetStateProperty.resolveWith((Set<WidgetState> states) {
