@@ -1,0 +1,159 @@
+package com.example.piliplus
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.view.Surface
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.view.TextureRegistry
+
+class LiveMedia3Manager(
+    private val context: Context,
+    private val textureRegistry: TextureRegistry,
+    private val channel: MethodChannel,
+) : MethodChannel.MethodCallHandler {
+
+    private var player: ExoPlayer? = null
+    private var textureEntry: TextureRegistry.SurfaceTextureEntry? = null
+    private var surface: Surface? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "open" -> {
+                val url = call.argument<String>("url")
+                if (url.isNullOrEmpty()) {
+                    result.error("INVALID_URL", "Live stream URL is empty", null)
+                    return
+                }
+                val userAgent = call.argument<String>("userAgent")
+                    ?: "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                val referer = call.argument<String>("referer") ?: ""
+                val autoplay = call.argument<Boolean>("autoplay") ?: true
+                val texId = openStream(url, userAgent, referer, autoplay)
+                result.success(texId)
+            }
+            "play" -> {
+                player?.playWhenReady = true
+                player?.play()
+                result.success(null)
+            }
+            "pause" -> {
+                player?.playWhenReady = false
+                player?.pause()
+                result.success(null)
+            }
+            "setVolume" -> {
+                val vol = call.argument<Double>("volume")?.toFloat() ?: 1.0f
+                player?.volume = vol.coerceIn(0f, 1f)
+                result.success(null)
+            }
+            "dispose" -> {
+                dispose()
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun openStream(
+        url: String,
+        userAgent: String,
+        referer: String,
+        autoplay: Boolean,
+    ): Long {
+        dispose()
+
+        val entry = textureRegistry.createSurfaceTexture()
+        textureEntry = entry
+        val surf = Surface(entry.surfaceTexture())
+        surface = surf
+
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(userAgent)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(10000)
+            .setReadTimeoutMs(12000)
+
+        if (referer.isNotEmpty()) {
+            httpFactory.setDefaultRequestProperties(mapOf("Referer" to referer))
+        }
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(6000, 20000, 1200, 2500)
+            .build()
+
+        val exo = ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .setLoadControl(loadControl)
+            .build()
+
+        exo.setVideoSurface(surf)
+        exo.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                notifyState(exo, playbackState)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                notifyState(exo, exo.playbackState)
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    entry.surfaceTexture().setDefaultBufferSize(videoSize.width, videoSize.height)
+                    mainHandler.post {
+                        channel.invokeMethod(
+                            "onVideoSize",
+                            mapOf("width" to videoSize.width, "height" to videoSize.height),
+                        )
+                    }
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                mainHandler.post {
+                    channel.invokeMethod(
+                        "onError",
+                        mapOf("message" to (error.localizedMessage ?: error.errorCodeName)),
+                    )
+                }
+            }
+        })
+
+        exo.setMediaItem(MediaItem.fromUri(url))
+        exo.playWhenReady = autoplay
+        exo.prepare()
+        player = exo
+        return entry.id()
+    }
+
+    private fun notifyState(exo: ExoPlayer, state: Int) {
+        val buffering = state == Player.STATE_BUFFERING
+        val playing = exo.isPlaying
+        val ready = state == Player.STATE_READY
+        mainHandler.post {
+            channel.invokeMethod(
+                "onStateChanged",
+                mapOf("buffering" to buffering, "playing" to playing, "ready" to ready),
+            )
+        }
+    }
+
+    fun dispose() {
+        player?.release()
+        player = null
+        surface?.release()
+        surface = null
+        textureEntry?.release()
+        textureEntry = null
+    }
+}
