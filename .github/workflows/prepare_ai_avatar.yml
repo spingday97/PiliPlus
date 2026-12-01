@@ -1,0 +1,150 @@
+name: Prepare AI Avatar WebP Assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  process-avatars:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ffmpeg and Python deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python3 -m pip install --upgrade pillow numpy
+
+      - name: Download and convert 5 avatar animations to transparent 200x200 15fps WebP
+        run: |
+          mkdir -p /tmp/raw_avatars assets/images/ai_avatar
+
+          cat << 'EOF' > /tmp/process_avatars.py
+          import os
+          import subprocess
+          import glob
+          from collections import deque
+          import numpy as np
+          from PIL import Image
+
+          ASSETS = {
+              "idle": "https://github.com/user-attachments/assets/0903d60d-c2ec-4278-941e-d7c894da8a27",
+              "laugh": "https://github.com/user-attachments/assets/e5541a77-1592-40d5-a159-216c4f3db5a4",
+              "shock": "https://github.com/user-attachments/assets/bfadaf3b-d51e-413e-95a3-32e3862ffc4a",
+              "smug": "https://github.com/user-attachments/assets/592e35e7-a56e-4e15-9a8b-24c9d8134f00",
+              "drag": "https://github.com/user-attachments/assets/4905991c-1edf-402e-9ae9-0104bca7576c",
+          }
+
+          def flood_fill_white_bg(img: Image.Image, thresh: int = 235, feather: int = 20) -> Image.Image:
+              rgba = img.convert("RGBA")
+              arr = np.array(rgba, dtype=np.uint8)
+              h, w, _ = arr.shape
+
+              r = arr[:, :, 0].astype(np.int16)
+              g = arr[:, :, 1].astype(np.int16)
+              b = arr[:, :, 2].astype(np.int16)
+              a = arr[:, :, 3]
+
+              # Near-white candidate mask (low saturation & high brightness, or already transparent)
+              max_c = np.maximum(np.maximum(r, g), b)
+              min_c = np.minimum(np.minimum(r, g), b)
+              is_white = ((min_c >= thresh) & ((max_c - min_c) <= 24)) | (a < 20)
+
+              visited = np.zeros((h, w), dtype=bool)
+              bg = np.zeros((h, w), dtype=bool)
+              q = deque()
+
+              for x in range(w):
+                  if is_white[0, x] and not visited[0, x]:
+                      visited[0, x] = True
+                      q.append((0, x))
+                  if is_white[h - 1, x] and not visited[h - 1, x]:
+                      visited[h - 1, x] = True
+                      q.append((h - 1, x))
+              for y in range(h):
+                  if is_white[y, 0] and not visited[y, 0]:
+                      visited[y, 0] = True
+                      q.append((y, 0))
+                  if is_white[y, w - 1] and not visited[y, w - 1]:
+                      visited[y, w - 1] = True
+                      q.append((y, w - 1))
+
+              while q:
+                  cy, cx = q.popleft()
+                  bg[cy, cx] = True
+                  for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                      if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and is_white[ny, nx]:
+                          visited[ny, nx] = True
+                          q.append((ny, nx))
+
+              arr[bg, 3] = 0
+
+              # 1px edge anti-aliasing feathering on pixels adjacent to removed background
+              bg_up = np.pad(bg[1:, :], ((0, 1), (0, 0)), constant_values=False)
+              bg_dn = np.pad(bg[:-1, :], ((1, 0), (0, 0)), constant_values=False)
+              bg_lt = np.pad(bg[:, 1:], ((0, 0), (0, 1)), constant_values=False)
+              bg_rt = np.pad(bg[:, :-1], ((0, 0), (1, 0)), constant_values=False)
+              border = (~bg) & (bg_up | bg_dn | bg_lt | bg_rt)
+
+              soft_white = border & (min_c >= (thresh - feather)) & ((max_c - min_c) <= 38)
+              if np.any(soft_white):
+                  dist = np.clip((thresh - min_c[soft_white]) / float(max(feather, 1)), 0.0, 1.0)
+                  arr[soft_white, 3] = (arr[soft_white, 3].astype(np.float32) * dist).astype(np.uint8)
+
+              return Image.fromarray(arr, mode="RGBA")
+
+          def fit_200(img: Image.Image) -> Image.Image:
+              w, h = img.size
+              scale = min(200.0 / w, 200.0 / h)
+              nw = max(1, int(round(w * scale)))
+              nh = max(1, int(round(h * scale)))
+              resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
+              canvas = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+              canvas.paste(resized, ((200 - nw) // 2, (200 - nh) // 2), resized)
+              return canvas
+
+          for name, url in ASSETS.items():
+              raw_path = f"/tmp/raw_avatars/{name}.bin"
+              frames_dir = f"/tmp/raw_avatars/frames_{name}"
+              os.makedirs(frames_dir, exist_ok=True)
+
+              subprocess.run(["curl", "-fSL", url, "-o", raw_path], check=True)
+              subprocess.run(
+                  ["ffmpeg", "-y", "-i", raw_path, "-vf", "fps=15", f"{frames_dir}/frame_%04d.png"],
+                  check=True,
+              )
+
+              frame_paths = sorted(glob.glob(f"{frames_dir}/frame_*.png"))
+              if not frame_paths:
+                  raise RuntimeError(f"No frames extracted for {name}")
+
+              processed = [fit_200(flood_fill_white_bg(Image.open(p))) for p in frame_paths]
+              out_path = f"assets/images/ai_avatar/{name}.webp"
+              processed[0].save(
+                  out_path,
+                  format="WEBP",
+                  save_all=True,
+                  append_images=processed[1:],
+                  duration=67,
+                  loop=0,
+                  lossless=False,
+                  quality=82,
+                  method=4,
+              )
+              print(f"Saved {out_path}: {len(processed)} frames, {os.path.getsize(out_path)} bytes")
+          EOF
+
+          python3 /tmp/process_avatars.py
+          rm -rf /tmp/raw_avatars /tmp/process_avatars.py
+
+      - name: Commit generated WebP assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets/images/ai_avatar/*.webp
+          git diff --cached --quiet || git commit -m "Add processed 200x200 15fps transparent WebP AI avatar assets"
+          git push
