@@ -1478,7 +1478,7 @@ captureFrame: () async {
   try {
   return await videoDetailController.plPlayerController
     .videoPlayerController
-    ?.screenshot(format: 'image/jpeg');
+    ?.screenshot();
 } catch (_) {
   return null;
 }
@@ -1491,7 +1491,7 @@ final bvid = vc.bvid?.toString();
 if (bvid != null && bvid.isNotEmpty) sb.writeln('BV号：$bvid');
 final pos = videoDetailController.plPlayerController.position.value;
 sb.writeln(
-  '当前播放进度：${pos.inMinutes}:${(pos.inSeconds % 60).toString().padLeft(2, '0')}',
+  '当前播放进度：${pos ~/ 60}:${(pos % 60).toString().padLeft(2, '0')}',
 );
 try {
   final dynamic ugc = vc.ugcIntroCtr.videoDetail.value;
