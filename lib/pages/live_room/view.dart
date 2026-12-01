@@ -1080,7 +1080,7 @@ defaultPersonaId: 'companion',
 captureFrame: () async {
   try {
   return await plPlayerController.videoPlayerController
-    ?.screenshot(format: 'image/jpeg');
+    ?.screenshot();
 } catch (_) {
   return null;
 }
@@ -1140,7 +1140,7 @@ attachFrame: true,
 ),
 ],
 );
-        }{
+        }
 
   WidgetStateProperty<Color?>? _overlayColor(ColorScheme colorScheme) =>
       WidgetStateProperty.resolveWith((Set<WidgetState> states) {
