@@ -2024,7 +2024,25 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             child: Obx(
               () {
                 final videoFit = plPlayerController.videoFit.value;
-                return Transform.flip(
+                        final texId = plPlayerController.media3TextureId.value;
+                        if (texId != null) {
+                          final w = plPlayerController.media3Width.value;
+                          final h = plPlayerController.media3Height.value;
+                          return Transform.flip(
+                            flipX: plPlayerController.flipX.value,
+                            flipY: plPlayerController.flipY.value,
+                            child: FittedBox(
+                              fit: videoFit.boxFit,
+                              alignment: widget.alignment,
+                              child: SizedBox(
+                                width: w > 0 ? w.toDouble() : 1280,
+                                height: h > 0 ? h.toDouble() : 720,
+                                child: Texture(textureId: texId),
+                              ),
+                            ),
+                          );
+                        }
+                  return Transform.flip(
                   flipX: plPlayerController.flipX.value,
                   flipY: plPlayerController.flipY.value,
                   child: FittedBox(
