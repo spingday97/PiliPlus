@@ -208,12 +208,14 @@ class AiCompanionConfig {
 class AiStructuredReply {
   final String reply;
   final String action;
+  final String mood;
   final Map<String, String> params;
   final bool usedFallback;
 
   const AiStructuredReply({
     required this.reply,
     this.action = 'none',
+    this.mood = 'idle',
     this.params = const {},
     this.usedFallback = false,
   });
