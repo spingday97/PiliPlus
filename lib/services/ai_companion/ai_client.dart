@@ -156,7 +156,18 @@ class AiCompanionClient {
       final decoded = jsonDecode(cleaned);
       if (decoded is Map) {
         final reply = (decoded['reply'] ?? '').toString().trim();
-        final action = (decoded['action'] ?? 'none').toString().trim();
+        final rawAction = (decoded['action'] ?? 'none').toString().trim();
+        const moodSet = {'idle', 'laugh', 'shock', 'smug'};
+        String mood = (decoded['mood'] ?? decoded['pet_action'] ?? 'idle')
+            .toString()
+            .trim()
+            .toLowerCase();
+        String navAction = rawAction.isEmpty ? 'none' : rawAction;
+        if (moodSet.contains(rawAction.toLowerCase())) {
+          mood = rawAction.toLowerCase();
+          navAction = 'none';
+        }
+        if (!moodSet.contains(mood)) mood = 'idle';
         final params = <String, String>{};
         final rawParams = decoded['params'];
         if (rawParams is Map) {
@@ -169,7 +180,7 @@ class AiCompanionClient {
         }
         return AiStructuredReply(
           reply: reply.isEmpty ? rawText.trim() : reply,
-          action: action.isEmpty ? 'none' : action,
+          action: navAction, mood: mood,
           params: params,
           usedFallback: usedFallback,
         );
