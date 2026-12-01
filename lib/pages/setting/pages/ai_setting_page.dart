@@ -1,7 +1,9 @@
-import 'package:PiliPlus/services/ai/ai_service.dart';
+import 'package:PiliPlus/services/ai_companion/ai_client.dart';
+import 'package:PiliPlus/services/ai_companion/ai_config.dart';
+import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 class AiSettingPage extends StatefulWidget {
   const AiSettingPage({super.key});
@@ -11,468 +13,434 @@ class AiSettingPage extends StatefulWidget {
 }
 
 class _AiSettingPageState extends State<AiSettingPage> {
-  late AiConfig _config;
-  late AiTokenUsage _usage;
+  late AiCompanionConfig _config;
+  late AiCompanionTokenUsage _usage;
 
-  late final TextEditingController _baseUrlCtrl;
-  late final TextEditingController _apiKeyCtrl;
-  late final TextEditingController _textModelCtrl;
-  late final TextEditingController _visionModelCtrl;
-  late final TextEditingController _limitCtrl;
+  late final TextEditingController _primaryUrl;
+  late final TextEditingController _primaryKey;
+  late final TextEditingController _primaryModel;
 
-  bool _obscureKey = true;
+  late final TextEditingController _fallbackUrl;
+  late final TextEditingController _fallbackKey;
+  late final TextEditingController _fallbackModel;
+
+  late final TextEditingController _visionUrl;
+  late final TextEditingController _visionKey;
+  late final TextEditingController _visionModel;
+
+  late final TextEditingController _summaryUrl;
+  late final TextEditingController _summaryKey;
+  late final TextEditingController _summaryModel;
+
+  late final TextEditingController _systemPrompt;
+  late final TextEditingController _glossary;
+
+  bool _obscureKeys = true;
   bool _testing = false;
 
   @override
   void initState() {
     super.initState();
-    _config = AiStorage.loadConfig();
-    _usage = AiStorage.loadUsage();
-    _baseUrlCtrl = TextEditingController(text: _config.baseUrl);
-    _apiKeyCtrl = TextEditingController(text: _config.apiKey);
-    _textModelCtrl = TextEditingController(text: _config.textModel);
-    _visionModelCtrl = TextEditingController(text: _config.visionModel);
-    _limitCtrl = TextEditingController(text: _config.dailyTokenLimit.toString());
+    _config = AiCompanionStorage.loadConfig();
+    _usage = AiCompanionStorage.loadUsage();
+
+    _primaryUrl = TextEditingController(text: _config.primary.baseUrl);
+    _primaryKey = TextEditingController(text: _config.primary.apiKey);
+    _primaryModel = TextEditingController(text: _config.primary.model);
+
+    _fallbackUrl = TextEditingController(text: _config.fallback.baseUrl);
+    _fallbackKey = TextEditingController(text: _config.fallback.apiKey);
+    _fallbackModel = TextEditingController(text: _config.fallback.model);
+
+    _visionUrl = TextEditingController(text: _config.vision.baseUrl);
+    _visionKey = TextEditingController(text: _config.vision.apiKey);
+    _visionModel = TextEditingController(text: _config.vision.model);
+
+    _summaryUrl = TextEditingController(text: _config.summary.baseUrl);
+    _summaryKey = TextEditingController(text: _config.summary.apiKey);
+    _summaryModel = TextEditingController(text: _config.summary.model);
+
+    _systemPrompt = TextEditingController(text: _config.systemPrompt);
+    _glossary = TextEditingController(text: _config.glossary);
   }
 
   @override
   void dispose() {
-    _baseUrlCtrl.dispose();
-    _apiKeyCtrl.dispose();
-    _textModelCtrl.dispose();
-    _visionModelCtrl.dispose();
-    _limitCtrl.dispose();
+    _primaryUrl.dispose();
+    _primaryKey.dispose();
+    _primaryModel.dispose();
+    _fallbackUrl.dispose();
+    _fallbackKey.dispose();
+    _fallbackModel.dispose();
+    _visionUrl.dispose();
+    _visionKey.dispose();
+    _visionModel.dispose();
+    _summaryUrl.dispose();
+    _summaryKey.dispose();
+    _summaryModel.dispose();
+    _systemPrompt.dispose();
+    _glossary.dispose();
     super.dispose();
   }
 
-  Future<void> _save({bool showToast = false}) async {
-    final limit = int.tryParse(_limitCtrl.text.trim()) ?? _config.dailyTokenLimit;
+  Future<void> _save({bool toast = false}) async {
     _config = _config.copyWith(
-      baseUrl: _baseUrlCtrl.text.trim(),
-      apiKey: _apiKeyCtrl.text.trim(),
-      textModel: _textModelCtrl.text.trim(),
-      visionModel: _visionModelCtrl.text.trim(),
-      dailyTokenLimit: limit.clamp(5000, 2000000),
+      systemPrompt: _systemPrompt.text.trim(),
+      glossary: _glossary.text.trim(),
+      primary: AiEndpointConfig(
+        baseUrl: _primaryUrl.text.trim(),
+        apiKey: _primaryKey.text.trim(),
+        model: _primaryModel.text.trim(),
+      ),
+      fallback: AiEndpointConfig(
+        baseUrl: _fallbackUrl.text.trim(),
+        apiKey: _fallbackKey.text.trim(),
+        model: _fallbackModel.text.trim(),
+      ),
+      vision: AiEndpointConfig(
+        baseUrl: _visionUrl.text.trim(),
+        apiKey: _visionKey.text.trim(),
+        model: _visionModel.text.trim(),
+      ),
+      summary: AiEndpointConfig(
+        baseUrl: _summaryUrl.text.trim(),
+        apiKey: _summaryKey.text.trim(),
+        model: _summaryModel.text.trim(),
+      ),
     );
-    await AiStorage.saveConfig(_config);
-    if (showToast) {
-      SmartDialog.showToast('AI 配置已保存');
+    await AiCompanionStorage.saveConfig(_config);
+    AiFloatingController.instance.autoCompanion.value =
+        _config.autoDanmakuCompanion;
+    AiFloatingController.instance.syncAutoTimer();
+    if (toast) {
+      SmartDialog.showToast('AI 搭子配置已保存');
     }
   }
 
-  void _applyQuickPreset(AiProviderType provider) {
+  void _applyZhipuPreset() {
     setState(() {
-      if (provider == AiProviderType.openai) {
-        _config = _config.copyWith(
-          provider: AiProviderType.openai,
-          baseUrl: 'https://api.deepseek.com/v1',
-          textModel: 'deepseek-chat',
-          visionModel: '',
-        );
-      } else {
-        _config = _config.copyWith(
-          provider: AiProviderType.gemini,
-          baseUrl: 'https://generativelanguage.googleapis.com',
-          textModel: 'gemini-3.8-flash',
-          visionModel: 'gemini-3.8-flash',
-        );
-      }
-      _baseUrlCtrl.text = _config.baseUrl;
-      _textModelCtrl.text = _config.textModel;
-      _visionModelCtrl.text = _config.visionModel;
+      _primaryUrl.text = 'https://open.bigmodel.cn/api/paas/v4';
+      _primaryModel.text = 'glm-4.7-flash';
+      _fallbackUrl.text = 'https://open.bigmodel.cn/api/paas/v4';
+      _fallbackModel.text = 'glm-4.7-flash';
+      _visionUrl.text = 'https://open.bigmodel.cn/api/paas/v4';
+      _visionModel.text = 'glm-4.1v-thinking-flash';
     });
-    _save();
+    _save(toast: true);
   }
 
-  Future<void> _testConnection() async {
+  void _applyArkPreset() {
+    setState(() {
+      _primaryUrl.text = 'https://ark.cn-beijing.volces.com/api/v3';
+      _primaryModel.text = 'doubao-1-5-pro-32k-250115';
+      _fallbackUrl.text = 'https://open.bigmodel.cn/api/paas/v4';
+      _fallbackModel.text = 'glm-4.7-flash';
+      _visionUrl.text = 'https://open.bigmodel.cn/api/paas/v4';
+      _visionModel.text = 'glm-4.1v-thinking-flash';
+      _summaryUrl.text = 'https://api.siliconflow.cn/v1';
+      _summaryModel.text = 'Qwen/Qwen3-8B';
+    });
+    _save(toast: true);
+  }
+
+  Future<void> _testPrimary() async {
     if (_testing) return;
     await _save();
     setState(() => _testing = true);
     try {
-      final msg = await AiClient.testConnection(_config);
+      final msg = await AiCompanionClient.testConnection(_config);
       SmartDialog.showToast(msg);
     } catch (e) {
       SmartDialog.showToast('连接失败：$e');
     } finally {
-      if (mounted) {
-        setState(() => _testing = false);
-      }
+      if (mounted) setState(() => _testing = false);
     }
   }
 
-  Future<void> _editPersona([AiPersona? existing]) async {
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final promptCtrl = TextEditingController(text: existing?.systemPrompt ?? '');
-    final glossaryCtrl = TextEditingController(text: existing?.glossary ?? '');
+  Widget _buildField({
+    required TextEditingController controller,
+    required String label,
+    String? hint,
+    bool isSecret = false,
+    int maxLines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controller,
+        obscureText: isSecret && _obscureKeys,
+        maxLines: isSecret ? 1 : maxLines,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          isDense: true,
+          suffixIcon: isSecret
+              ? IconButton(
+                  icon: Icon(
+                    _obscureKeys ? Icons.visibility_off : Icons.visibility,
+                    size: 18,
+                  ),
+                  onPressed: () => setState(() => _obscureKeys = !_obscureKeys),
+                )
+              : null,
+        ),
+        onChanged: (_) => _save(),
+      ),
+    );
+  }
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(existing == null ? '新建人设' : '编辑人设'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: '人设名称',
-                  hintText: '例如：日V 陪看搭子',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: promptCtrl,
-                maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: 'System Prompt（性格与回复要求）',
-                  alignLabelWithHint: true,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: glossaryCtrl,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: '专属词表 / 主播备注（可选）',
-                  hintText: '每行一条，例如：火羽 = 火羽ひのめ',
-                  alignLabelWithHint: true,
+  Widget _buildSectionCard({
+    required ThemeData theme,
+    required String title,
+    String? subtitle,
+    required List<Widget> children,
+  }) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleMedium),
+            if (subtitle != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.outline,
                 ),
               ),
             ],
-          ),
+            const SizedBox(height: 10),
+            ...children,
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('保存'),
-          ),
-        ],
       ),
     );
-
-    if (saved == true) {
-      final name = nameCtrl.text.trim();
-      final prompt = promptCtrl.text.trim();
-      if (name.isEmpty || prompt.isEmpty) {
-        SmartDialog.showToast('名称和 System Prompt 不能为空');
-      } else {
-        final list = List<AiPersona>.from(_config.personas);
-        if (existing == null) {
-          final id = 'custom_${DateTime.now().millisecondsSinceEpoch}';
-          list.add(
-            AiPersona(
-              id: id,
-              name: name,
-              systemPrompt: prompt,
-              glossary: glossaryCtrl.text.trim(),
-            ),
-          );
-          _config = _config.copyWith(personas: list, activePersonaId: id);
-        } else {
-          final idx = list.indexWhere((e) => e.id == existing.id);
-          if (idx >= 0) {
-            list[idx] = existing.copyWith(
-              name: name,
-              systemPrompt: prompt,
-              glossary: glossaryCtrl.text.trim(),
-            );
-            _config = _config.copyWith(personas: list);
-          }
-        }
-        await _save(showToast: true);
-        if (mounted) setState(() {});
-      }
-    }
-
-    nameCtrl.dispose();
-    promptCtrl.dispose();
-    glossaryCtrl.dispose();
-  }
-
-  Future<void> _deletePersona(AiPersona persona) async {
-    if (_config.personas.length <= 1) {
-      SmartDialog.showToast('至少保留一个人设');
-      return;
-    }
-    final list = _config.personas.where((e) => e.id != persona.id).toList();
-    final nextActive = _config.activePersonaId == persona.id
-        ? list.first.id
-        : _config.activePersonaId;
-    _config = _config.copyWith(personas: list, activePersonaId: nextActive);
-    await _save(showToast: true);
-    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ratio = _config.dailyTokenLimit > 0
-        ? (_usage.todayTotal / _config.dailyTokenLimit).clamp(0.0, 1.0)
-        : 0.0;
-
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: Get.back),
-        title: const Text('AI 助手与搭子'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: Get.back,
+        ),
+        title: const Text('AI 陪看与语音/文字搭子'),
         actions: [
           TextButton.icon(
-            onPressed: () => _save(showToast: true),
+            onPressed: () => _save(toast: true),
             icon: const Icon(Icons.save_outlined, size: 18),
             label: const Text('保存'),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 48),
         children: [
           Card(
-            child: SwitchListTile(
-              title: const Text('启用 AI 助手与搭子'),
-              subtitle: const Text('默认仅在手动触发时请求，不会后台偷跑 Token'),
-              value: _config.enabled,
-              onChanged: (v) {
-                setState(() => _config = _config.copyWith(enabled: v));
-                _save();
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('模型与接口配置', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  SegmentedButton<AiProviderType>(
-                    segments: AiProviderType.values
-                        .map(
-                          (e) => ButtonSegment<AiProviderType>(
-                            value: e,
-                            label: Text(e.label),
-                          ),
-                        )
-                        .toList(),
-                    selected: {_config.provider},
-                    onSelectionChanged: (set) {
-                      final p = set.first;
-                      setState(() => _config = _config.copyWith(provider: p));
-                      _save();
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ActionChip(
-                        label: const Text('填入 DeepSeek 模板'),
-                        onPressed: () => _applyQuickPreset(AiProviderType.openai),
-                      ),
-                      ActionChip(
-                        label: const Text('填入 Gemini Flash 模板'),
-                        onPressed: () => _applyQuickPreset(AiProviderType.gemini),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _baseUrlCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Base URL',
-                      hintText: 'https://api.deepseek.com/v1',
-                    ),
-                    onChanged: (_) => _save(),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _apiKeyCtrl,
-                    obscureText: _obscureKey,
-                    decoration: InputDecoration(
-                      labelText: 'API Key',
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscureKey ? Icons.visibility_off : Icons.visibility,
-                        ),
-                        onPressed: () =>
-                            setState(() => _obscureKey = !_obscureKey),
-                      ),
-                    ),
-                    onChanged: (_) => _save(),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _textModelCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '主力文本模型',
-                      hintText: 'deepseek-chat / gemini-3.8-flash',
-                    ),
-                    onChanged: (_) => _save(),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _visionModelCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '视觉/看图模型（可选，留空复用主力模型）',
-                      hintText: 'gemini-3.8-flash / gpt-4o-mini',
-                    ),
-                    onChanged: (_) => _save(),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('对话记忆轮数：${_config.maxHistoryTurns} 轮'),
-                      ),
-                      Slider(
-                        value: _config.maxHistoryTurns.toDouble(),
-                        min: 2,
-                        max: 12,
-                        divisions: 10,
-                        label: '${_config.maxHistoryTurns}',
-                        onChanged: (v) {
-                          setState(() {
-                            _config = _config.copyWith(maxHistoryTurns: v.round());
-                          });
-                          _save();
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton.tonalIcon(
-                      onPressed: _testing ? null : _testConnection,
-                      icon: _testing
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.network_check_outlined, size: 18),
-                      label: Text(_testing ? '测试中...' : '测试连接'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('Token 账本与限额', style: theme.textTheme.titleMedium),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          await AiStorage.resetUsage();
-                          setState(() => _usage = AiStorage.loadUsage());
-                          SmartDialog.showToast('已清零 Token 统计');
-                        },
-                        child: const Text('清零'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(value: ratio),
-                  const SizedBox(height: 8),
-                  Text(
-                    '今日已用：${_usage.todayTotal} / ${_config.dailyTokenLimit} tokens（请求 ${_usage.todayRequests} 次）',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '累计已用：${_usage.grandTotal} tokens（输入 ${_usage.totalPrompt} · 输出 ${_usage.totalCompletion} · 共 ${_usage.totalRequests} 次）',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _limitCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: '每日软上限（超出时提醒）',
-                    ),
-                    onChanged: (_) => _save(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('人设与词表管理', style: theme.textTheme.titleMedium),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _editPersona(),
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('新建'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ..._config.personas.map((p) {
-                    final selected = p.id == _config.activePersonaId;
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        selected
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_off,
-                        color: selected ? theme.colorScheme.primary : null,
-                      ),
-                      title: Text(p.name),
-                      subtitle: Text(
-                        p.systemPrompt,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () {
-                        setState(() {
-                          _config = _config.copyWith(activePersonaId: p.id);
-                        });
-                        _save(showToast: true);
-                      },
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 20),
-                            onPressed: () => _editPersona(p),
-                          ),
-                          if (_config.personas.length > 1)
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 20),
-                              onPressed: () => _deletePersona(p),
-                            ),
-                        ],
-                      ),
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text('启用 AI 搭子模块'),
+                  subtitle: const Text('统一使用 OpenAI 兼容接口（/v1/chat/completions）'),
+                  value: _config.enabled,
+                  onChanged: (v) {
+                    setState(() => _config = _config.copyWith(enabled: v));
+                    _save();
+                  },
+                ),
+                SwitchListTile(
+                  title: const Text('显示全局可拖动悬浮球'),
+                  subtitle: const Text('点击展开半透明聊天气泡面板，不遮挡主画面'),
+                  value: _config.showFloatingBall,
+                  onChanged: (v) {
+                    setState(
+                      () => _config = _config.copyWith(showFloatingBall: v),
                     );
-                  }),
+                    _save();
+                  },
+                ),
+                SwitchListTile(
+                  title: const Text('自动弹幕陪看（默认关闭）'),
+                  subtitle: const Text('每 30 秒用轻量模型检测高能弹幕，有高能才主动搭话'),
+                  value: _config.autoDanmakuCompanion,
+                  onChanged: (v) {
+                    setState(
+                      () => _config = _config.copyWith(autoDanmakuCompanion: v),
+                    );
+                    _save();
+                  },
+                ),
+              ],
+            ),
+          ),
+          _buildSectionCard(
+            theme: theme,
+            title: '1. 主力模型（陪看 + 指令控制）',
+            subtitle: '超时（>8s）或 429/5xx 时自动切到下方兜底模型',
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    label: const Text('智谱默认预设'),
+                    onPressed: _applyZhipuPreset,
+                  ),
+                  ActionChip(
+                    label: const Text('火山方舟 + 硅基流动预设'),
+                    onPressed: _applyArkPreset,
+                  ),
                 ],
               ),
-            ),
+              const SizedBox(height: 8),
+              _buildField(
+                controller: _primaryUrl,
+                label: 'Base URL',
+                hint: 'https://open.bigmodel.cn/api/paas/v4',
+              ),
+              _buildField(
+                controller: _primaryKey,
+                label: 'API Key',
+                isSecret: true,
+              ),
+              _buildField(
+                controller: _primaryModel,
+                label: '模型名',
+                hint: 'glm-4.7-flash',
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonalIcon(
+                  onPressed: _testing ? null : _testPrimary,
+                  icon: _testing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.network_check_outlined, size: 18),
+                  label: Text(_testing ? '测试中...' : '测试主力模型'),
+                ),
+              ),
+            ],
+          ),
+          _buildSectionCard(
+            theme: theme,
+            title: '2. 兜底模型（Fallback）',
+            subtitle: 'API Key 留空则复用主力模型 Key',
+            children: [
+              _buildField(
+                controller: _fallbackUrl,
+                label: 'Base URL',
+                hint: 'https://open.bigmodel.cn/api/paas/v4',
+              ),
+              _buildField(
+                controller: _fallbackKey,
+                label: 'API Key（可选）',
+                isSecret: true,
+              ),
+              _buildField(
+                controller: _fallbackModel,
+                label: '模型名',
+                hint: 'glm-4.7-flash',
+              ),
+            ],
+          ),
+          _buildSectionCard(
+            theme: theme,
+            title: '3. 视觉模型（截帧识图）',
+            subtitle: '用于「看一眼画面」，API Key 留空则复用主力 Key',
+            children: [
+              _buildField(
+                controller: _visionUrl,
+                label: 'Base URL',
+                hint: 'https://open.bigmodel.cn/api/paas/v4',
+              ),
+              _buildField(
+                controller: _visionKey,
+                label: 'API Key（可选）',
+                isSecret: true,
+              ),
+              _buildField(
+                controller: _visionModel,
+                label: '模型名',
+                hint: 'glm-4.1v-thinking-flash',
+              ),
+            ],
+          ),
+          _buildSectionCard(
+            theme: theme,
+            title: '4. 弹幕摘要模型（高频轻量）',
+            subtitle: '用于定时压缩直播间弹幕与高能检测，Key 留空则复用主力 Key',
+            children: [
+              _buildField(
+                controller: _summaryUrl,
+                label: 'Base URL',
+                hint: 'https://api.siliconflow.cn/v1',
+              ),
+              _buildField(
+                controller: _summaryKey,
+                label: 'API Key（可选）',
+                isSecret: true,
+              ),
+              _buildField(
+                controller: _summaryModel,
+                label: '模型名',
+                hint: 'Qwen/Qwen3-8B',
+              ),
+            ],
+          ),
+          _buildSectionCard(
+            theme: theme,
+            title: '人设与专属词表',
+            children: [
+              _buildField(
+                controller: _systemPrompt,
+                label: 'System Prompt（搭子性格）',
+                maxLines: 4,
+              ),
+              _buildField(
+                controller: _glossary,
+                label: '专属词表 / 主播备注（可选）',
+                hint: '每行一条，例如：火羽 = 火羽ひのめ',
+                maxLines: 3,
+              ),
+            ],
+          ),
+          _buildSectionCard(
+            theme: theme,
+            title: 'Token 消耗统计',
+            children: [
+              Text(
+                '今日已用：${_usage.todayTotal} tokens（请求 ${_usage.todayRequests} 次）',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '累计已用：${_usage.grandTotal} tokens（输入 ${_usage.totalPrompt} · 输出 ${_usage.totalCompletion} · 共 ${_usage.totalRequests} 次）',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.outline,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () async {
+                    await AiCompanionStorage.resetUsage();
+                    setState(() => _usage = AiCompanionStorage.loadUsage());
+                    SmartDialog.showToast('已清零 Token 统计');
+                  },
+                  child: const Text('清零统计'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
