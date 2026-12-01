@@ -51,6 +51,7 @@ class AiCompanionConfig {
   final bool enabled;
   final bool showFloatingBall;
   final bool autoDanmakuCompanion;
+  final bool disableThinking;
   final String systemPrompt;
   final String glossary;
   final int maxHistoryTurns;
@@ -64,6 +65,7 @@ class AiCompanionConfig {
     this.enabled = true,
     this.showFloatingBall = true,
     this.autoDanmakuCompanion = false,
+    this.disableThinking = true,
     this.systemPrompt =
         '你是用户的 B 站陪看搭子与语音/文字助手，语气自然口语化、有网感、懂二次元和直播梗。每次回复尽量简短（2-3 句），直接切中重点。',
     this.glossary = '',
@@ -136,6 +138,7 @@ class AiCompanionConfig {
     bool? enabled,
     bool? showFloatingBall,
     bool? autoDanmakuCompanion,
+    bool? disableThinking,
     String? systemPrompt,
     String? glossary,
     int? maxHistoryTurns,
@@ -149,6 +152,7 @@ class AiCompanionConfig {
       enabled: enabled ?? this.enabled,
       showFloatingBall: showFloatingBall ?? this.showFloatingBall,
       autoDanmakuCompanion: autoDanmakuCompanion ?? this.autoDanmakuCompanion,
+      disableThinking: disableThinking ?? this.disableThinking,
       systemPrompt: systemPrompt ?? this.systemPrompt,
       glossary: glossary ?? this.glossary,
       maxHistoryTurns: maxHistoryTurns ?? this.maxHistoryTurns,
@@ -164,6 +168,7 @@ class AiCompanionConfig {
         'enabled': enabled,
         'showFloatingBall': showFloatingBall,
         'autoDanmakuCompanion': autoDanmakuCompanion,
+    'disableThinking': disableThinking,
         'systemPrompt': systemPrompt,
         'glossary': glossary,
         'maxHistoryTurns': maxHistoryTurns,
@@ -180,6 +185,7 @@ class AiCompanionConfig {
       enabled: json['enabled'] != false,
       showFloatingBall: json['showFloatingBall'] != false,
       autoDanmakuCompanion: json['autoDanmakuCompanion'] == true,
+      disableThinking: json['disableThinking'] != false,
       systemPrompt: (json['systemPrompt'] ?? def.systemPrompt).toString(),
       glossary: (json['glossary'] ?? '').toString(),
       maxHistoryTurns:
