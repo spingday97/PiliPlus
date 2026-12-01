@@ -28,6 +28,14 @@ List<SettingsModel> get videoSettings => [
     setKey: SettingBoxKey.enableHA,
     defaultVal: true,
   ),
+  if (Platform.isAndroid)
+    const SwitchModel(
+      title: 'Android 直播使用 Media3 内核',
+      subtitle: '安卓直播间改用原生 ExoPlayer(Media3) 播放 HLS 流，减少网络卡顿（无 HLS 流时自动回退 mpv）',
+      leading: Icon(Icons.bolt_outlined),
+      setKey: SettingBoxKey.useAndroidLiveMedia3,
+      defaultVal: false,
+    ),
   const SwitchModel(
     title: '免登录1080P',
     subtitle: '免登录查看1080P视频',
