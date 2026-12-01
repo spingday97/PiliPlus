@@ -44,6 +44,14 @@ class AiCompanionClient {
     return '$clean/chat/completions';
   }
 
+static bool _isVolcengineArk(AiEndpointConfig endpoint) {
+  final url = endpoint.baseUrl.toLowerCase();
+  final model = endpoint.model.toLowerCase();
+  return url.contains('volces' '.com') ||
+      model.contains('doubao-seed') ||
+      model.contains('ep-');
+}
+
   static bool _shouldFallback(Object error) {
     if (error is DioException) {
       if (error.type == DioExceptionType.connectionTimeout ||
@@ -119,6 +127,7 @@ class AiCompanionClient {
     bool jsonMode = false,
     bool recordStats = true,
     double temperature = 0.6,
+  bool disableThinking = true,
   }) async {
     if (endpoint.baseUrl.trim().isEmpty ||
         endpoint.apiKey.trim().isEmpty ||
@@ -134,6 +143,9 @@ class AiCompanionClient {
     if (jsonMode) {
       body['response_format'] = {'type': 'json_object'};
     }
+if (disableThinking && _isVolcengineArk(endpoint)) {
+  body['thinking'] = const {'type': 'disabled'};
+}
 
     Response<dynamic> resp;
     try {
@@ -206,6 +218,7 @@ class AiCompanionClient {
       jsonMode: false,
       recordStats: false,
       temperature: 0.1,
+disableThinking: config.disableThinking,
     );
     sw.stop();
     return '主力模型连接成功（${sw.elapsedMilliseconds}ms）：${res.trim()}';
@@ -234,6 +247,7 @@ class AiCompanionClient {
         endpoint: config.primary,
         messages: messages,
         jsonMode: forceJson,
+disableThinking: config.disableThinking,
       );
       return parseStructuredReply(raw);
     } catch (e) {
@@ -249,6 +263,7 @@ class AiCompanionClient {
           endpoint: fb,
           messages: messages,
           jsonMode: forceJson,
+disableThinking: config.disableThinking,
         );
         return parseStructuredReply(raw, usedFallback: true);
       }
@@ -283,6 +298,7 @@ class AiCompanionClient {
       endpoint: endpoint,
       messages: messages,
       jsonMode: false,
+disableThinking: config.disableThinking,
     );
     return parseStructuredReply(raw);
   }
@@ -301,6 +317,7 @@ class AiCompanionClient {
       endpoint: endpoint,
       jsonMode: true,
       temperature: 0.2,
+disableThinking: config.disableThinking,
       messages: [
         {
           'role': 'system',
