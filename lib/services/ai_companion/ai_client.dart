@@ -21,6 +21,15 @@ class AiDanmakuSummaryResult {
   });
 }
 
+class AiFriendlyException implements Exception {
+  final String message;
+
+  const AiFriendlyException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 class AiCompanionClient {
   static final Dio _dio = Dio(
     BaseOptions(
@@ -38,22 +47,28 @@ class AiCompanionClient {
     ),
   );
 
+  static CancelToken? _activeChatCancelToken;
+  static CancelToken? _activeVisionCancelToken;
+
   static String _endpointUrl(String baseUrl) {
     final clean = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (clean.endsWith('/chat/completions')) return clean;
     return '$clean/chat/completions';
   }
 
-static bool _isVolcengineArk(AiEndpointConfig endpoint) {
-  final url = endpoint.baseUrl.toLowerCase();
-  final model = endpoint.model.toLowerCase();
-  return url.contains('volces' '.com') ||
-      model.contains('doubao-seed') ||
-      model.contains('ep-');
-}
+  static bool _isVolcengineArk(AiEndpointConfig endpoint) {
+    final url = endpoint.baseUrl.toLowerCase();
+    final model = endpoint.model.toLowerCase();
+    return url.contains('volces' '.com') ||
+        model.contains('doubao-seed') ||
+        model.contains('ep-');
+  }
 
   static bool _shouldFallback(Object error) {
     if (error is DioException) {
+      if (error.type == DioExceptionType.cancel) {
+        return false;
+      }
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.sendTimeout ||
@@ -61,11 +76,58 @@ static bool _isVolcengineArk(AiEndpointConfig endpoint) {
         return true;
       }
       final code = error.response?.statusCode ?? 0;
-      if (code == 429 || (code >= 500 && code < 600)) {
+      if (code == 429 ||
+          code == 500 ||
+          code == 502 ||
+          code == 503 ||
+          code == 504 ||
+          (code >= 500 && code < 600)) {
         return true;
       }
     }
     return false;
+  }
+
+  static AiFriendlyException _toFriendlyError(
+    Object error, {
+    bool triedFallback = false,
+  }) {
+    if (error is AiFriendlyException) return error;
+    final prefix = triedFallback ? '主力与兜底模型均不可用：' : '';
+    if (error is DioException) {
+      if (error.type == DioExceptionType.cancel) {
+        return const AiFriendlyException('已取消上一条未完成的请求');
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.sendTimeout) {
+        return AiFriendlyException('${prefix}请求超时，请稍后再试');
+      }
+      if (error.type == DioExceptionType.connectionError) {
+        return AiFriendlyException('${prefix}网络连接失败，请检查网络或代理设置');
+      }
+      final code = error.response?.statusCode;
+      if (code == 429) {
+        return AiFriendlyException(
+          triedFallback
+              ? '主力与兜底接口当前均限流或今日额度已用完，请稍后再试 [429]'
+              : '接口当前限流或今日额度已用完，请稍后再试 [429]',
+        );
+      }
+      if (code == 401 || code == 403) {
+        return AiFriendlyException('${prefix}API Key 无效或无权访问该模型 [$code]');
+      }
+      if (code == 404) {
+        return AiFriendlyException('${prefix}接口地址或模型名不存在，请检查设置 [404]');
+      }
+      if (code != null && code >= 500 && code < 600) {
+        return AiFriendlyException('${prefix}模型服务暂时繁忙，请稍后再试 [$code]');
+      }
+      if (code != null) {
+        return AiFriendlyException('${prefix}接口请求失败 [$code]，请稍后再试');
+      }
+    }
+    return AiFriendlyException('${prefix}请求失败，请检查配置或稍后再试');
   }
 
   static String _stripCodeFences(String raw) {
@@ -126,13 +188,14 @@ static bool _isVolcengineArk(AiEndpointConfig endpoint) {
     required List<Map<String, dynamic>> messages,
     bool jsonMode = false,
     bool recordStats = true,
+    bool disableThinking = true,
     double temperature = 0.6,
-  bool disableThinking = true,
+    CancelToken? cancelToken,
   }) async {
     if (endpoint.baseUrl.trim().isEmpty ||
         endpoint.apiKey.trim().isEmpty ||
         endpoint.model.trim().isEmpty) {
-      throw Exception('请先在「设置 - AI 助手与搭子」中填写 Base URL、API Key 与模型');
+      throw const AiFriendlyException('请先在「设置 - AI 助手与搭子」中填写 Base URL、API Key 与模型');
     }
 
     final body = <String, dynamic>{
@@ -140,18 +203,19 @@ static bool _isVolcengineArk(AiEndpointConfig endpoint) {
       'messages': messages,
       'temperature': temperature,
     };
+    if (disableThinking && _isVolcengineArk(endpoint)) {
+      body['thinking'] = const {'type': 'disabled'};
+    }
     if (jsonMode) {
       body['response_format'] = {'type': 'json_object'};
     }
-if (disableThinking && _isVolcengineArk(endpoint)) {
-  body['thinking'] = const {'type': 'disabled'};
-}
 
     Response<dynamic> resp;
     try {
       resp = await dio.post(
         _endpointUrl(endpoint.baseUrl),
         data: body,
+        cancelToken: cancelToken,
         options: Options(
           headers: {
             'Authorization': 'Bearer ${endpoint.apiKey.trim()}',
@@ -160,12 +224,12 @@ if (disableThinking && _isVolcengineArk(endpoint)) {
         ),
       );
     } on DioException catch (e) {
-      // Some OpenAI-compatible endpoints reject response_format: json_object
       if (jsonMode && e.response?.statusCode == 400) {
         body.remove('response_format');
         resp = await dio.post(
           _endpointUrl(endpoint.baseUrl),
           data: body,
+          cancelToken: cancelToken,
           options: Options(
             headers: {
               'Authorization': 'Bearer ${endpoint.apiKey.trim()}',
@@ -180,7 +244,7 @@ if (disableThinking && _isVolcengineArk(endpoint)) {
 
     final data = resp.data is String ? jsonDecode(resp.data as String) : resp.data;
     if (data is! Map) {
-      throw Exception('模型返回格式异常');
+      throw const AiFriendlyException('模型返回格式异常，请稍后再试');
     }
 
     if (recordStats && data['usage'] is Map) {
@@ -204,24 +268,28 @@ if (disableThinking && _isVolcengineArk(endpoint)) {
         }
       }
     }
-    throw Exception('模型未返回有效文本');
+    throw const AiFriendlyException('模型未返回有效文本');
   }
 
   static Future<String> testConnection(AiCompanionConfig config) async {
-    final sw = Stopwatch()..start();
-    final res = await _rawRequest(
-      dio: _dio,
-      endpoint: config.primary,
-      messages: const [
-        {'role': 'user', 'content': '请仅回复 OK'},
-      ],
-      jsonMode: false,
-      recordStats: false,
-      temperature: 0.1,
-disableThinking: config.disableThinking,
-    );
-    sw.stop();
-    return '主力模型连接成功（${sw.elapsedMilliseconds}ms）：${res.trim()}';
+    try {
+      final sw = Stopwatch()..start();
+      final res = await _rawRequest(
+        dio: _dio,
+        endpoint: config.primary,
+        messages: const [
+          {'role': 'user', 'content': '请仅回复 OK'},
+        ],
+        jsonMode: false,
+        recordStats: false,
+        disableThinking: config.disableThinking,
+        temperature: 0.1,
+      );
+      sw.stop();
+      return '主力模型连接成功（${sw.elapsedMilliseconds}ms）：${res.trim()}';
+    } catch (e) {
+      throw _toFriendlyError(e);
+    }
   }
 
   static Future<AiStructuredReply> chatCompletion({
@@ -231,6 +299,12 @@ disableThinking: config.disableThinking,
     required String userPrompt,
     bool forceJson = true,
   }) async {
+    if (_activeChatCancelToken != null && !_activeChatCancelToken!.isCancelled) {
+      _activeChatCancelToken!.cancel('superseded');
+    }
+    final cancelToken = CancelToken();
+    _activeChatCancelToken = cancelToken;
+
     final trimmed = history.length > config.maxHistoryTurns * 2
         ? history.sublist(history.length - config.maxHistoryTurns * 2)
         : history;
@@ -247,27 +321,42 @@ disableThinking: config.disableThinking,
         endpoint: config.primary,
         messages: messages,
         jsonMode: forceJson,
-disableThinking: config.disableThinking,
+        disableThinking: config.disableThinking,
+        cancelToken: cancelToken,
       );
       return parseStructuredReply(raw);
-    } catch (e) {
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        throw _toFriendlyError(e);
+      }
       final fb = config.resolveFallback();
-      final canFallback = _shouldFallback(e) &&
-          fb.apiKey.isNotEmpty &&
+      final isDifferentFallback = fb.apiKey.isNotEmpty &&
           (fb.baseUrl != config.primary.baseUrl ||
               fb.model != config.primary.model ||
               fb.apiKey != config.primary.apiKey);
-      if (canFallback) {
-        final raw = await _rawRequest(
-          dio: _dio,
-          endpoint: fb,
-          messages: messages,
-          jsonMode: forceJson,
-disableThinking: config.disableThinking,
-        );
-        return parseStructuredReply(raw, usedFallback: true);
+
+      if (_shouldFallback(e) && isDifferentFallback) {
+        try {
+          final raw = await _rawRequest(
+            dio: _dio,
+            endpoint: fb,
+            messages: messages,
+            jsonMode: forceJson,
+            disableThinking: config.disableThinking,
+            cancelToken: cancelToken,
+          );
+          return parseStructuredReply(raw, usedFallback: true);
+        } catch (fbErr) {
+          throw _toFriendlyError(fbErr, triedFallback: true);
+        }
       }
-      rethrow;
+      throw _toFriendlyError(e);
+    } catch (e) {
+      throw _toFriendlyError(e);
+    } finally {
+      if (identical(_activeChatCancelToken, cancelToken)) {
+        _activeChatCancelToken = null;
+      }
     }
   }
 
@@ -277,6 +366,13 @@ disableThinking: config.disableThinking,
     required String prompt,
     required String systemPrompt,
   }) async {
+    if (_activeVisionCancelToken != null &&
+        !_activeVisionCancelToken!.isCancelled) {
+      _activeVisionCancelToken!.cancel('superseded');
+    }
+    final cancelToken = CancelToken();
+    _activeVisionCancelToken = cancelToken;
+
     final endpoint = config.resolveVision();
     final b64 = base64Encode(imageBytes);
     final messages = <Map<String, dynamic>>[
@@ -293,14 +389,23 @@ disableThinking: config.disableThinking,
       },
     ];
 
-    final raw = await _rawRequest(
-      dio: _visionDio,
-      endpoint: endpoint,
-      messages: messages,
-      jsonMode: false,
-disableThinking: config.disableThinking,
-    );
-    return parseStructuredReply(raw);
+    try {
+      final raw = await _rawRequest(
+        dio: _visionDio,
+        endpoint: endpoint,
+        messages: messages,
+        jsonMode: false,
+        disableThinking: config.disableThinking,
+        cancelToken: cancelToken,
+      );
+      return parseStructuredReply(raw);
+    } catch (e) {
+      throw _toFriendlyError(e);
+    } finally {
+      if (identical(_activeVisionCancelToken, cancelToken)) {
+        _activeVisionCancelToken = null;
+      }
+    }
   }
 
   static Future<AiDanmakuSummaryResult> summarizeDanmaku({
@@ -312,38 +417,42 @@ disableThinking: config.disableThinking,
     }
     final endpoint = config.resolveSummary();
     final joined = recentDanmaku.take(45).join('\n');
-    final raw = await _rawRequest(
-      dio: _dio,
-      endpoint: endpoint,
-      jsonMode: true,
-      temperature: 0.2,
-disableThinking: config.disableThinking,
-      messages: [
-        {
-          'role': 'system',
-          'content':
-              '你是直播弹幕高能检测与压缩器。仅输出 JSON：{"is_highlight": true/false, "summary": "不超过50字的弹幕摘要"}。只有出现明显刷屏、爆笑、翻车、大额打赏或剧情高能时 is_highlight 才为 true。',
-        },
-        {
-          'role': 'user',
-          'content': '最近 15-20 秒弹幕：\n$joined',
-        },
-      ],
-    );
-
-    final cleaned = _stripCodeFences(raw);
     try {
-      final decoded = jsonDecode(cleaned);
-      if (decoded is Map) {
-        return AiDanmakuSummaryResult(
-          isHighlight: decoded['is_highlight'] == true,
-          summary: (decoded['summary'] ?? '').toString().trim(),
-        );
-      }
-    } catch (_) {}
-    return AiDanmakuSummaryResult(
-      isHighlight: false,
-      summary: raw.trim(),
-    );
+      final raw = await _rawRequest(
+        dio: _dio,
+        endpoint: endpoint,
+        jsonMode: true,
+        disableThinking: config.disableThinking,
+        temperature: 0.2,
+        messages: [
+          {
+            'role': 'system',
+            'content':
+                '你是直播弹幕高能检测与压缩器。仅输出 JSON：{"is_highlight": true/false, "summary": "不超过50字的弹幕摘要"}。只有出现明显刷屏、爆笑、翻车、大额打赏或剧情高能时 is_highlight 才为 true。',
+          },
+          {
+            'role': 'user',
+            'content': '最近 15-20 秒弹幕：\n$joined',
+          },
+        ],
+      );
+
+      final cleaned = _stripCodeFences(raw);
+      try {
+        final decoded = jsonDecode(cleaned);
+        if (decoded is Map) {
+          return AiDanmakuSummaryResult(
+            isHighlight: decoded['is_highlight'] == true,
+            summary: (decoded['summary'] ?? '').toString().trim(),
+          );
+        }
+      } catch (_) {}
+      return AiDanmakuSummaryResult(
+        isHighlight: false,
+        summary: raw.trim(),
+      );
+    } catch (_) {
+      return const AiDanmakuSummaryResult(isHighlight: false, summary: '');
+    }
   }
 }
