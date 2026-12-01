@@ -13,6 +13,7 @@ class AiIntentDispatcher {
     final keyword = structured.keyword;
     final roomIdStr = structured.roomId;
     final bvid = structured.bvid;
+    final midStr = structured.mid;
 
     switch (action) {
       case 'search_video':
@@ -100,6 +101,37 @@ class AiIntentDispatcher {
           SmartDialog.showToast('未找到匹配视频：$keyword');
         }
         return null;
+      case 'open_user':
+        final directMid = int.tryParse(midStr);
+        if (directMid != null && directMid > 0) {
+          Get.toNamed('/member?mid=$directMid');
+          return '已打开 UP 主主页：$directMid';
+        }
+        if (keyword.isNotEmpty) {
+          final res = await SearchHttp.searchByType<SearchUserData>(
+            searchType: SearchType.bili_user,
+            keyword: keyword,
+            page: 1,
+            onSuccess: (_) {},
+          );
+          if (res case Success(:final response)) {
+            final list = response.list;
+            if (list != null && list.isNotEmpty) {
+              final first = list.first;
+              final uid = first.mid;
+              if (uid != null && uid > 0) {
+                Get.toNamed('/member?mid=$uid');
+                return '已打开 UP 主主页：${first.uname ?? uid}';
+              }
+            }
+          }
+          SmartDialog.showToast('未找到 UP 主：$keyword');
+        }
+        return null;
+
+      case 'go_home':
+        Get.until((route) => route.isFirst);
+        return '已返回首页';
 
       case 'none':
       default:
