@@ -18,6 +18,7 @@ import java.io.File
 
 class MainActivity : AudioServiceActivity() {
     private var lifecycleChannel: MethodChannel? = null
+    private var liveMedia3Manager: LiveMedia3Manager? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -102,6 +103,16 @@ result.success(true)
                 result.notImplemented()
             }
         }
+
+        val media3Channel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "piliplus/live_media3"
+        )
+        liveMedia3Manager = LiveMedia3Manager(
+            this,
+            flutterEngine.renderer,
+            media3Channel,
+        ).also { media3Channel.setMethodCallHandler(it) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -136,6 +147,7 @@ result.success(true)
         if (!isChangingConfigurations) {
             lifecycleChannel?.invokeMethod("onDestroy", null)
             stopService(Intent(this, AudioService::class.java))
+            liveMedia3Manager?.dispose()
         }
         super.onDestroy()
     }
