@@ -52,6 +52,7 @@ class AiCompanionConfig {
   final bool showFloatingBall;
   final bool autoDanmakuCompanion;
   final bool disableThinking;
+  final bool deepWatchMode;
   final String systemPrompt;
   final String glossary;
   final int maxHistoryTurns;
@@ -66,6 +67,7 @@ class AiCompanionConfig {
     this.showFloatingBall = true,
     this.autoDanmakuCompanion = false,
     this.disableThinking = true,
+    this.deepWatchMode = false,
     this.systemPrompt =
         '你是用户的 B 站陪看搭子与语音/文字助手，语气自然口语化、有网感、懂二次元和直播梗。每次回复尽量简短（2-3 句），直接切中重点。',
     this.glossary = '',
@@ -139,6 +141,7 @@ class AiCompanionConfig {
     bool? showFloatingBall,
     bool? autoDanmakuCompanion,
     bool? disableThinking,
+    bool? deepWatchMode,
     String? systemPrompt,
     String? glossary,
     int? maxHistoryTurns,
@@ -153,6 +156,7 @@ class AiCompanionConfig {
       showFloatingBall: showFloatingBall ?? this.showFloatingBall,
       autoDanmakuCompanion: autoDanmakuCompanion ?? this.autoDanmakuCompanion,
       disableThinking: disableThinking ?? this.disableThinking,
+      deepWatchMode: deepWatchMode ?? this.deepWatchMode,
       systemPrompt: systemPrompt ?? this.systemPrompt,
       glossary: glossary ?? this.glossary,
       maxHistoryTurns: maxHistoryTurns ?? this.maxHistoryTurns,
@@ -169,6 +173,7 @@ class AiCompanionConfig {
         'showFloatingBall': showFloatingBall,
         'autoDanmakuCompanion': autoDanmakuCompanion,
     'disableThinking': disableThinking,
+        'deepWatchMode': deepWatchMode,
         'systemPrompt': systemPrompt,
         'glossary': glossary,
         'maxHistoryTurns': maxHistoryTurns,
@@ -186,6 +191,7 @@ class AiCompanionConfig {
       showFloatingBall: json['showFloatingBall'] != false,
       autoDanmakuCompanion: json['autoDanmakuCompanion'] == true,
       disableThinking: json['disableThinking'] != false,
+      deepWatchMode: json['deepWatchMode'] == true,
       systemPrompt: (json['systemPrompt'] ?? def.systemPrompt).toString(),
       glossary: (json['glossary'] ?? '').toString(),
       maxHistoryTurns:
