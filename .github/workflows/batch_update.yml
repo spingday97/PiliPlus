@@ -1,0 +1,206 @@
+name: Batch Update AI Companion
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/batch_update.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply-part1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Backup Git Tag
+        run: |
+          TAG="backup-pre-ai-v3-$(date -u +%Y%m%d%H%M%S)"
+          git tag "$TAG" && git push origin "$TAG"
+
+      - name: Write PetMemoryStore, WatchMemoryRecorder, and patch ai_config
+        run: |
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          def w(p, s):
+              f = Path(p); f.parent.mkdir(parents=True, exist_ok=True)
+              f.write_text(s.lstrip('\n'), encoding='utf-8')
+
+          w("lib/services/ai_companion/pet_memory_store.dart", r"""
+          import 'dart:convert';
+          import 'package:PiliPlus/utils/storage.dart';
+          import 'package:get/get.dart';
+
+          class PetMemoryItem {
+            final String text, category;
+            final int updatedAtMs;
+            const PetMemoryItem({required this.text, this.category = 'habit', required this.updatedAtMs});
+            Map<String, dynamic> toJson() => {'text': text, 'category': category, 'updatedAtMs': updatedAtMs};
+            factory PetMemoryItem.fromJson(Map<String, dynamic> j) => PetMemoryItem(
+              text: (j['text'] ?? '').toString(),
+              category: (j['category'] ?? 'habit').toString(),
+              updatedAtMs: (j['updatedAtMs'] as num? ?? 0).toInt(),
+            );
+          }
+
+          abstract final class PetMemoryStore {
+            static const _k = 'pili_ai_pet_memory_v1';
+            static const maxItems = 40;
+            static final RxList<PetMemoryItem> items = <PetMemoryItem>[].obs;
+            static bool _loaded = false;
+
+            static void ensureLoaded() {
+              if (_loaded) return;
+              _loaded = true;
+              try {
+                final raw = GStorage.setting.get(_k);
+                if (raw is String && raw.isNotEmpty) {
+                  final list = jsonDecode(raw);
+                  if (list is List) {
+                    items.assignAll(list.whereType<Map>().map((e) => PetMemoryItem.fromJson(Map<String, dynamic>.from(e))).where((e) => e.text.trim().isNotEmpty));
+                  }
+                }
+              } catch (_) {}
+            }
+
+            static Future<void> _save() => GStorage.setting.put(_k, jsonEncode(items.map((e) => e.toJson()).toList()));
+
+            static Future<void> addFact(String text, {String category = 'habit'}) async {
+              ensureLoaded();
+              final c = text.trim();
+              if (c.isEmpty) return;
+              items.removeWhere((e) => e.text == c);
+              items.insert(0, PetMemoryItem(text: c, category: category, updatedAtMs: DateTime.now().millisecondsSinceEpoch));
+              if (items.length > maxItems) items.removeRange(maxItems, items.length);
+              await _save();
+            }
+
+            static Future<void> recordWatch({required String author, required String title, String? zone}) async {
+              final a = author.trim(), t = title.trim();
+              if (a.isNotEmpty) {
+                await addFact('常看UP主/主播：$a（近期：《${t.length > 24 ? '${t.substring(0, 24)}…' : t}》）', category: 'up');
+              }
+              if (zone != null && zone.trim().isNotEmpty) await addFact('常逛分区：${zone.trim()}', category: 'zone');
+            }
+
+            static String? buildReturningGreeting({required String author, String? zone}) {
+              ensureLoaded();
+              final a = author.trim();
+              if (a.isNotEmpty && items.any((e) => e.category == 'up' && e.text.contains(a))) {
+                return '哟，又来看 $a 啦！我可还记得你上次看他呢~';
+              }
+              if (zone != null && zone.trim().isNotEmpty && items.any((e) => e.category == 'zone' && e.text.contains(zone.trim()))) {
+                return '又逛回「${zone.trim()}」区啦，这期看起来很有意思！';
+              }
+              return null;
+            }
+
+            static Future<void> removeAt(int i) async { ensureLoaded(); if (i >= 0 && i < items.length) { items.removeAt(i); await _save(); } }
+            static Future<void> clear() async { ensureLoaded(); items.clear(); await _save(); }
+            static String buildMemorySummary() { ensureLoaded(); return items.take(15).map((e) => '- ${e.text}').join('\n'); }
+          }
+          """)
+
+          w("lib/services/ai_companion/watch_memory_recorder.dart", r"""
+          import 'dart:async';
+          import 'dart:typed_data';
+          import 'package:dio/dio.dart';
+
+          class WatchTimelineEntry {
+            final int positionSec;
+            final String note;
+            const WatchTimelineEntry({required this.positionSec, required this.note});
+            String get ts => '${(positionSec ~/ 60).toString().padLeft(2, '0')}:${(positionSec % 60).toString().padLeft(2, '0')}';
+          }
+
+          class WatchMemoryRecorder {
+            WatchMemoryRecorder._();
+            static final instance = WatchMemoryRecorder._();
+            static const maxMediaBytes = 20 * 1024 * 1024;
+            static final _dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 10), receiveTimeout: const Duration(seconds: 25), responseType: ResponseType.bytes));
+            static final _posRe = RegExp(r'(硬核|泪目|封神|下次一定|牛逼|神作|三连|太强了|好活)');
+
+            final List<WatchTimelineEntry> _vod = [];
+            final List<({DateTime at, String text})> _live = [];
+            Uint8List? lastSampledFrame;
+            Timer? _vodTimer, _liveTimer;
+            int _lastDm = 0;
+            DateTime? _lastBurst;
+            final Set<String> _tripled = {};
+
+            void startVod({required String bvid, required int Function() posFn, required int Function() durFn, List<String> Function()? dmFn, Future<Uint8List?> Function()? frameFn, void Function()? onSuggestTriple}) {
+              stop();
+              _vodTimer = Timer.periodic(const Duration(seconds: 9), (_) async {
+                final pos = posFn(), dur = durFn(), dm = dmFn?.call() ?? const <String>[];
+                if (frameFn != null) { try { final b = await frameFn(); if (b != null && b.isNotEmpty) lastSampledFrame = b; } catch (_) {} }
+                _vod.add(WatchTimelineEntry(positionSec: pos, note: dm.isEmpty ? '画面正常播放' : '弹幕：${dm.take(4).join(' / ')}'));
+                if (_vod.length > 30) _vod.removeAt(0);
+                if (dur > 30 && pos / dur >= 0.75 && !_tripled.contains(bvid)) {
+                  if (dm.any((e) => _posRe.hasMatch(e)) || dur >= 180) { _tripled.add(bvid); onSuggestTriple?.call(); }
+                }
+              });
+            }
+
+            void startLive({required List<String> Function() dmFn, Future<Uint8List?> Function()? frameFn, void Function(String, List<String>)? onLiveHighlight}) {
+              stop();
+              _lastDm = dmFn().length;
+              _liveTimer = Timer.periodic(const Duration(seconds: 7), (_) async {
+                final now = DateTime.now(), dm = dmFn(), delta = dm.length - _lastDm;
+                _lastDm = dm.length;
+                if (frameFn != null) { try { final b = await frameFn(); if (b != null && b.isNotEmpty) lastSampledFrame = b; } catch (_) {} }
+                final recent = dm.length > 25 ? dm.sublist(dm.length - 25) : dm;
+                _live.add((at: now, text: recent.isEmpty ? '直播采样正常' : '7秒+$delta条弹幕：${recent.take(5).join(' / ')}'));
+                _live.removeWhere((e) => now.difference(e.at) > const Duration(seconds: 60));
+                if ((_lastBurst == null || now.difference(_lastBurst!) >= const Duration(seconds: 45)) && delta >= 12 && recent.isNotEmpty) {
+                  _lastBurst = now;
+                  onLiveHighlight?.call('弹幕密度突增（7秒+$delta条）', recent);
+                }
+              });
+            }
+
+            Future<Uint8List?> fetchLowBitrateMediaBytes(String? url) async {
+              if (url == null || url.trim().isEmpty) return null;
+              try {
+                final r = await _dio.get<List<int>>(url, options: Options(headers: const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'}));
+                final d = r.data;
+                if (d == null || d.isEmpty) return null;
+                return Uint8List.fromList(d.length > maxMediaBytes ? d.sublist(0, maxMediaBytes) : d);
+              } catch (_) { return null; }
+            }
+
+            String buildVodTimelineContext() => _vod.map((e) => '[${e.ts}] ${e.note}').join('\n');
+            String buildLiveRollingContext() => _live.map((e) => '- ${e.text}').join('\n');
+
+            void stop() {
+              _vodTimer?.cancel(); _vodTimer = null;
+              _liveTimer?.cancel(); _liveTimer = null;
+              _vod.clear(); _live.clear(); lastSampledFrame = null; _lastDm = 0;
+            }
+          }
+          """)
+
+          cfg_p = Path("lib/services/ai_companion/ai_config.dart")
+          s = cfg_p.read_text(encoding='utf-8')
+          if "deepWatchMode" not in s:
+              s = s.replace("final bool disableThinking;", "final bool disableThinking;\n  final bool deepWatchMode;")
+              s = s.replace("this.disableThinking = true,", "this.disableThinking = true,\n    this.deepWatchMode = false,")
+              s = s.replace("bool? disableThinking,", "bool? disableThinking,\n    bool? deepWatchMode,")
+              s = s.replace("disableThinking: disableThinking ?? this.disableThinking,", "disableThinking: disableThinking ?? this.disableThinking,\n      deepWatchMode: deepWatchMode ?? this.deepWatchMode,")
+              s = s.replace("'disableThinking': disableThinking,", "'disableThinking': disableThinking,\n        'deepWatchMode': deepWatchMode,")
+              s = s.replace("disableThinking: json['disableThinking'] != false,", "disableThinking: json['disableThinking'] != false,\n      deepWatchMode: json['deepWatchMode'] == true,")
+              cfg_p.write_text(s, encoding='utf-8')
+          PYEOF
+
+      - name: Commit part 1
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A lib/
+          git diff --cached --quiet || git commit -m "Add PetMemoryStore, WatchMemoryRecorder, and deepWatchMode config"
+          git push
