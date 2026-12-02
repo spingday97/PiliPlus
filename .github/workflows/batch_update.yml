@@ -19,13 +19,13 @@ jobs:
       - name: Patch context builder, floating overlay, settings, live and video pages
         run: |
           python3 - << 'PYEOF'
+          import textwrap
           from pathlib import Path
 
           def w(p, s):
               f = Path(p); f.parent.mkdir(parents=True, exist_ok=True)
-              f.write_text(s.lstrip('\n'), encoding='utf-8')
+              f.write_text(textwrap.dedent(s).lstrip('\n'), encoding='utf-8')
 
-          # 1. ai_context_builder.dart
           w("lib/services/ai_companion/ai_context_builder.dart", r"""
           import 'dart:typed_data';
           import 'package:PiliPlus/http/live.dart';
@@ -166,7 +166,6 @@ jobs:
           }
           """)
 
-          # 2. Patch ai_floating_overlay.dart
           ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
           ov = ov_p.read_text(encoding='utf-8')
           if "watch_memory_recorder.dart" not in ov:
@@ -184,165 +183,85 @@ jobs:
               )
               ov = ov.replace(
                   "void startDrag() {",
-                  """void suggestTripleAction(Future<void> Function() onTriple) {
-            triggerMood(PetMood.smug);
-            touchInteraction();
-            peekExpandedInFullscreen.value = true;
-            quickBubble.value = '这期含金量拉满了，要不要我帮你一键三连？';
-            quickBubbleActionLabel.value = '帮我三连';
-            _quickBubbleAction = () async {
-              quickBubble.value = null;
-              quickBubbleActionLabel.value = null;
-              _quickBubbleAction = null;
-              try {
-                await onTriple();
-                triggerMood(PetMood.laugh);
-                showQuickBubble('搞定！已经帮你把三连安排妥妥的啦~');
-              } catch (e) {
-                SmartDialog.showToast('三连失败：$e');
-              }
-            };
-            _bubbleTimer?.cancel();
-            _bubbleTimer = Timer(const Duration(seconds: 9), () {
-              quickBubble.value = null;
-              quickBubbleActionLabel.value = null;
-              _quickBubbleAction = null;
-            });
-          }
+                  textwrap.dedent("""
+                  void suggestTripleAction(Future<void> Function() onTriple) {
+                    triggerMood(PetMood.smug);
+                    touchInteraction();
+                    peekExpandedInFullscreen.value = true;
+                    quickBubble.value = '这期含金量拉满了，要不要我帮你一键三连？';
+                    quickBubbleActionLabel.value = '帮我三连';
+                    _quickBubbleAction = () async {
+                      quickBubble.value = null;
+                      quickBubbleActionLabel.value = null;
+                      _quickBubbleAction = null;
+                      try {
+                        await onTriple();
+                        triggerMood(PetMood.laugh);
+                        showQuickBubble('搞定！已经帮你把三连安排妥妥的啦~');
+                      } catch (e) {
+                        SmartDialog.showToast('三连失败：$e');
+                      }
+                    };
+                    _bubbleTimer?.cancel();
+                    _bubbleTimer = Timer(const Duration(seconds: 9), () {
+                      quickBubble.value = null;
+                      quickBubbleActionLabel.value = null;
+                      _quickBubbleAction = null;
+                    });
+                  }
 
-          void triggerLiveBurstRoast(String reason, List<String> recentDm) {
-            triggerMood(PetMood.shock);
-            if (!expanded.value) showQuickBubble('哇！弹幕刷疯了（$reason），快看发生了什么！', duration: const Duration(seconds: 5));
-          }
+                  void triggerLiveBurstRoast(String reason, List<String> recentDm) {
+                    triggerMood(PetMood.shock);
+                    if (!expanded.value) showQuickBubble('哇！弹幕刷疯了（$reason），快看发生了什么！', duration: const Duration(seconds: 5));
+                  }
 
-          void setDeepWatchMode(bool v) {
-            touchInteraction();
-            deepWatchMode.value = v;
-            AiCompanionStorage.saveConfig(AiCompanionStorage.loadConfig().copyWith(deepWatchMode: v));
-            SmartDialog.showToast(v ? '已切换：深度看片（画面+原声全解析）' : '已切换：极速模式（字幕+弹幕）');
-          }
+                  void setDeepWatchMode(bool v) {
+                    touchInteraction();
+                    deepWatchMode.value = v;
+                    AiCompanionStorage.saveConfig(AiCompanionStorage.loadConfig().copyWith(deepWatchMode: v));
+                    SmartDialog.showToast(v ? '已切换：深度看片（画面+原声全解析）' : '已切换：极速模式（字幕+弹幕）');
+                  }
 
-          Future<void> generateSummaryNotes() async {
-            if (busy.value) return;
-            touchInteraction();
-            final cfg = AiCompanionStorage.loadConfig();
-            if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; }
-            final page = AiPageContextTracker.current.value;
-            if (page == null || page.kind != AiPageKind.video) { SmartDialog.showToast('请在视频页使用省流笔记'); return; }
-            busy.value = true;
-            messages.add(const AiBubbleMessage(role: 'user', text: '一键生成省流课代表章节笔记'));
-            try {
-              final sys = await AiContextBuilder.buildSystemPrompt(config: cfg, includeSubtitles: true);
-              final res = await AiCompanionClient.chatCompletion(
-                config: cfg, systemPrompt: sys, history: const [],
-                userPrompt: '扮演省流课代表，严格基于字幕或时间轴输出结构化重点笔记，每条用 "[MM:SS] 核心结论" 换行排列，无字幕请如实说明严禁编造。',
-              );
-              triggerMood(PetMood.smug);
-              messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '省流笔记 · 点时间戳跳转 · 长按复制'));
-            } catch (e) {
-              messages.add(AiBubbleMessage(role: 'assistant', text: '$e'));
-            } finally { busy.value = false; }
-          }
+                  Future<void> generateSummaryNotes() async {
+                    if (busy.value) return;
+                    touchInteraction();
+                    final cfg = AiCompanionStorage.loadConfig();
+                    if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; }
+                    final page = AiPageContextTracker.current.value;
+                    if (page == null || page.kind != AiPageKind.video) { SmartDialog.showToast('请在视频页使用省流笔记'); return; }
+                    busy.value = true;
+                    messages.add(const AiBubbleMessage(role: 'user', text: '一键生成省流课代表章节笔记'));
+                    try {
+                      final sys = await AiContextBuilder.buildSystemPrompt(config: cfg, includeSubtitles: true);
+                      final res = await AiCompanionClient.chatCompletion(
+                        config: cfg, systemPrompt: sys, history: const [],
+                        userPrompt: '扮演省流课代表，严格基于字幕或时间轴输出结构化重点笔记，每条用 "[MM:SS] 核心结论" 换行排列，无字幕请如实说明严禁编造。',
+                      );
+                      triggerMood(PetMood.smug);
+                      messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '省流笔记 · 点时间戳跳转 · 长按复制'));
+                    } catch (e) {
+                      messages.add(AiBubbleMessage(role: 'assistant', text: '$e'));
+                    } finally { busy.value = false; }
+                  }
 
-          void startDrag() {""",
+                  void startDrag() {"""),
                   1,
               )
-              # Make quickBubble clickable for triple-action button
-              ov = ov.replace(
-                  "child: IgnorePointer(\n                    child: Material(",
-                  "child: Material(",
-              )
+              ov = ov.replace("child: IgnorePointer(\n                    child: Material(", "child: Material(")
               ov = ov.replace(
                   "                        child: Text(\n                          quickText,\n                          maxLines: 3,\n                          overflow: TextOverflow.ellipsis,\n                          style: const TextStyle(\n                            color: Colors.white,\n                            fontSize: 12,\n                            height: 1.35,\n                          ),\n                        ),\n                      ),\n                    ),\n                  ),",
-                  """                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(quickText, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
-                            if (ctrl.quickBubbleActionLabel.value != null && ctrl._quickBubbleAction != null) ...[
-                              const SizedBox(height: 6),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: ctrl._quickBubbleAction,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(color: const Color(0xFFFB7299), borderRadius: BorderRadius.circular(10)),
-                                  child: Text('[ ${ctrl.quickBubbleActionLabel.value} ]', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),""",
+                  "                        child: Column(\n                          crossAxisAlignment: CrossAxisAlignment.start,\n                          mainAxisSize: MainAxisSize.min,\n                          children: [\n                            Text(quickText, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),\n                            if (ctrl.quickBubbleActionLabel.value != null && ctrl._quickBubbleAction != null) ...[\n                              const SizedBox(height: 6),\n                              InkWell(\n                                borderRadius: BorderRadius.circular(10),\n                                onTap: ctrl._quickBubbleAction,\n                                child: Container(\n                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),\n                                  decoration: BoxDecoration(color: const Color(0xFFFB7299), borderRadius: BorderRadius.circular(10)),\n                                  child: Text('[ ${ctrl.quickBubbleActionLabel.value} ]', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),\n                                ),\n                              ),\n                            ],\n                          ],\n                        ),\n                      ),\n                    ),",
               )
-              # Add mode toggle & 省流笔记 button in panel
               ov = ov.replace(
                   "const Spacer(),\n                  const Text(\n                    '自动弹幕陪看',",
-                  """const SizedBox(width: 6),
-                  Obx(() {
-                    final deep = ctrl.deepWatchMode.value;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => ctrl.setDeepWatchMode(!deep),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: deep ? const Color(0x55FB7299) : const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)),
-                        child: Text(deep ? '深度看片' : '极速模式', style: const TextStyle(color: Colors.white, fontSize: 11)),
-                      ),
-                    );
-                  }),
-                  const SizedBox(width: 6),
-                  Obx(() {
-                    final p = AiPageContextTracker.current.value;
-                    if (p?.kind != AiPageKind.video) return const SizedBox.shrink();
-                    final isLong = (p?.durationSecondsProvider?.call() ?? 0) >= 600;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)),
-                        child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)),
-                      ),
-                    );
-                  }),
-                  const Spacer(),
-                  const Text(
-                    '陪看',""",
+                  "const SizedBox(width: 6),\n                  Obx(() { final deep = ctrl.deepWatchMode.value; return InkWell(borderRadius: BorderRadius.circular(12), onTap: () => ctrl.setDeepWatchMode(!deep), child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: deep ? const Color(0x55FB7299) : const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)), child: Text(deep ? '深度看片' : '极速模式', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),\n                  const SizedBox(width: 6),\n                  Obx(() { final p = AiPageContextTracker.current.value; if (p?.kind != AiPageKind.video) return const SizedBox.shrink(); final isLong = (p?.durationSecondsProvider?.call() ?? 0) >= 600; return InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)), child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),\n                  const Spacer(),\n                  const Text(\n                    '陪看',",
               )
-              # Add clickable [MM:SS] timestamp chips in chat bubbles
               ov = ov.replace(
                   "                              Text(\n                                m.text,\n                                style: const TextStyle(\n                                  color: Colors.white,\n                                  fontSize: 12.5,\n                                  height: 1.35,\n                                ),\n                              ),",
-                  """                              Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),
-                              if (!isUser)
-                                ...() {
-                                  final ms = RegExp(r'\\[(\\d{1,2}):(\\d{2})\\]').allMatches(m.text).toList();
-                                  if (ms.isEmpty) return const <Widget>[];
-                                  return <Widget>[
-                                    const SizedBox(height: 5),
-                                    Wrap(
-                                      spacing: 5,
-                                      runSpacing: 4,
-                                      children: ms.take(8).map((mm) {
-                                        final sec = (int.tryParse(mm.group(1) ?? '') ?? 0) * 60 + (int.tryParse(mm.group(2) ?? '') ?? 0);
-                                        return InkWell(
-                                          onTap: () { PlPlayerController.seekToIfExists(Duration(seconds: sec)); SmartDialog.showToast('已跳转 ${mm.group(0)}'); },
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(color: const Color(0x4460A5FA), borderRadius: BorderRadius.circular(8)),
-                                            child: Text('⏩ ${mm.group(0)}', style: const TextStyle(color: Color(0xFFBFDBFE), fontSize: 11)),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ];
-                                }(),""",
+                  "                              Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),\n                              if (!isUser)\n                                ...() { final ms = RegExp(r'\\[(\\d{1,2}):(\\d{2})\\]').allMatches(m.text).toList(); if (ms.isEmpty) return const <Widget>[]; return <Widget>[const SizedBox(height: 5), Wrap(spacing: 5, runSpacing: 4, children: ms.take(8).map((mm) { final sec = (int.tryParse(mm.group(1) ?? '') ?? 0) * 60 + (int.tryParse(mm.group(2) ?? '') ?? 0); return InkWell(onTap: () { PlPlayerController.seekToIfExists(Duration(seconds: sec)); SmartDialog.showToast('已跳转 ${mm.group(0)}'); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: const Color(0x4460A5FA), borderRadius: BorderRadius.circular(8)), child: Text('⏩ ${mm.group(0)}', style: const TextStyle(color: Color(0xFFBFDBFE), fontSize: 11)))); }).toList())]; }(),",
               )
               ov_p.write_text(ov, encoding='utf-8')
-              print("Patched ai_floating_overlay.dart")
 
-          # 3. Patch ai_setting_page.dart (add memory management card)
           sp = Path("lib/pages/setting/pages/ai_setting_page.dart")
           ss = sp.read_text(encoding='utf-8')
           if "pet_memory_store.dart" not in ss:
@@ -350,45 +269,10 @@ jobs:
                   "import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';",
                   "import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';\nimport 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';",
               )
-              ss = ss.replace(
-                  "          _buildSectionCard(\n            theme: theme,\n            title: 'Token 消耗统计',",
-                  """          _buildSectionCard(
-            theme: theme,
-            title: '搭子的长期记忆',
-            subtitle: '自动记住常看 UP 主与分区，支持随时查看或清空',
-            children: [
-              Obx(() {
-                PetMemoryStore.ensureLoaded();
-                final mems = PetMemoryStore.items;
-                if (mems.isEmpty) {
-                  return Text('暂无记忆记录，看几个视频就会自动记住你的偏好。', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline));
-                }
-                return Column(
-                  children: [
-                    for (int i = 0; i < mems.length; i++)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(mems[i].text, style: theme.textTheme.bodySmall),
-                        trailing: IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => PetMemoryStore.removeAt(i)),
-                      ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(onPressed: () async { await PetMemoryStore.clear(); SmartDialog.showToast('已清空搭子记忆'); }, child: const Text('清空全部记忆')),
-                    ),
-                  ],
-                );
-              }),
-            ],
-          ),
-          _buildSectionCard(
-            theme: theme,
-            title: 'Token 消耗统计',""",
-              )
+              mem_block = "          _buildSectionCard(theme: theme, title: '搭子的长期记忆', subtitle: '自动记住常看 UP 主与分区，支持随时查看或清空', children: [Obx(() { PetMemoryStore.ensureLoaded(); final mems = PetMemoryStore.items; if (mems.isEmpty) { return Text('暂无记忆记录，看几个视频就会自动记住你的偏好。', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)); } return Column(children: [for (int i = 0; i < mems.length; i++) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(mems[i].text, style: theme.textTheme.bodySmall), trailing: IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => PetMemoryStore.removeAt(i))), Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () async { await PetMemoryStore.clear(); SmartDialog.showToast('已清空搭子记忆'); }, child: const Text('清空全部记忆')))]); })]),\n          _buildSectionCard(\n            theme: theme,\n            title: 'Token 消耗统计',"
+              ss = ss.replace("          _buildSectionCard(\n            theme: theme,\n            title: 'Token 消耗统计',", mem_block)
               sp.write_text(ss, encoding='utf-8')
-              print("Patched ai_setting_page.dart")
 
-          # 4. Patch live_room/view.dart
           lp = Path("lib/pages/live_room/view.dart")
           ls = lp.read_text(encoding='utf-8')
           if "watch_memory_recorder.dart" not in ls:
@@ -402,18 +286,11 @@ jobs:
               )
               ls = ls.replace(
                   "_registerLiveAiContext();",
-                  """_registerLiveAiContext();
-    WatchMemoryRecorder.instance.startLive(
-      dmFn: () => AiPageContextTracker.current.value?.recentDanmakuProvider?.call() ?? const <String>[],
-      frameFn: () async => await AiPageContextTracker.current.value?.captureFrame?.call(),
-      onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm),
-    );""",
+                  "_registerLiveAiContext();\n    WatchMemoryRecorder.instance.startLive(dmFn: () => AiPageContextTracker.current.value?.recentDanmakuProvider?.call() ?? const <String>[], frameFn: () async => await AiPageContextTracker.current.value?.captureFrame?.call(), onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm));",
                   1,
               )
               lp.write_text(ls, encoding='utf-8')
-              print("Patched live_room/view.dart")
 
-          # 5. Patch video/view.dart
           vp = Path("lib/pages/video/view.dart")
           vs = vp.read_text(encoding='utf-8')
           if "watch_memory_recorder.dart" not in vs:
@@ -427,50 +304,14 @@ jobs:
               )
               vs = vs.replace(
                   "positionSecondsProvider: () =>\n            videoDetailController.plPlayerController.position.value,",
-                  """positionSecondsProvider: () => videoDetailController.plPlayerController.position.value,
-        durationSecondsProvider: () => videoDetailController.plPlayerController.duration.value.inSeconds,
-        subtitleTextProvider: () async {
-          try {
-            for (final entry in videoDetailController.vttSubtitles.values) {
-              if (entry.isData && entry.id.trim().isNotEmpty) return entry.id;
-            }
-          } catch (_) {}
-          return '';
-        },
-        lowBitrateDashAudioProvider: () {
-          try { final a = videoDetailController.data.dash?.audio; if (a != null && a.isNotEmpty) return a.last.baseUrl; } catch (_) {}
-          return null;
-        },
-        lowBitrateDashVideoProvider: () {
-          try { final v = videoDetailController.data.dash?.video; if (v != null && v.isNotEmpty) return v.last.baseUrl; } catch (_) {}
-          return null;
-        },
-        onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),""",
+                  "positionSecondsProvider: () => videoDetailController.plPlayerController.position.value,\n        durationSecondsProvider: () => videoDetailController.plPlayerController.duration.value.inSeconds,\n        subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } } catch (_) {} return ''; },\n        lowBitrateDashAudioProvider: () { try { final a = videoDetailController.data.dash?.audio; if (a != null && a.isNotEmpty) return a.last.baseUrl; } catch (_) {} return null; },\n        lowBitrateDashVideoProvider: () { try { final v = videoDetailController.data.dash?.video; if (v != null && v.isNotEmpty) return v.last.baseUrl; } catch (_) {} return null; },\n        onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),",
               )
               vs = vs.replace(
                   "_registerVideoAiContext();",
-                  """_registerVideoAiContext();
-    Future.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      _registerVideoAiContext();
-      final ctx = AiPageContextTracker.current.value;
-      if (ctx != null && ctx.kind == AiPageKind.video) {
-        final greet = PetMemoryStore.buildReturningGreeting(author: ctx.author, zone: ctx.zone);
-        if (greet != null) AiFloatingController.instance.showQuickBubble(greet);
-        PetMemoryStore.recordWatch(author: ctx.author, title: ctx.title, zone: ctx.zone);
-        WatchMemoryRecorder.instance.startVod(
-          bvid: ctx.bvid ?? '',
-          posFn: () => ctx.positionSecondsProvider?.call() ?? 0,
-          durFn: () => ctx.durationSecondsProvider?.call() ?? 0,
-          frameFn: ctx.captureFrame,
-          onSuggestTriple: ctx.onTripleAction == null ? null : () => AiFloatingController.instance.suggestTripleAction(ctx.onTripleAction!),
-        );
-      }
-    });""",
+                  "_registerVideoAiContext();\n    Future.delayed(const Duration(seconds: 2), () { if (!mounted) return; _registerVideoAiContext(); final ctx = AiPageContextTracker.current.value; if (ctx != null && ctx.kind == AiPageKind.video) { final greet = PetMemoryStore.buildReturningGreeting(author: ctx.author, zone: ctx.zone); if (greet != null) AiFloatingController.instance.showQuickBubble(greet); PetMemoryStore.recordWatch(author: ctx.author, title: ctx.title, zone: ctx.zone); WatchMemoryRecorder.instance.startVod(bvid: ctx.bvid ?? '', posFn: () => ctx.positionSecondsProvider?.call() ?? 0, durFn: () => ctx.durationSecondsProvider?.call() ?? 0, frameFn: ctx.captureFrame, onSuggestTriple: ctx.onTripleAction == null ? null : () => AiFloatingController.instance.suggestTripleAction(ctx.onTripleAction!)); } });",
                   1,
               )
               vp.write_text(vs, encoding='utf-8')
-              print("Patched video/view.dart")
           PYEOF
 
       - name: Commit part 2 and trigger APK build
