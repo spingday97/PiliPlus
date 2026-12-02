@@ -1,4 +1,5 @@
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/common/search/search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
@@ -128,6 +129,44 @@ class AiIntentDispatcher {
           SmartDialog.showToast('未找到 UP 主：$keyword');
         }
         return null;
+
+      case 'open_route':
+        final route = (structured.params['route'] ?? structured.keyword).trim();
+        if (route.isEmpty) return null;
+        final mapped = switch (route) {
+          'setting' || 'settings' || '设置' => '/setting',
+          'aiSetting' || 'ai_setting' || 'AI设置' => '/aiSetting',
+          'settingsSearch' || '设置搜索' => '/settingsSearch',
+          'danmakuBlock' || '弹幕屏蔽' => '/danmakuBlock',
+          'liveDmBlockPage' || '直播弹幕屏蔽' => '/liveDmBlockPage',
+          'playSpeedSet' || '倍速设置' => '/playSpeedSet',
+          'fav' || '收藏' => '/fav',
+          'later' || '稍后再看' => '/later',
+          'history' || '历史记录' => '/history',
+          'dynamics' || '动态' => '/dynamics',
+          'hot' || '热门' => '/hot',
+          'whisper' || '私信' || '消息' => '/whisper',
+          'replyMe' || '回复' => '/replyMe',
+          _ => route.startsWith('/') ? route : '/$route',
+        };
+        Get.toNamed(mapped);
+        return '已为你打开对应页面';
+
+      case 'go_back':
+        Get.back();
+        return '已返回上一页';
+
+      case 'check_live_follow':
+        try {
+          final res = await LiveHttp.liveFollow(1);
+          if (res case Success(:final response)) {
+            final list = response.list ?? const [];
+            if (list.isEmpty) return '当前关注的 UP 主都没有开播哦';
+            final names = list.take(6).map((e) => '${e.uname}(${e.title})').join('；');
+            return '正在开播：${names}';
+          }
+        } catch (_) {}
+        return '获取关注开播列表失败';
 
       case 'go_home':
         Get.until((route) => route.isFirst);

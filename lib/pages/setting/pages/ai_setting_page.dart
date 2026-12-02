@@ -1,5 +1,7 @@
 import 'package:PiliPlus/services/ai_companion/ai_client.dart';
+import 'dart:io';
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
+import 'package:PiliPlus/services/ai_companion/avatar_theme_manager.dart';
 import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';
 import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -429,6 +431,102 @@ SwitchListTile(
                 hint: '每行一条，例如：火羽 = 火羽ひのめ',
                 maxLines: 3,
               ),
+            ],
+          ),
+          _buildSectionCard(
+            theme: theme,
+            title: '形象主题管理',
+            subtitle: '支持导入多套 .zip 动作主题包（含 idle/laugh/shock/smug/drag/peek），点击即切',
+            children: [
+              Obx(() {
+                final _ = AiAvatarThemeManager.themeVersion.value;
+                final active = AiCompanionStorage.configNotifier.value.activeAvatarTheme;
+                return FutureBuilder<List<AiAvatarThemeInfo>>(
+                  future: AiAvatarThemeManager.listThemes(),
+                  builder: (context, snap) {
+                    final themes = snap.data ?? const <AiAvatarThemeInfo>[];
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed: () async {
+                            try {
+                              final name = await AiAvatarThemeManager.importZipTheme();
+                              if (name != null) {
+                                SmartDialog.showToast('已导入并切换主题：$name');
+                              }
+                            } catch (e) {
+                              SmartDialog.showToast('导入失败：$e');
+                            }
+                          },
+                          icon: const Icon(Icons.folder_zip_outlined, size: 18),
+                          label: const Text('导入形象主题 (.zip)'),
+                        ),
+                        const SizedBox(height: 8),
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.asset(
+                              'assets/images/ai_avatar/idle.webp',
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const Icon(Icons.pets_outlined),
+                            ),
+                          ),
+                          title: const Text('默认内置主题'),
+                          subtitle: const Text('App 内置动作资源'),
+                          trailing: active.isEmpty
+                              ? Icon(Icons.check_circle, color: theme.colorScheme.primary)
+                              : const Text('点击切换'),
+                          onTap: () async {
+                            await AiAvatarThemeManager.selectTheme('');
+                            SmartDialog.showToast('已切换为默认内置主题');
+                          },
+                        ),
+                        for (final t in themes)
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: t.previewPath != null
+                                  ? Image.file(
+                                      File(t.previewPath!),
+                                      width: 40,
+                                      height: 40,
+                                      fit: BoxFit.contain,
+                                    )
+                                  : const Icon(Icons.pets_outlined),
+                            ),
+                            title: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text('${t.moodCount}/6 动作'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (active == t.name)
+                                  Icon(Icons.check_circle, color: theme.colorScheme.primary),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline, size: 18),
+                                  onPressed: () async {
+                                    await AiAvatarThemeManager.deleteTheme(t.name);
+                                    SmartDialog.showToast('已删除主题：${t.name}');
+                                  },
+                                ),
+                              ],
+                            ),
+                            onTap: () async {
+                              await AiAvatarThemeManager.selectTheme(t.name);
+                              SmartDialog.showToast('已切换主题：${t.name}');
+                            },
+                          ),
+                      ],
+                    );
+                  },
+                );
+              }),
             ],
           ),
           _buildSectionCard(theme: theme, title: '搭子的长期记忆', subtitle: '自动记住常看 UP 主与分区，支持随时查看或清空', children: [Obx(() { PetMemoryStore.ensureLoaded(); final mems = PetMemoryStore.items; if (mems.isEmpty) { return Text('暂无记忆记录，看几个视频就会自动记住你的偏好。', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)); } return Column(children: [for (int i = 0; i < mems.length; i++) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(mems[i].text, style: theme.textTheme.bodySmall), trailing: IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => PetMemoryStore.removeAt(i))), Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () async { await PetMemoryStore.clear(); SmartDialog.showToast('已清空搭子记忆'); }, child: const Text('清空全部记忆')))]); })]),
