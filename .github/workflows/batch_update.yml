@@ -246,7 +246,7 @@ jobs:
           git add lib/services/ai_companion/ lib/pages/dynamics_detail/view.dart
           if ! git diff --cached --quiet; then
             git commit -m "Add local shortcuts, panel overflow fix, and dynamic detail AI context"
-            git push
+            git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
         env:
