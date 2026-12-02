@@ -19,61 +19,51 @@ jobs:
       - name: Patch WatchMemoryRecorder, AiClient, VideoView, and FloatingOverlay
         run: |
           python3 - << 'PYEOF'
+          import re
           import textwrap
           from pathlib import Path
 
-          # 1. Remove periodic background screenshot() from WatchMemoryRecorder (fixes VOD micro-stutter)
+          # 1. Remove periodic background screenshot() from WatchMemoryRecorder
           wr_p = Path("lib/services/ai_companion/watch_memory_recorder.dart")
           wr = wr_p.read_text(encoding='utf-8')
           wr = wr.replace(
               "if (frameFn != null) { try { final b = await frameFn(); if (b != null && b.isNotEmpty) lastSampledFrame = b; } catch (_) {} }",
-              "// Background periodic screenshot disabled to prevent GPU/UI micro-stutter; frames are captured on demand.",
+              "// Background periodic screenshot disabled to prevent GPU/UI micro-stutter",
           )
-          # Check Content-Length before downloading so >20MB videos skip cleanly
           wr = wr.replace(
               "Future<Uint8List?> fetchLowBitrateMediaBytes(String? url) async {",
               "Future<Uint8List?> fetchLowBitrateMediaBytes(String? url, {int maxBytes = maxMediaBytes}) async {",
           )
           wr = wr.replace(
               "final r = await _dio.get<List<int>>(url, options: Options(headers: const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'}));",
-              "final headers = const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'};\n      try {\n        final head = await _dio.head<void>(url, options: Options(headers: headers));\n        final len = int.tryParse(head.headers.value('content-length') ?? '');\n        if (len != null && len > maxBytes) return null;\n      } catch (_) {}\n      final r = await _dio.get<List<int>>(url, options: Options(headers: headers));",
+              "final headers = const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'}; try { final head = await _dio.head<void>(url, options: Options(headers: headers)); final len = int.tryParse(head.headers.value('content-length') ?? ''); if (len != null && len > maxBytes) return null; } catch (_) {} final r = await _dio.get<List<int>>(url, options: Options(headers: headers));",
           )
           wr = wr.replace(
               "return Uint8List.fromList(d.length > maxMediaBytes ? d.sublist(0, maxMediaBytes) : d);",
-              "if (d.length > maxBytes) return null;\n      return Uint8List.fromList(d);",
+              "if (d.length > maxBytes) return null; return Uint8List.fromList(d);",
           )
           wr_p.write_text(wr, encoding='utf-8')
 
-          # 2. Add videoCompletion() to AiCompanionClient for glm-4.1v-thinking-flash
+          # 2. Add videoCompletion() to AiCompanionClient
           ac_p = Path("lib/services/ai_companion/ai_client.dart")
           ac = ac_p.read_text(encoding='utf-8')
           if "videoCompletion(" not in ac:
               ac = ac.replace(
                   "static final Dio _visionDio = Dio(",
-                  """static final Dio _videoDio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 12),
-      receiveTimeout: const Duration(seconds: 45),
-      sendTimeout: const Duration(seconds: 35),
-    ),
-  );
-
-  static final Dio _visionDio = Dio(""",
+                  "static final Dio _videoDio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 12), receiveTimeout: const Duration(seconds: 45), sendTimeout: const Duration(seconds: 35)));\n\n  static final Dio _visionDio = Dio(",
               )
-              video_method = textwrap.dedent("""
+              video_fn = textwrap.dedent("""
               static Future<AiStructuredReply> videoCompletion({
                 required AiCompanionConfig config,
                 required Uint8List videoBytes,
                 required String prompt,
                 required String systemPrompt,
               }) async {
-                if (_activeVisionCancelToken != null &&
-                    !_activeVisionCancelToken!.isCancelled) {
+                if (_activeVisionCancelToken != null && !_activeVisionCancelToken!.isCancelled) {
                   _activeVisionCancelToken!.cancel('superseded');
                 }
                 final cancelToken = CancelToken();
                 _activeVisionCancelToken = cancelToken;
-
                 final endpoint = config.resolveVision();
                 final b64 = base64Encode(videoBytes);
                 final messages = <Map<String, dynamic>>[
@@ -82,35 +72,22 @@ jobs:
                     'role': 'user',
                     'content': [
                       {'type': 'text', 'text': prompt},
-                      {
-                        'type': 'video_url',
-                        'video_url': {'url': 'data:video/mp4;base64,$b64'},
-                      },
+                      {'type': 'video_url', 'video_url': {'url': 'data:video/mp4;base64,$b64'}},
                     ],
                   },
                 ];
-
                 try {
-                  final raw = await _rawRequest(
-                    dio: _videoDio,
-                    endpoint: endpoint,
-                    messages: messages,
-                    jsonMode: false,
-                    disableThinking: config.disableThinking,
-                    cancelToken: cancelToken,
-                  );
+                  final raw = await _rawRequest(dio: _videoDio, endpoint: endpoint, messages: messages, jsonMode: false, disableThinking: config.disableThinking, cancelToken: cancelToken);
                   return parseStructuredReply(raw);
                 } catch (e) {
                   throw _toFriendlyError(e);
                 } finally {
-                  if (identical(_activeVisionCancelToken, cancelToken)) {
-                    _activeVisionCancelToken = null;
-                  }
+                  if (identical(_activeVisionCancelToken, cancelToken)) _activeVisionCancelToken = null;
                 }
               }
 
               static Future<AiStructuredReply> visionCompletion({""")
-              ac = ac.replace("static Future<AiStructuredReply> visionCompletion({", video_method, 1)
+              ac = ac.replace("static Future<AiStructuredReply> visionCompletion({", video_fn, 1)
               ac_p.write_text(ac, encoding='utf-8')
 
           # 3. Proactively fetch hidden Bilibili subtitles in lib/pages/video/view.dart
@@ -122,98 +99,37 @@ jobs:
                   "import 'package:PiliPlus/http/video.dart';\nimport 'package:PiliPlus/services/ai_companion/ai_config.dart';",
               )
           old_sub = "subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } } catch (_) {} return ''; },"
-          new_sub = """subtitleTextProvider: () async {
-          try {
-            for (final e in videoDetailController.vttSubtitles.values) {
-              if (e.isData && e.id.trim().isNotEmpty) return e.id;
-            }
-            final subs = videoDetailController.subtitles;
-            if (subs.isNotEmpty) {
-              final target = subs.firstWhere(
-                (s) => (s.lan ?? '').contains('zh') && (s.subtitleUrl?.isNotEmpty ?? false),
-                orElse: () => subs.first,
-              );
-              final url = target.subtitleUrl;
-              if (url != null && url.isNotEmpty) {
-                final vtt = await VideoHttp.getSubtitles(url);
-                if (vtt != null && vtt.trim().isNotEmpty) return vtt;
-              }
-            }
-          } catch (_) {}
-          return '';
-        },"""
+          new_sub = "subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } final subs = videoDetailController.subtitles; if (subs.isNotEmpty) { final target = subs.firstWhere((s) => (s.lan ?? '').contains('zh') && (s.subtitleUrl?.isNotEmpty ?? false), orElse: () => subs.first); final url = target.subtitleUrl; if (url != null && url.isNotEmpty) { final vtt = await VideoHttp.getSubtitles(url); if (vtt != null && vtt.trim().isNotEmpty) return vtt; } } } catch (_) {} return ''; },"
           if old_sub in vs:
               vs = vs.replace(old_sub, new_sub)
           vp.write_text(vs, encoding='utf-8')
 
-          # 4. Update AiFloatingController in ai_floating_overlay.dart to use videoCompletion (<=20MB 360P) + on-demand frame fallback when no subtitles
+          # 4. Wire 20MB 360P video_url + on-demand frame fallback in ai_floating_overlay.dart
           op = Path("lib/services/ai_companion/ai_floating_overlay.dart")
           osrc = op.read_text(encoding='utf-8')
-          old_send = """// In Deep Watch mode on video without subtitles, attach latest sampled frame
-                if (cfg.deepWatchMode &&
-                    page?.kind == AiPageKind.video &&
-                    WatchMemoryRecorder.instance.lastSampledFrame != null) {
-                  final res = await AiCompanionClient.visionCompletion(
-                    config: cfg,
-                    imageBytes: WatchMemoryRecorder.instance.lastSampledFrame!,
-                    prompt: text,
-                    systemPrompt: sysPrompt,
-                  );
-                  triggerMood(PetMood.fromString(res.mood));
-                  final actionNote = await AiIntentDispatcher.dispatch(res);
-                  messages.add(
-                    AiBubbleMessage(
-                      role: 'assistant',
-                      text: res.reply,
-                      badge: actionNote ?? '深度看片',
-                    ),
-                  );
-                } else {"""
-          new_send = """bool handledByVideoOrVision = false;
+          new_send = textwrap.dedent("""
+          bool handledByVideoOrVision = false;
                 if (cfg.deepWatchMode && page?.kind == AiPageKind.video) {
                   final subText = await page?.subtitleTextProvider?.call() ?? '';
                   if (subText.trim().isEmpty) {
                     final videoUrl = page?.lowBitrateDashVideoProvider?.call();
-                    final videoBytes = await WatchMemoryRecorder.instance
-                        .fetchLowBitrateMediaBytes(videoUrl);
+                    final videoBytes = await WatchMemoryRecorder.instance.fetchLowBitrateMediaBytes(videoUrl);
                     if (videoBytes != null && videoBytes.isNotEmpty) {
                       try {
-                        final res = await AiCompanionClient.videoCompletion(
-                          config: cfg,
-                          videoBytes: videoBytes,
-                          prompt: text,
-                          systemPrompt: sysPrompt,
-                        );
+                        final res = await AiCompanionClient.videoCompletion(config: cfg, videoBytes: videoBytes, prompt: text, systemPrompt: sysPrompt);
                         triggerMood(PetMood.fromString(res.mood));
                         final actionNote = await AiIntentDispatcher.dispatch(res);
-                        messages.add(
-                          AiBubbleMessage(
-                            role: 'assistant',
-                            text: res.reply,
-                            badge: actionNote ?? '深度看片 · 360P视频流',
-                          ),
-                        );
+                        messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: actionNote ?? '深度看片 · 360P视频流'));
                         handledByVideoOrVision = true;
                       } catch (_) {}
                     }
                     if (!handledByVideoOrVision && page?.captureFrame != null) {
                       final frame = await page!.captureFrame!.call();
                       if (frame != null && frame.isNotEmpty) {
-                        final res = await AiCompanionClient.visionCompletion(
-                          config: cfg,
-                          imageBytes: frame,
-                          prompt: text,
-                          systemPrompt: sysPrompt,
-                        );
+                        final res = await AiCompanionClient.visionCompletion(config: cfg, imageBytes: frame, prompt: text, systemPrompt: sysPrompt);
                         triggerMood(PetMood.fromString(res.mood));
                         final actionNote = await AiIntentDispatcher.dispatch(res);
-                        messages.add(
-                          AiBubbleMessage(
-                            role: 'assistant',
-                            text: res.reply,
-                            badge: actionNote ?? '深度看片 · 当前画面',
-                          ),
-                        );
+                        messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: actionNote ?? '深度看片 · 当前画面'));
                         handledByVideoOrVision = true;
                       }
                     }
@@ -223,18 +139,13 @@ jobs:
                   if (!expanded.value && messages.isNotEmpty) {
                     showQuickBubble(messages.last.text, duration: const Duration(seconds: 5));
                   }
-                } else {"""
-          if old_send in osrc:
-              osrc = osrc.replace(old_send, new_send)
-          else:
-              # Fallback: match slightly different whitespace from dedent
-              import re
-              osrc = re.sub(
-                  r"// In Deep Watch mode on video without subtitles[\s\S]*?\} else \{",
-                  new_send,
-                  osrc,
-                  count=1,
-              )
+                } else {""")
+          osrc = re.sub(
+              r"// In Deep Watch mode on video without subtitles[\s\S]*?\} else \{",
+              new_send,
+              osrc,
+              count=1,
+          )
           op.write_text(osrc, encoding='utf-8')
           print("All 4 patches applied cleanly")
           PYEOF
