@@ -837,11 +837,11 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
             });
           }
 
-          final shouldPeek = isFullScreenPlayer &&
-              !isExpanded &&
+          final shouldPeek = !isExpanded &&
               !isDragging &&
               quickText == null &&
-              !ctrl.peekExpandedInFullscreen.value;
+              !ctrl.peekExpandedInFullscreen.value &&
+              ctrl.mood.value == PetMood.idle;
 
           final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
           double renderX = _dx.clamp(4.0, maxVisibleX);
@@ -1187,7 +1187,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                 ? (userFace.isNotEmpty
                     ? Image.network(userFace, width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF2563EB), child: Icon(Icons.person, size: 16, color: Colors.white)))
                     : const CircleAvatar(radius: 14, backgroundColor: Color(0xFF2563EB), child: Icon(Icons.person, size: 16, color: Colors.white)))
-                : Image.asset('assets/images/ai_avatar/idle.webp', width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF334155), child: Icon(Icons.auto_awesome_rounded, size: 15, color: Colors.white))),
+                : Container(width: 34, height: 34, color: const Color(0x22FFFFFF), child: Transform.scale(scale: 1.45, alignment: const Alignment(0, -0.55), child: const PetAvatarWidget(mood: PetMood.idle, size: 34, freezeAnimation: true))),
           );
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
