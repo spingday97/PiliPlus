@@ -53,6 +53,7 @@ class AiCompanionConfig {
   final bool autoDanmakuCompanion;
   final bool disableThinking;
   final bool deepWatchMode;
+  final bool usePetAvatar;
   final String systemPrompt;
   final String glossary;
   final int maxHistoryTurns;
@@ -68,6 +69,7 @@ class AiCompanionConfig {
     this.autoDanmakuCompanion = false,
     this.disableThinking = true,
     this.deepWatchMode = false,
+    this.usePetAvatar = true,
     this.systemPrompt =
         '你是用户的 B 站陪看搭子与语音/文字助手，语气自然口语化、有网感、懂二次元和直播梗。每次回复尽量简短（2-3 句），直接切中重点。',
     this.glossary = '',
@@ -142,6 +144,7 @@ class AiCompanionConfig {
     bool? autoDanmakuCompanion,
     bool? disableThinking,
     bool? deepWatchMode,
+    bool? usePetAvatar,
     String? systemPrompt,
     String? glossary,
     int? maxHistoryTurns,
@@ -157,6 +160,7 @@ class AiCompanionConfig {
       autoDanmakuCompanion: autoDanmakuCompanion ?? this.autoDanmakuCompanion,
       disableThinking: disableThinking ?? this.disableThinking,
       deepWatchMode: deepWatchMode ?? this.deepWatchMode,
+      usePetAvatar: usePetAvatar ?? this.usePetAvatar,
       systemPrompt: systemPrompt ?? this.systemPrompt,
       glossary: glossary ?? this.glossary,
       maxHistoryTurns: maxHistoryTurns ?? this.maxHistoryTurns,
@@ -174,6 +178,7 @@ class AiCompanionConfig {
         'autoDanmakuCompanion': autoDanmakuCompanion,
     'disableThinking': disableThinking,
         'deepWatchMode': deepWatchMode,
+        'usePetAvatar': usePetAvatar,
         'systemPrompt': systemPrompt,
         'glossary': glossary,
         'maxHistoryTurns': maxHistoryTurns,
@@ -192,6 +197,7 @@ class AiCompanionConfig {
       autoDanmakuCompanion: json['autoDanmakuCompanion'] == true,
       disableThinking: json['disableThinking'] != false,
       deepWatchMode: json['deepWatchMode'] == true,
+      usePetAvatar: json['usePetAvatar'] != false,
       systemPrompt: (json['systemPrompt'] ?? def.systemPrompt).toString(),
       glossary: (json['glossary'] ?? '').toString(),
       maxHistoryTurns:

@@ -119,7 +119,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       hideSystemBar();
     }
     _registerLiveAiContext();
-    WatchMemoryRecorder.instance.startLive(dmFn: () => AiPageContextTracker.current.value?.recentDanmakuProvider?.call() ?? const <String>[], frameFn: () async => await AiPageContextTracker.current.value?.captureFrame?.call(), onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm));
+    WatchMemoryRecorder.instance.startLive(dmFn: () => AiPageContextTracker.current.value?.recentDanmakuProvider?.call() ?? const <String>[], frameFn: () async => await AiPageContextTracker.current.value?.captureFrame?.call(), onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm), isBufferingFn: () => plPlayerController.isBuffering.value, onSuggestSwitchLine: () { final fn = AiPageContextTracker.current.value?.switchNextCdnLine; if (fn != null) AiFloatingController.instance.suggestSwitchLine(fn); });
   }
 
   void _registerLiveAiContext() {
@@ -164,7 +164,29 @@ class _LiveRoomPageState extends State<LiveRoomPage>
           }
           return rawTexts;
         },
-        captureFrame: () async {
+        switchNextCdnLine: () async {
+  try {
+    final item = liveController.stream
+        .getOrFirst(liveController.streamIndex)
+        .format
+        .getOrFirst(liveController.formatIndex)
+        .codec
+        .getOrFirst(liveController.codecIndex);
+    final len = item.urlInfo.length;
+    if (len <= 1) return null;
+    final nextIdx = (liveController.liveUrlIndex + 1) % len;
+    await liveController.initLiveUrl(
+      streamIndex: liveController.streamIndex,
+      formatIndex: liveController.formatIndex,
+      codecIndex: liveController.codecIndex,
+      liveUrlIndex: nextIdx,
+    );
+    return '已保持原画质切到备用线路 ${nextIdx + 1}/$len';
+  } catch (_) {
+    return null;
+  }
+},
+captureFrame: () async {
           try {
             final img = await plPlayerController.videoPlayerController
                 ?.screenshot();

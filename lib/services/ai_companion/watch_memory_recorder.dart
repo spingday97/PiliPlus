@@ -20,8 +20,10 @@ class WatchMemoryRecorder {
   final List<({DateTime at, String text})> _live = [];
   Uint8List? lastSampledFrame;
   Timer? _vodTimer, _liveTimer;
-  int _lastDm = 0;
+  int _lastDm = 0; _stallHits = 0;
   DateTime? _lastBurst;
+  DateTime? _lastStallPrompt;
+  int _stallHits = 0;
   final Set<String> _tripled = {};
 
   void startVod({required String bvid, required int Function() posFn, required int Function() durFn, List<String> Function()? dmFn, Future<Uint8List?> Function()? frameFn, void Function()? onSuggestTriple}) {
@@ -37,12 +39,14 @@ class WatchMemoryRecorder {
     });
   }
 
-  void startLive({required List<String> Function() dmFn, Future<Uint8List?> Function()? frameFn, void Function(String, List<String>)? onLiveHighlight}) {
+  void startLive({required List<String> Function() dmFn, Future<Uint8List?> Function()? frameFn, void Function(String, List<String>)? onLiveHighlight, bool Function()? isBufferingFn, void Function()? onSuggestSwitchLine}) {
     stop();
     _lastDm = dmFn().length;
     _liveTimer = Timer.periodic(const Duration(seconds: 7), (_) async {
       final now = DateTime.now(), dm = dmFn(), delta = dm.length - _lastDm;
       _lastDm = dm.length;
+      if (isBufferingFn != null && isBufferingFn()) { _stallHits++; } else { _stallHits = 0; }
+      if (_stallHits >= 2 && (_lastStallPrompt == null || now.difference(_lastStallPrompt!) >= const Duration(seconds: 60))) { _lastStallPrompt = now; _stallHits = 0; onSuggestSwitchLine?.call(); }
       // Background periodic screenshot disabled to prevent GPU/UI micro-stutter
       final recent = dm.length > 25 ? dm.sublist(dm.length - 25) : dm;
       _live.add((at: now, text: recent.isEmpty ? '直播采样正常' : '7秒+$delta条弹幕：${recent.take(5).join(' / ')}'));
@@ -70,6 +74,6 @@ class WatchMemoryRecorder {
   void stop() {
     _vodTimer?.cancel(); _vodTimer = null;
     _liveTimer?.cancel(); _liveTimer = null;
-    _vod.clear(); _live.clear(); lastSampledFrame = null; _lastDm = 0;
+    _vod.clear(); _live.clear(); lastSampledFrame = null; _lastDm = 0; _stallHits = 0;
   }
 }

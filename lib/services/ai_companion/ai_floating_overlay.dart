@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:PiliPlus/http/live.dart';
+import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/services/ai_companion/ai_client.dart';
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
@@ -43,6 +46,9 @@ class AiFloatingController {
   final RxnString quickBubbleActionLabel = RxnString();
   Future<void> Function()? _quickBubbleAction;
   final RxBool deepWatchMode = AiCompanionStorage.loadConfig().deepWatchMode.obs;
+  final RxBool usePetAvatar = AiCompanionStorage.loadConfig().usePetAvatar.obs;
+  Timer? _followLiveTimer;
+  Set<int>? _knownLiveIds;
   final RxBool lowPowerIdle = false.obs;
   final RxBool peekExpandedInFullscreen = false.obs;
 
@@ -131,6 +137,108 @@ void suggestTripleAction(Future<void> Function() onTriple) {
 void triggerLiveBurstRoast(String reason, List<String> recentDm) {
   triggerMood(PetMood.shock);
   if (!expanded.value) showQuickBubble('哇！弹幕刷疯了（$reason），快看发生了什么！', duration: const Duration(seconds: 5));
+}
+
+void setUsePetAvatar(bool v) {
+  touchInteraction();
+  usePetAvatar.value = v;
+  AiCompanionStorage.saveConfig(AiCompanionStorage.loadConfig().copyWith(usePetAvatar: v));
+  SmartDialog.showToast(v ? '已切换：虚拟宠物形象' : '已切换：极简悬浮球');
+}
+
+void suggestSwitchLine(Future<String?> Function() switchFn) {
+  triggerMood(PetMood.shock);
+  touchInteraction();
+  peekExpandedInFullscreen.value = true;
+  quickBubble.value = '当前直播线路有点卡顿，要保持原画质切备用节点吗？';
+  quickBubbleActionLabel.value = '切备用线';
+  _quickBubbleAction = () async {
+    quickBubble.value = null;
+    quickBubbleActionLabel.value = null;
+    _quickBubbleAction = null;
+    final msg = await switchFn();
+    if (msg != null) {
+      triggerMood(PetMood.laugh);
+      showQuickBubble(msg);
+    } else {
+      SmartDialog.showToast('当前没有更多备用线路');
+    }
+  };
+  _bubbleTimer?.cancel();
+  _bubbleTimer = Timer(const Duration(seconds: 9), () {
+    quickBubble.value = null;
+    quickBubbleActionLabel.value = null;
+    _quickBubbleAction = null;
+  });
+}
+
+Future<void> generateReplyInsights() async {
+  if (busy.value) return;
+  touchInteraction();
+  final cfg = AiCompanionStorage.loadConfig();
+  if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; }
+  final page = AiPageContextTracker.current.value;
+  if (page == null || page.kind != AiPageKind.video) { SmartDialog.showToast('请在视频页使用热评避坑'); return; }
+  busy.value = true;
+  messages.add(const AiBubbleMessage(role: 'user', text: '总结评论区神评与避坑勘误'));
+  try {
+    final sys = await AiContextBuilder.buildSystemPrompt(config: cfg, includeReplies: true);
+    final res = await AiCompanionClient.chatCompletion(
+      config: cfg, systemPrompt: sys, history: const [],
+      userPrompt: '请结合评论区热评，用简洁分点总结大家讨论的核心看点、UP主勘误或避坑提示（不要编造没有的评论）。',
+    );
+    triggerMood(PetMood.smug);
+    messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '热评避坑总结'));
+  } catch (e) {
+    messages.add(AiBubbleMessage(role: 'assistant', text: '$e'));
+  } finally { busy.value = false; }
+}
+
+void startFollowLiveMonitor() {
+  _followLiveTimer?.cancel();
+  _followLiveTimer = Timer.periodic(const Duration(seconds: 90), (_) => _checkFollowLiveStart());
+  Future.delayed(const Duration(seconds: 6), _checkFollowLiveStart);
+}
+
+Future<void> _checkFollowLiveStart() async {
+  final cfg = AiCompanionStorage.loadConfig();
+  if (!cfg.enabled || !cfg.showFloatingBall) return;
+  try {
+    final res = await LiveHttp.liveFollow(1);
+    if (res case Success(:final response)) {
+      final list = response.list ?? const [];
+      final currentIds = list.map((e) => e.roomid).whereType<int>().toSet();
+      if (_knownLiveIds == null) {
+        _knownLiveIds = currentIds;
+        return;
+      }
+      final newlyLive = list.where((e) => e.roomid != null && !_knownLiveIds!.contains(e.roomid)).toList();
+      _knownLiveIds = currentIds;
+      if (newlyLive.isNotEmpty) {
+        final item = newlyLive.first;
+        final curRoom = AiPageContextTracker.current.value?.roomId;
+        if (curRoom != item.roomid.toString()) {
+          triggerMood(PetMood.shock);
+          touchInteraction();
+          peekExpandedInFullscreen.value = true;
+          quickBubble.value = '${item.uname ?? "关注主播"} 刚刚开播啦：${item.title ?? ""}';
+          quickBubbleActionLabel.value = '立即进房';
+          _quickBubbleAction = () async {
+            quickBubble.value = null;
+            quickBubbleActionLabel.value = null;
+            _quickBubbleAction = null;
+            PageUtils.toLiveRoom(item.roomid);
+          };
+          _bubbleTimer?.cancel();
+          _bubbleTimer = Timer(const Duration(seconds: 10), () {
+            quickBubble.value = null;
+            quickBubbleActionLabel.value = null;
+            _quickBubbleAction = null;
+          });
+        }
+      }
+    }
+  } catch (_) {}
 }
 
 void setDeepWatchMode(bool v) {
@@ -399,7 +507,7 @@ class AiCompanionOverlay extends StatefulWidget {
 
 class _AiCompanionOverlayState extends State<AiCompanionOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _avatarSize = 92;
+  double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 92.0 : 44.0;
 
   double _dx = 12;
   double _dy = 220;
@@ -424,6 +532,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
         }
       });
     AiFloatingController.instance.syncAutoTimer();
+    AiFloatingController.instance.startFollowLiveMonitor();
   }
 
   @override
@@ -621,11 +730,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        PetAvatarWidget(
-                          mood: ctrl.mood.value,
-                          size: _avatarSize,
-                          lowPower: lowPower,
-                        ),
+                        ctrl.usePetAvatar.value ? PetAvatarWidget(mood: ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower || shouldPeek) : Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xCC1B1F2A), shape: BoxShape.circle, border: Border.all(color: isExpanded ? const Color(0xFF60A5FA) : const Color(0x55FFFFFF), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]), child: Icon(isExpanded ? Icons.close_rounded : Icons.auto_awesome_rounded, size: 20, color: Colors.white)),
                         if (ctrl.busy.value)
                           const Positioned(
                             right: 6,
@@ -709,7 +814,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     iconSize: 18,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-                    tooltip: '清空',
+                    tooltip: '切换形象/悬浮球', color: Colors.white70, icon: Icon(ctrl.usePetAvatar.value ? Icons.circle_outlined : Icons.pets_outlined), onPressed: () => ctrl.setUsePetAvatar(!ctrl.usePetAvatar.value)), IconButton(iconSize: 18, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 28, minHeight: 28), tooltip: '清空',
                     color: Colors.white70,
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () => ctrl.messages.clear(),
@@ -775,7 +880,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                   const SizedBox(width: 6),
                   Obx(() { final deep = ctrl.deepWatchMode.value; return InkWell(borderRadius: BorderRadius.circular(12), onTap: () => ctrl.setDeepWatchMode(!deep), child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: deep ? const Color(0x55FB7299) : const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)), child: Text(deep ? '深度看片' : '极速模式', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),
                   const SizedBox(width: 6),
-                  Obx(() { final p = AiPageContextTracker.current.value; if (p?.kind != AiPageKind.video) return const SizedBox.shrink(); final isLong = (p?.durationSecondsProvider?.call() ?? 0) >= 600; return InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)), child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),
+                  Obx(() { final p = AiPageContextTracker.current.value; if (p?.kind != AiPageKind.video) return const SizedBox.shrink(); final isLong = (p?.durationSecondsProvider?.call() ?? 0) >= 600; return Row(mainAxisSize: MainAxisSize.min, children: [InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)), child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)))), const SizedBox(width: 6), InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateReplyInsights(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0x3334D399), borderRadius: BorderRadius.circular(12)), child: const Text('热评避坑', style: TextStyle(color: Colors.white, fontSize: 11))))]); }),
                   const Spacer(),
                   const Text(
                     '陪看',

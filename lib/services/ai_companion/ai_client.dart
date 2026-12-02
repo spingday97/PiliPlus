@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show compute;
 
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:dio/dio.dart';
+
+String _encodeBase64Isolate(Uint8List bytes) => base64Encode(bytes);
 
 class AiTurn {
   final String role; // 'user' or 'assistant'
@@ -386,7 +389,7 @@ static Future<AiStructuredReply> videoCompletion({
   final cancelToken = CancelToken();
   _activeVisionCancelToken = cancelToken;
   final endpoint = config.resolveVision();
-  final b64 = base64Encode(videoBytes);
+  final b64 = await compute(_encodeBase64Isolate, videoBytes);
   final messages = <Map<String, dynamic>>[
     {'role': 'system', 'content': systemPrompt},
     {
@@ -421,7 +424,7 @@ static Future<AiStructuredReply> visionCompletion({
     _activeVisionCancelToken = cancelToken;
 
     final endpoint = config.resolveVision();
-    final b64 = base64Encode(imageBytes);
+    final b64 = await compute(_encodeBase64Isolate, imageBytes);
     final messages = <Map<String, dynamic>>[
       {'role': 'system', 'content': systemPrompt},
       {

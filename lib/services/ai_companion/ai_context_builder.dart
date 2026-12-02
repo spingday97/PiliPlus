@@ -19,12 +19,14 @@ class AiActivePageContext {
   final String? Function()? lowBitrateDashAudioProvider, lowBitrateDashVideoProvider;
   final Future<Uint8List?> Function()? captureFrame;
   final Future<void> Function()? onTripleAction;
+  final List<String> Function()? topRepliesProvider;
+  final Future<String?> Function()? switchNextCdnLine;
 
   const AiActivePageContext({
     required this.kind, this.title = '', this.author = '', this.zone, this.roomId, this.bvid,
     this.positionSecondsProvider, this.durationSecondsProvider, this.recentDanmakuProvider,
     this.subtitleTextProvider, this.lowBitrateDashAudioProvider, this.lowBitrateDashVideoProvider,
-    this.captureFrame, this.onTripleAction,
+    this.captureFrame, this.onTripleAction, this.topRepliesProvider, this.switchNextCdnLine,
   });
 }
 
@@ -80,6 +82,7 @@ class AiContextBuilder {
     String? danmakuSummaryOverride,
     bool includeJsonProtocol = true,
     bool includeSubtitles = false,
+    bool includeReplies = false,
   }) async {
     final sb = StringBuffer(config.systemPrompt.trim());
     if (config.glossary.trim().isNotEmpty) sb.writeln('\n\n【专有名词/词表】\n${config.glossary.trim()}');
@@ -122,6 +125,7 @@ class AiContextBuilder {
           }
         } catch (_) {}
       }
+      if (includeReplies && page.topRepliesProvider != null) { final reps = page.topRepliesProvider!.call(); if (reps.isNotEmpty) { sb.writeln('\n【评论区热评节选（供避坑与勘误参考）】\n' + reps.take(15).map((e) => '- $e').join('\n')); } }
       final tl = WatchMemoryRecorder.instance.buildVodTimelineContext();
       if (tl.isNotEmpty) sb.writeln('\n【视频已看剧情时间轴】\n$tl');
     } else if (page != null && page.kind == AiPageKind.live) {

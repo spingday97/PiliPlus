@@ -1510,6 +1510,22 @@ color: colorScheme.primary,
         lowBitrateDashAudioProvider: () { try { final a = videoDetailController.data.dash?.audio; if (a != null && a.isNotEmpty) return a.last.baseUrl; } catch (_) {} return null; },
         lowBitrateDashVideoProvider: () { try { final v = videoDetailController.data.dash?.video; if (v != null && v.isNotEmpty) return v.last.baseUrl; } catch (_) {} return null; },
         onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),
+topRepliesProvider: () {
+  final out = <String>[];
+  try {
+    final dynamic state = _videoReplyController.loadingState.value;
+    final dynamic list = state?.response;
+    if (list is List) {
+      for (int i = 0; i < list.length && out.length < 15; i++) {
+        final msg = list[i]?.content?.message?.toString().trim();
+        if (msg != null && msg.isNotEmpty) {
+          out.add(msg.length > 140 ? msg.substring(0, 140) : msg);
+        }
+      }
+    }
+  } catch (_) {}
+  return out;
+},
         captureFrame: () async {
           try {
             final img = await videoDetailController.plPlayerController

@@ -267,6 +267,12 @@ class _AiSettingPageState extends State<AiSettingPage> {
                   },
                 ),
                 SwitchListTile(
+                  title: const Text('使用虚拟宠物形象'),
+                  subtitle: const Text('开启显示动态Q版角色，关闭则切换为44dp极简悬浮球'),
+                  value: _config.usePetAvatar,
+                  onChanged: (v) { setState(() => _config = _config.copyWith(usePetAvatar: v)); _save(); AiFloatingController.instance.usePetAvatar.value = v; },
+                ),
+                SwitchListTile(
                   title: const Text('自动弹幕陪看（默认关闭）'),
                   subtitle: const Text('每 30 秒用轻量模型检测高能弹幕，有高能才主动搭话'),
                   value: _config.autoDanmakuCompanion,

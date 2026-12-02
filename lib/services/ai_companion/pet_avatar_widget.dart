@@ -28,12 +28,14 @@ class PetAvatarWidget extends StatefulWidget {
   final PetMood mood;
   final double size;
   final bool lowPower;
+  final bool freezeAnimation;
 
   const PetAvatarWidget({
     super.key,
     required this.mood,
     this.size = 92,
     this.lowPower = false,
+    this.freezeAnimation = false,
   });
 
   @override
@@ -66,7 +68,10 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
     return SizedBox(
       width: widget.size,
       height: widget.size,
-      child: AnimatedSwitcher(
+      child: RepaintBoundary(
+        child: TickerMode(
+          enabled: !widget.freezeAnimation,
+          child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 100),
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
@@ -94,6 +99,7 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
               color: Colors.white,
               size: 22,
             ),
+          ),
           ),
         ),
       ),
