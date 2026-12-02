@@ -17,82 +17,285 @@ jobs:
       - uses: actions/checkout@v4
       - name: Patch update.dart and ai_companion peek docking
         run: |
-          python3 -c "import sys,base64,gzip; exec(gzip.decompress(base64.b64decode(sys.stdin.read())).decode())" << 'B64EOF'
-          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
-          RBGCZgUeTF3fAfj/AS8ywNX8QgAA
-          B64EOF
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          # 1. Fix lib/utils/update.dart
+          upd_path = Path("lib/utils/update.dart")
+          upd_text = upd_path.read_text(encoding="utf-8")
+          old_atom = """  static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
+            final dio = Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 12),
+                receiveTimeout: const Duration(seconds: 15),
+                followRedirects: true,
+                headers: {'user-agent': BrowserUa.mob},
+              ),
+            );
+            final atomResp = await dio.get<String>(
+              '${Constants.sourceCodeUrl}/releases.atom',
+            );
+            final xml = atomResp.data ?? '';
+            final entryMatch = RegExp(r'<entry>([\s\S]*?)</entry>').firstMatch(xml);
+            if (entryMatch == null) return null;
+            final entry = entryMatch.group(1)!;
+            final tagMatch = RegExp(r'/releases/tag/([^"\s<]+)').firstMatch(entry);
+            final tagName = tagMatch?.group(1);
+            if (tagName == null || tagName.isEmpty) return null;
+
+            final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
+            final createdAt = updatedMatch?.group(1) ?? DateTime.now().toUtc().toIso8601String();"""
+
+          new_atom = """  static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
+            final dio = Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 12),
+                receiveTimeout: const Duration(seconds: 15),
+                followRedirects: true,
+                headers: {'user-agent': BrowserUa.mob},
+              ),
+            );
+
+            String? latestTag;
+            try {
+              final latestResp = await dio.get<String>(
+                '${Constants.sourceCodeUrl}/releases/latest',
+                options: Options(responseType: ResponseType.plain),
+              );
+              final segs = latestResp.realUri.pathSegments;
+              if (segs.isNotEmpty) {
+                final candidate = segs.last.trim();
+                if (candidate.isNotEmpty && candidate != 'latest' && candidate != 'releases') {
+                  latestTag = candidate;
+                }
+              }
+            } catch (_) {}
+
+            final atomResp = await dio.get<String>(
+              '${Constants.sourceCodeUrl}/releases.atom',
+            );
+            final xml = atomResp.data ?? '';
+            final entryMatches = RegExp(r'<entry>([\s\S]*?)</entry>').allMatches(xml);
+
+            String? chosenEntry;
+            String? tagName;
+            String? createdAt;
+            DateTime? bestTime;
+
+            for (final m in entryMatches) {
+              final entry = m.group(1)!;
+              final tagMatch = RegExp(r'/releases/tag/([^"\s<]+)').firstMatch(entry);
+              final t = tagMatch?.group(1);
+              if (t == null || t.isEmpty) continue;
+              final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
+              final uStr = updatedMatch?.group(1);
+
+              if (latestTag != null && t == latestTag) {
+                chosenEntry = entry;
+                tagName = t;
+                createdAt = uStr ?? DateTime.now().toUtc().toIso8601String();
+                break;
+              }
+              if (t.startsWith('backup-')) continue;
+              final dt = uStr != null ? DateTime.tryParse(uStr) : null;
+              if (chosenEntry == null || (dt != null && (bestTime == null || dt.isAfter(bestTime)))) {
+                chosenEntry = entry;
+                tagName = t;
+                createdAt = uStr ?? DateTime.now().toUtc().toIso8601String();
+                bestTime = dt;
+              }
+            }
+
+            if (chosenEntry == null || tagName == null || tagName.isEmpty) return null;
+            final entry = chosenEntry;
+            createdAt ??= DateTime.now().toUtc().toIso8601String();"""
+
+          assert old_atom in upd_text, "old_atom missing"
+          upd_path.write_text(upd_text.replace(old_atom, new_atom, 1), encoding="utf-8")
+
+          # 2. Update lib/services/ai_companion/pet_avatar_widget.dart
+          pet_path = Path("lib/services/ai_companion/pet_avatar_widget.dart")
+          pet_text = pet_path.read_text(encoding="utf-8")
+          pet_text = pet_text.replace("  drag('drag');", "  drag('drag'),\n  peek('peek');", 1)
+          pet_text = pet_text.replace("      'drag' => PetMood.drag,", "      'drag' => PetMood.drag,\n      'peek' => PetMood.peek,", 1)
+          pet_text = pet_text.replace("  final bool freezeAnimation;", "  final bool freezeAnimation;\n  final bool flipX;", 1)
+          pet_text = pet_text.replace("    this.freezeAnimation = false,", "    this.freezeAnimation = false,\n    this.flipX = false,", 1)
+          pet_text = pet_text.replace(
+              "          child: AnimatedSwitcher(",
+              "          child: Transform.flip(\n            flipX: widget.flipX,\n            child: AnimatedSwitcher(",
+              1,
+          )
+          pet_text = pet_text.replace(
+              "                ),\n              ),\n            ),\n          ),\n        ),\n      ),\n    );",
+              "                ),\n              ),\n            ),\n          ),\n          ),\n        ),\n      ),\n    );",
+              1,
+          )
+          pet_path.write_text(pet_text, encoding="utf-8")
+
+          # 3. Update lib/services/ai_companion/ai_floating_overlay.dart
+          ov_path = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          ov_text = ov_path.read_text(encoding="utf-8")
+          ov_text = ov_text.replace("import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';\n", "", 1)
+          ov_text = ov_text.replace("import 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';\n", "", 1)
+          ov_text = ov_text.replace("        if (actionNote != null) actionNote,", "        ?actionNote,", 1)
+          ov_text = ov_text.replace("onPressed: () => ctrl.messages.clear(),", "onPressed: ctrl.messages.clear,", 1)
+
+          ov_text = ov_text.replace(
+              "  Timer? _inactivityTimer;",
+              "  Timer? _inactivityTimer;\n  Timer? _peekReturnTimer;",
+              1,
+          )
+          ov_text = ov_text.replace(
+              "  void touchInteraction() {",
+              """  void schedulePeekReturn() {
+              _peekReturnTimer?.cancel();
+              _peekReturnTimer = Timer(const Duration(milliseconds: 2500), () {
+                if (!expanded.value && !isDragging.value && quickBubble.value == null) {
+                  peekExpandedInFullscreen.value = false;
+                }
+              });
+            }
+
+            void wakeFromPeek({bool autoReturn = false}) {
+              _peekReturnTimer?.cancel();
+              peekExpandedInFullscreen.value = true;
+              touchInteraction();
+              if (autoReturn) schedulePeekReturn();
+            }
+
+            void touchInteraction() {""",
+              1,
+          )
+          ov_text = ov_text.replace(
+              """      quickBubble.value = null;
+                quickBubbleActionLabel.value = null;
+                _quickBubbleAction = null;
+              });""",
+              """      quickBubble.value = null;
+                quickBubbleActionLabel.value = null;
+                _quickBubbleAction = null;
+                schedulePeekReturn();
+              });""",
+          )
+          ov_text = ov_text.replace(
+              """    quickBubble.value = null;
+              quickBubbleActionLabel.value = null;
+              _quickBubbleAction = null;
+            });""",
+              """    quickBubble.value = null;
+              quickBubbleActionLabel.value = null;
+              _quickBubbleAction = null;
+              schedulePeekReturn();
+            });""",
+          )
+          ov_text = ov_text.replace(
+              """    if (expanded.value) {
+                quickBubble.value = null;
+              }""",
+              """    if (expanded.value) {
+                _peekReturnTimer?.cancel();
+                peekExpandedInFullscreen.value = true;
+                quickBubble.value = null;
+              } else {
+                schedulePeekReturn();
+              }""",
+              1,
+          )
+          ov_text = ov_text.replace(
+              "  double _dy = 220;",
+              "  double _dy = 220;\n  double _portraitDx = 12;\n  double _portraitDy = 220;\n  bool _portraitSnappedLeft = false;\n  bool _wasFullScreen = false;",
+              1,
+          )
+
+          old_peek_block = """          final isFullScreenPlayer =
+                        (PlPlayerController.instance?.isFullScreen.value ?? false) ||
+                            isLandscape;
+
+                    final shouldPeek = isFullScreenPlayer &&
+                        !isExpanded &&
+                        !isDragging &&
+                        quickText == null &&
+                        !ctrl.peekExpandedInFullscreen.value;
+
+                    final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
+                    double renderX = _dx.clamp(4.0, maxVisibleX);
+                    if (shouldPeek) {
+                      // Hide 60%, leave ~40% peeking out at the snapped edge
+                      renderX = _snappedLeft
+                          ? -_avatarSize * 0.60
+                          : size.width - _avatarSize * 0.40;
+                    }
+
+                    final maxY = (size.height - pad.bottom - _avatarSize - 8)
+                        .clamp(pad.top + 12, 3000.0);
+                    final renderY = _dy.clamp(pad.top + 12, maxY);"""
+
+          new_peek_block = """          final isFullScreenPlayer =
+                        (PlPlayerController.instance?.isFullScreen.value ?? false) ||
+                            isLandscape;
+
+                    if (isFullScreenPlayer != _wasFullScreen) {
+                      final enteringFs = isFullScreenPlayer;
+                      _wasFullScreen = enteringFs;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
+                        if (enteringFs) {
+                          _portraitDx = _dx;
+                          _portraitDy = _dy;
+                          _portraitSnappedLeft = _snappedLeft;
+                          final fsMinY = size.height * 0.18;
+                          final fsMaxY = (size.height * 0.78 - _avatarSize).clamp(fsMinY, (size.height - pad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));
+                          setState(() { _dy = _dy.clamp(fsMinY, fsMaxY); });
+                          if (!isDragging && !isExpanded) _snapToEdge(size.width, 0);
+                        } else {
+                          ctrl._peekReturnTimer?.cancel();
+                          ctrl.peekExpandedInFullscreen.value = false;
+                          if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;
+                          setState(() { _dx = _portraitDx; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });
+                        }
+                      });
+                    }
+
+                    final shouldPeek = isFullScreenPlayer &&
+                        !isExpanded &&
+                        !isDragging &&
+                        quickText == null &&
+                        !ctrl.peekExpandedInFullscreen.value;
+
+                    final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
+                    double renderX = _dx.clamp(4.0, maxVisibleX);
+                    if (shouldPeek) {
+                      renderX = _snappedLeft ? -_avatarSize * 0.45 : size.width - _avatarSize * 0.55;
+                    }
+
+                    final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
+                    final maxY = isFullScreenPlayer
+                        ? (size.height * 0.78 - _avatarSize).clamp(minY, (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0))
+                        : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);
+                    final renderY = _dy.clamp(minY, maxY);"""
+
+          assert old_peek_block in ov_text, "old_peek_block missing"
+          ov_text = ov_text.replace(old_peek_block, new_peek_block, 1)
+          ov_text = ov_text.replace("const Duration(milliseconds: 220),\n                curve: Curves.easeOutCubic,", "const Duration(milliseconds: 250),\n                curve: Curves.easeOutBack,", 1)
+          ov_text = ov_text.replace("_dy = (_dy + d.delta.dy).clamp(pad.top + 8, maxY);", "_dy = (_dy + d.delta.dy).clamp(minY, maxY);", 1)
+          ov_text = ov_text.replace(
+              """                    onTap: () {
+                                if (shouldPeek) {
+                                  ctrl.touchInteraction();
+                                  ctrl.peekExpandedInFullscreen.value = true;""",
+              """                    onTap: () {
+                                if (shouldPeek) {
+                                  ctrl.wakeFromPeek(autoReturn: true);""",
+              1,
+          )
+          ov_text = ov_text.replace(
+              "PetAvatarWidget(mood: ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower || shouldPeek)",
+              "PetAvatarWidget(mood: shouldPeek ? PetMood.peek : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && _snappedLeft)",
+              1,
+          )
+          ov_path.write_text(ov_text, encoding="utf-8")
+          print("Patched all 3 files cleanly!")
+          PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
         with:
