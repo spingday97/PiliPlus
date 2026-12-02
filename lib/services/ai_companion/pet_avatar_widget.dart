@@ -5,7 +5,8 @@ enum PetMood {
   laugh('laugh'),
   shock('shock'),
   smug('smug'),
-  drag('drag');
+  drag('drag'),
+  peek('peek');
 
   final String key;
   const PetMood(this.key);
@@ -19,6 +20,7 @@ enum PetMood {
       'shock' => PetMood.shock,
       'smug' => PetMood.smug,
       'drag' => PetMood.drag,
+      'peek' => PetMood.peek,
       _ => PetMood.idle,
     };
   }
@@ -29,6 +31,7 @@ class PetAvatarWidget extends StatefulWidget {
   final double size;
   final bool lowPower;
   final bool freezeAnimation;
+  final bool flipX;
 
   const PetAvatarWidget({
     super.key,
@@ -36,6 +39,7 @@ class PetAvatarWidget extends StatefulWidget {
     this.size = 92,
     this.lowPower = false,
     this.freezeAnimation = false,
+    this.flipX = false,
   });
 
   @override
@@ -71,7 +75,9 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
       child: RepaintBoundary(
         child: TickerMode(
           enabled: !widget.freezeAnimation,
-          child: AnimatedSwitcher(
+          child: Transform.flip(
+            flipX: widget.flipX,
+            child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 100),
             switchInCurve: Curves.easeOut,
             switchOutCurve: Curves.easeIn,
@@ -105,6 +111,7 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
                 ),
               ),
             ),
+          ),
           ),
         ),
       ),

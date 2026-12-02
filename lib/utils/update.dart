@@ -38,19 +38,60 @@ abstract final class Update {
       headers: {'user-agent': BrowserUa.mob},
     ),
   );
+
+  String? latestTag;
+  try {
+    final latestResp = await dio.get<String>(
+      '${Constants.sourceCodeUrl}/releases/latest',
+      options: Options(responseType: ResponseType.plain),
+    );
+    final segs = latestResp.realUri.pathSegments;
+    if (segs.isNotEmpty) {
+      final candidate = segs.last.trim();
+      if (candidate.isNotEmpty && candidate != 'latest' && candidate != 'releases') {
+        latestTag = candidate;
+      }
+    }
+  } catch (_) {}
+
   final atomResp = await dio.get<String>(
     '${Constants.sourceCodeUrl}/releases.atom',
   );
   final xml = atomResp.data ?? '';
-  final entryMatch = RegExp(r'<entry>([\s\S]*?)</entry>').firstMatch(xml);
-  if (entryMatch == null) return null;
-  final entry = entryMatch.group(1)!;
-  final tagMatch = RegExp(r'/releases/tag/([^"\s<]+)').firstMatch(entry);
-  final tagName = tagMatch?.group(1);
-  if (tagName == null || tagName.isEmpty) return null;
+  final entryMatches = RegExp(r'<entry>([\s\S]*?)</entry>').allMatches(xml);
 
-  final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
-  final createdAt = updatedMatch?.group(1) ?? DateTime.now().toUtc().toIso8601String();
+  String? chosenEntry;
+  String? tagName;
+  String? createdAt;
+  DateTime? bestTime;
+
+  for (final m in entryMatches) {
+    final entry = m.group(1)!;
+    final tagMatch = RegExp(r'/releases/tag/([^"\s<]+)').firstMatch(entry);
+    final t = tagMatch?.group(1);
+    if (t == null || t.isEmpty) continue;
+    final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
+    final uStr = updatedMatch?.group(1);
+
+    if (latestTag != null && t == latestTag) {
+      chosenEntry = entry;
+      tagName = t;
+      createdAt = uStr ?? DateTime.now().toUtc().toIso8601String();
+      break;
+    }
+    if (t.startsWith('backup-')) continue;
+    final dt = uStr != null ? DateTime.tryParse(uStr) : null;
+    if (chosenEntry == null || (dt != null && (bestTime == null || dt.isAfter(bestTime)))) {
+      chosenEntry = entry;
+      tagName = t;
+      createdAt = uStr ?? DateTime.now().toUtc().toIso8601String();
+      bestTime = dt;
+    }
+  }
+
+  if (chosenEntry == null || tagName == null || tagName.isEmpty) return null;
+  final entry = chosenEntry;
+  createdAt ??= DateTime.now().toUtc().toIso8601String();
 
   var bodyText = '';
   final contentMatch = RegExp(r'<content[^>]*>([\s\S]*?)</content>').firstMatch(entry);

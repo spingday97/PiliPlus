@@ -12,8 +12,6 @@ import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
 import 'package:PiliPlus/services/ai_companion/ai_intent_dispatcher.dart';
 import 'package:PiliPlus/services/ai_companion/pet_avatar_widget.dart';
-import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';
-import 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -60,6 +58,7 @@ class AiFloatingController {
   Timer? _moodRevertTimer;
   Timer? _bubbleTimer;
   Timer? _inactivityTimer;
+  Timer? _peekReturnTimer;
   String _lastHighlightSig = '';
 
   static final Random _rng = Random();
@@ -70,6 +69,22 @@ class AiFloatingController {
     '抓到一只爱摸鱼的你！',
     '哼哼，本搭子随时在线！',
   ];
+
+  void schedulePeekReturn() {
+    _peekReturnTimer?.cancel();
+    _peekReturnTimer = Timer(const Duration(milliseconds: 2500), () {
+      if (!expanded.value && !isDragging.value && quickBubble.value == null) {
+        peekExpandedInFullscreen.value = false;
+      }
+    });
+  }
+
+  void wakeFromPeek({bool autoReturn = false}) {
+    _peekReturnTimer?.cancel();
+    peekExpandedInFullscreen.value = true;
+    touchInteraction();
+    if (autoReturn) schedulePeekReturn();
+  }
 
   void touchInteraction() {
     lowPowerIdle.value = false;
@@ -108,6 +123,7 @@ class AiFloatingController {
       quickBubble.value = null;
       quickBubbleActionLabel.value = null;
       _quickBubbleAction = null;
+      schedulePeekReturn();
     });
   }
 
@@ -135,6 +151,7 @@ void suggestTripleAction(Future<void> Function() onTriple) {
     quickBubble.value = null;
     quickBubbleActionLabel.value = null;
     _quickBubbleAction = null;
+    schedulePeekReturn();
   });
 }
 
@@ -173,6 +190,7 @@ void suggestSwitchLine(Future<String?> Function() switchFn) {
     quickBubble.value = null;
     quickBubbleActionLabel.value = null;
     _quickBubbleAction = null;
+    schedulePeekReturn();
   });
 }
 
@@ -484,7 +502,7 @@ void openPanel() {
       triggerMood(PetMood.fromString(res.mood));
       final actionNote = await AiIntentDispatcher.dispatch(res);
       final badgeParts = <String>[
-        if (actionNote != null) actionNote,
+        ?actionNote,
         if (res.usedFallback) '已切兜底',
       ];
       messages.add(
@@ -578,6 +596,10 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
 
   double _dx = 12;
   double _dy = 220;
+  double _portraitDx = 12;
+  double _portraitDy = 220;
+  bool _portraitSnappedLeft = false;
+  bool _wasFullScreen = false;
   bool _initializedPos = false;
   bool _snappedLeft = false;
 
@@ -670,6 +692,28 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
               (PlPlayerController.instance?.isFullScreen.value ?? false) ||
                   isLandscape;
 
+          if (isFullScreenPlayer != _wasFullScreen) {
+            final enteringFs = isFullScreenPlayer;
+            _wasFullScreen = enteringFs;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              if (enteringFs) {
+                _portraitDx = _dx;
+                _portraitDy = _dy;
+                _portraitSnappedLeft = _snappedLeft;
+                final fsMinY = size.height * 0.18;
+                final fsMaxY = (size.height * 0.78 - _avatarSize).clamp(fsMinY, (size.height - pad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));
+                setState(() { _dy = _dy.clamp(fsMinY, fsMaxY); });
+                if (!isDragging && !isExpanded) _snapToEdge(size.width, 0);
+              } else {
+                ctrl._peekReturnTimer?.cancel();
+                ctrl.peekExpandedInFullscreen.value = false;
+                if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;
+                setState(() { _dx = _portraitDx; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });
+              }
+            });
+          }
+
           final shouldPeek = isFullScreenPlayer &&
               !isExpanded &&
               !isDragging &&
@@ -679,15 +723,14 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
           final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
           double renderX = _dx.clamp(4.0, maxVisibleX);
           if (shouldPeek) {
-            // Hide 60%, leave ~40% peeking out at the snapped edge
-            renderX = _snappedLeft
-                ? -_avatarSize * 0.60
-                : size.width - _avatarSize * 0.40;
+            renderX = _snappedLeft ? -_avatarSize * 0.45 : size.width - _avatarSize * 0.55;
           }
 
-          final maxY = (size.height - pad.bottom - _avatarSize - 8)
-              .clamp(pad.top + 12, 3000.0);
-          final renderY = _dy.clamp(pad.top + 12, maxY);
+          final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
+          final maxY = isFullScreenPlayer
+              ? (size.height * 0.78 - _avatarSize).clamp(minY, (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0))
+              : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);
+          final renderY = _dy.clamp(minY, maxY);
 
           final avatarOpacity = shouldPeek
               ? 0.70
@@ -756,8 +799,8 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
               AnimatedPositioned(
                 duration: isDragging
                     ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
+                    : const Duration(milliseconds: 250),
+                curve: Curves.easeOutBack,
                 left: renderX,
                 top: renderY,
                 child: AnimatedOpacity(
@@ -772,7 +815,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     onPanUpdate: (d) {
                       setState(() {
                         _dx = (_dx + d.delta.dx).clamp(0.0, size.width - _avatarSize);
-                        _dy = (_dy + d.delta.dy).clamp(pad.top + 8, maxY);
+                        _dy = (_dy + d.delta.dy).clamp(minY, maxY);
                       });
                     },
                     onPanEnd: (d) {
@@ -785,8 +828,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     },
                     onTap: () {
                       if (shouldPeek) {
-                        ctrl.touchInteraction();
-                        ctrl.peekExpandedInFullscreen.value = true;
+                        ctrl.wakeFromPeek(autoReturn: true);
                       } else {
                         ctrl.togglePanel();
                       }
@@ -798,7 +840,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        ctrl.usePetAvatar.value ? PetAvatarWidget(mood: ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower || shouldPeek) : Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xCC1B1F2A), shape: BoxShape.circle, border: Border.all(color: isExpanded ? const Color(0xFF60A5FA) : const Color(0x55FFFFFF), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]), child: Icon(isExpanded ? Icons.close_rounded : Icons.auto_awesome_rounded, size: 20, color: Colors.white)),
+                        ctrl.usePetAvatar.value ? PetAvatarWidget(mood: shouldPeek ? PetMood.peek : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && _snappedLeft) : Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xCC1B1F2A), shape: BoxShape.circle, border: Border.all(color: isExpanded ? const Color(0xFF60A5FA) : const Color(0x55FFFFFF), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]), child: Icon(isExpanded ? Icons.close_rounded : Icons.auto_awesome_rounded, size: 20, color: Colors.white)),
                         if (ctrl.busy.value)
                           const Positioned(
                             right: 6,
@@ -885,7 +927,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     tooltip: '切换形象/悬浮球', color: Colors.white70, icon: Icon(ctrl.usePetAvatar.value ? Icons.circle_outlined : Icons.pets_outlined), onPressed: () => ctrl.setUsePetAvatar(!ctrl.usePetAvatar.value)), IconButton(iconSize: 18, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 28, minHeight: 28), tooltip: '清空',
                     color: Colors.white70,
                     icon: const Icon(Icons.delete_outline),
-                    onPressed: () => ctrl.messages.clear(),
+                    onPressed: ctrl.messages.clear,
                   ),
                   IconButton(
                     iconSize: 18,
