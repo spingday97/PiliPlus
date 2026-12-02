@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:PiliPlus/http/live.dart';
@@ -37,6 +38,8 @@ class AiFloatingController {
 
   final RxBool expanded = false.obs;
   final RxBool busy = false.obs;
+  final RxBool isListening = false.obs;
+  static const MethodChannel _voiceChannel = MethodChannel('piliplus/voice_recorder');
   final RxBool autoCompanion =
       AiCompanionStorage.loadConfig().autoDanmakuCompanion.obs;
   final RxList<AiBubbleMessage> messages = <AiBubbleMessage>[].obs;
@@ -292,7 +295,70 @@ void startDrag() {
     showQuickBubble(line);
   }
 
-  void openPanel() {
+  
+Future<void> startVoiceHold() async {
+  if (busy.value || isListening.value || !Platform.isAndroid) return;
+  touchInteraction();
+  peekExpandedInFullscreen.value = true;
+  try {
+    final started = await _voiceChannel.invokeMethod<bool>('start') ?? false;
+    if (!started) {
+      SmartDialog.showToast('请先授予麦克风权限后再按住说话');
+      return;
+    }
+    isListening.value = true;
+    triggerMood(PetMood.idle);
+    showQuickBubble('🎤 正在聆听，松手发送指令...', duration: const Duration(seconds: 30));
+  } catch (_) {
+    SmartDialog.showToast('无法启动录音');
+  }
+}
+
+Future<void> cancelVoiceHold() async {
+  if (!isListening.value) return;
+  isListening.value = false;
+  try {
+    await _voiceChannel.invokeMethod<void>('cancel');
+  } catch (_) {}
+}
+
+Future<void> stopVoiceHoldAndSend() async {
+  if (!isListening.value) return;
+  isListening.value = false;
+  String? path;
+  try {
+    path = await _voiceChannel.invokeMethod<String>('stop');
+  } catch (_) {}
+  if (path == null || path.isEmpty) {
+    showQuickBubble('说话时间太短啦，再试一次~', duration: const Duration(seconds: 2));
+    return;
+  }
+  final cfg = AiCompanionStorage.loadConfig();
+  if (!cfg.isReady) {
+    try { File(path).deleteSync(); } catch (_) {}
+    SmartDialog.showToast('请先在 AI 设置中填写 API Key');
+    Get.toNamed('/aiSetting');
+    return;
+  }
+  busy.value = true;
+  showQuickBubble('正在识别语音...', duration: const Duration(seconds: 10));
+  try {
+    final text = await AiCompanionClient.transcribeAudio(config: cfg, filePath: path);
+    if (text.trim().isEmpty) {
+      showQuickBubble('没听清，再说一遍试试~', duration: const Duration(seconds: 3));
+      return;
+    }
+    busy.value = false;
+    await sendText(text);
+  } catch (e) {
+    showQuickBubble('$e', duration: const Duration(seconds: 4));
+  } finally {
+    busy.value = false;
+    try { File(path).deleteSync(); } catch (_) {}
+  }
+}
+
+void openPanel() {
     touchInteraction();
     peekExpandedInFullscreen.value = true;
     expanded.value = true;
@@ -726,7 +792,9 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                       }
                     },
                     onDoubleTap: ctrl.handleDoubleTap,
-                    onLongPress: ctrl.lookAtFrame,
+                    onLongPressStart: (_) => ctrl.startVoiceHold(),
+                    onLongPressEnd: (_) => ctrl.stopVoiceHoldAndSend(),
+                    onLongPressCancel: ctrl.cancelVoiceHold,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [

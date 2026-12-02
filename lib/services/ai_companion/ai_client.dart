@@ -287,7 +287,51 @@ class AiCompanionClient {
     throw const AiFriendlyException('模型未返回有效文本');
   }
 
-  static Future<String> testConnection(AiCompanionConfig config) async {
+  
+static Future<String> transcribeAudio({
+  required AiCompanionConfig config,
+  required String filePath,
+  String model = 'FunAudioLLM/SenseVoiceSmall',
+}) async {
+  final endpoint = config.resolveSummary();
+  final apiKey = endpoint.apiKey.trim().isNotEmpty
+      ? endpoint.apiKey.trim()
+      : config.primary.apiKey.trim();
+  if (apiKey.isEmpty) {
+    throw const AiFriendlyException('请先在 AI 设置中填写硅基流动或主力 API Key');
+  }
+  final rawBase = endpoint.baseUrl.trim().isNotEmpty
+      ? endpoint.baseUrl.trim()
+      : 'https://api.siliconflow.cn/v1';
+  final cleanBase = rawBase.replaceAll(RegExp(r'/+$'), '');
+  final url = cleanBase.endsWith('/audio/transcriptions')
+      ? cleanBase
+      : '$cleanBase/audio/transcriptions';
+
+  final form = FormData.fromMap({
+    'file': await MultipartFile.fromFile(filePath, filename: 'voice.m4a'),
+    'model': model,
+  });
+
+  try {
+    final resp = await _dio.post(
+      url,
+      data: form,
+      options: Options(
+        headers: {'Authorization': 'Bearer $apiKey'},
+      ),
+    );
+    final data = resp.data is String ? jsonDecode(resp.data as String) : resp.data;
+    if (data is Map) {
+      return (data['text'] ?? '').toString().trim();
+    }
+    return '';
+  } catch (e) {
+    throw _toFriendlyError(e);
+  }
+}
+
+static Future<String> testConnection(AiCompanionConfig config) async {
     try {
       final sw = Stopwatch()..start();
       final res = await _rawRequest(

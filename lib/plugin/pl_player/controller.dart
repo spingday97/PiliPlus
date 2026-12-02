@@ -360,7 +360,19 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   void enterPip({bool autoEnter = false}) {
-    if (videoPlayerController case NativePlayer(:final state)) {
+  if (useMedia3 && media3TextureId.value != null && Platform.isAndroid) {
+    final w = media3Width.value > 0 ? media3Width.value : width;
+    final h = media3Height.value > 0 ? media3Height.value : height;
+    PageUtils.enterPip(
+      autoEnter: autoEnter,
+      width: w,
+      height: h,
+      isLive: isLive,
+      isPlaying: playerStatus.isPlaying,
+    );
+    return;
+  }
+  if (videoPlayerController case NativePlayer(:final state)) {
       if (Platform.isIOS) {
         if (videoController?.id.value case final textureId?) {
           IOSPipHelper.enter(

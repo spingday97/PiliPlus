@@ -19,6 +19,7 @@ import java.io.File
 class MainActivity : AudioServiceActivity() {
     private var lifecycleChannel: MethodChannel? = null
     private var liveMedia3Manager: LiveMedia3Manager? = null
+    private var voiceRecorderManager: VoiceRecorderManager? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -113,6 +114,12 @@ result.success(true)
             flutterEngine.renderer,
             media3Channel,
         ).also { media3Channel.setMethodCallHandler(it) }
+        voiceRecorderManager = VoiceRecorderManager(this).also {
+            MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                "piliplus/voice_recorder",
+            ).setMethodCallHandler(it)
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -148,6 +155,7 @@ result.success(true)
             lifecycleChannel?.invokeMethod("onDestroy", null)
             stopService(Intent(this, AudioService::class.java))
             liveMedia3Manager?.dispose()
+            voiceRecorderManager?.dispose()
         }
         super.onDestroy()
     }
