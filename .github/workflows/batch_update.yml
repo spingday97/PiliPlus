@@ -15,308 +15,388 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Patch update.dart and ai_companion peek docking
+      - name: Part 1 update tolerance and avatar theme manager
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. Fix lib/utils/update.dart
-          upd_path = Path("lib/utils/update.dart")
-          upd_text = upd_path.read_text(encoding="utf-8")
-          old_atom = """  static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
-            final dio = Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                followRedirects: true,
-                headers: {'user-agent': BrowserUa.mob},
-              ),
-            );
-            final atomResp = await dio.get<String>(
-              '${Constants.sourceCodeUrl}/releases.atom',
-            );
-            final xml = atomResp.data ?? '';
-            final entryMatch = RegExp(r'<entry>([\s\S]*?)</entry>').firstMatch(xml);
-            if (entryMatch == null) return null;
-            final entry = entryMatch.group(1)!;
-            final tagMatch = RegExp(r'/releases/tag/([^"\s<]+)').firstMatch(entry);
-            final tagName = tagMatch?.group(1);
-            if (tagName == null || tagName.isEmpty) return null;
+          # 1. lib/utils/update.dart: 30-min tolerance for published_at vs buildTime
+          upd_p = Path("lib/utils/update.dart")
+          upd_t = upd_p.read_text(encoding="utf-8")
+          old_cmp = "if (BuildConfig.buildTime >= latest) {"
+          new_cmp = "if (BuildConfig.buildTime + 1800 >= latest) {"
+          assert old_cmp in upd_t, "update.dart cmp missing"
+          upd_p.write_text(upd_t.replace(old_cmp, new_cmp, 1), encoding="utf-8")
 
-            final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
-            final createdAt = updatedMatch?.group(1) ?? DateTime.now().toUtc().toIso8601String();"""
+          # 2. lib/services/ai_companion/ai_config.dart: activeAvatarTheme
+          cfg_p = Path("lib/services/ai_companion/ai_config.dart")
+          cfg_t = cfg_p.read_text(encoding="utf-8")
+          cfg_t = cfg_t.replace(
+              "  final bool usePetAvatar;",
+              "  final bool usePetAvatar;\n  final String activeAvatarTheme;",
+              1,
+          )
+          cfg_t = cfg_t.replace(
+              "    this.usePetAvatar = true,",
+              "    this.usePetAvatar = true,\n    this.activeAvatarTheme = '',",
+              1,
+          )
+          cfg_t = cfg_t.replace(
+              "    bool? usePetAvatar,",
+              "    bool? usePetAvatar,\n    String? activeAvatarTheme,",
+              1,
+          )
+          cfg_t = cfg_t.replace(
+              "      usePetAvatar: usePetAvatar ?? this.usePetAvatar,",
+              "      usePetAvatar: usePetAvatar ?? this.usePetAvatar,\n      activeAvatarTheme: activeAvatarTheme ?? this.activeAvatarTheme,",
+              1,
+          )
+          cfg_t = cfg_t.replace(
+              "        'usePetAvatar': usePetAvatar,",
+              "        'usePetAvatar': usePetAvatar,\n        'activeAvatarTheme': activeAvatarTheme,",
+              1,
+          )
+          cfg_t = cfg_t.replace(
+              "      usePetAvatar: json['usePetAvatar'] != false,",
+              "      usePetAvatar: json['usePetAvatar'] != false,\n      activeAvatarTheme: (json['activeAvatarTheme'] ?? '').toString(),",
+              1,
+          )
+          cfg_p.write_text(cfg_t, encoding="utf-8")
 
-          new_atom = """  static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
-            final dio = Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                followRedirects: true,
-                headers: {'user-agent': BrowserUa.mob},
-              ),
-            );
+          # 3. Create lib/services/ai_companion/avatar_theme_manager.dart
+          mgr_p = Path("lib/services/ai_companion/avatar_theme_manager.dart")
+          mgr_p.write_text(
+          """import 'dart:io';
 
-            String? latestTag;
-            try {
-              final latestResp = await dio.get<String>(
-                '${Constants.sourceCodeUrl}/releases/latest',
-                options: Options(responseType: ResponseType.plain),
+          import 'package:PiliPlus/services/ai_companion/ai_config.dart';
+          import 'package:archive/archive.dart';
+          import 'package:file_picker/file_picker.dart';
+          import 'package:flutter/painting.dart';
+          import 'package:get/get.dart';
+          import 'package:path_provider/path_provider.dart';
+
+          class AiAvatarThemeInfo {
+            final String name;
+            final int moodCount;
+            final String? previewPath;
+
+            const AiAvatarThemeInfo({
+              required this.name,
+              required this.moodCount,
+              this.previewPath,
+            });
+          }
+
+          abstract final class AiAvatarThemeManager {
+            static const List<String> moodKeys = [
+              'idle',
+              'laugh',
+              'shock',
+              'smug',
+              'drag',
+              'peek',
+            ];
+
+            static final RxInt themeVersion = 0.obs;
+            static String? cachedRootPath;
+
+            static Future<String> init() async {
+              if (cachedRootPath != null) return cachedRootPath!;
+              final doc = await getApplicationDocumentsDirectory();
+              final dir = Directory('${doc.path}/ai_avatar_themes');
+              if (!dir.existsSync()) {
+                await dir.create(recursive: true);
+              }
+              cachedRootPath = dir.path;
+              themeVersion.value++;
+              return dir.path;
+            }
+
+            static File? resolveCustomFile(String moodKey, String activeTheme) {
+              final root = cachedRootPath;
+              if (root == null || activeTheme.trim().isEmpty) return null;
+              final f = File('$root/$activeTheme/$moodKey.webp');
+              return f.existsSync() ? f : null;
+            }
+
+            static Future<List<AiAvatarThemeInfo>> listThemes() async {
+              final root = await init();
+              final dir = Directory(root);
+              if (!dir.existsSync()) return const [];
+              final out = <AiAvatarThemeInfo>[];
+              for (final ent in dir.listSync()) {
+                if (ent is Directory) {
+                  final name = ent.path.split(Platform.pathSeparator).last;
+                  int count = 0;
+                  String? preview;
+                  for (final k in moodKeys) {
+                    final f = File('${ent.path}/$k.webp');
+                    if (f.existsSync()) {
+                      count++;
+                      preview ??= f.path;
+                    }
+                  }
+                  final idleF = File('${ent.path}/idle.webp');
+                  if (idleF.existsSync()) preview = idleF.path;
+                  if (count > 0) {
+                    out.add(AiAvatarThemeInfo(
+                      name: name,
+                      moodCount: count,
+                      previewPath: preview,
+                    ));
+                  }
+                }
+              }
+              out.sort((a, b) => a.name.compareTo(b.name));
+              return out;
+            }
+
+            static Future<String?> importZipTheme() async {
+              final picked = await FilePicker.platform.pickFiles(
+                type: FileType.custom,
+                allowedExtensions: const ['zip'],
+                withData: true,
               );
-              final segs = latestResp.realUri.pathSegments;
-              if (segs.isNotEmpty) {
-                final candidate = segs.last.trim();
-                if (candidate.isNotEmpty && candidate != 'latest' && candidate != 'releases') {
-                  latestTag = candidate;
+              if (picked == null || picked.files.isEmpty) return null;
+              final file = picked.files.first;
+              final bytes = file.bytes ??
+                  (file.path != null ? await File(file.path!).readAsBytes() : null);
+              if (bytes == null || bytes.isEmpty) {
+                throw Exception('无法读取压缩包内容');
+              }
+
+              var rawName = file.name.replaceAll(RegExp(r'\\.zip$', caseSensitive: false), '');
+              rawName = rawName.replaceAll(RegExp(r'[\\\\/:*?"<>|]'), '_').trim();
+              if (rawName.isEmpty) {
+                rawName = 'theme_${DateTime.now().millisecondsSinceEpoch}';
+              }
+
+              final root = await init();
+              final targetDir = Directory('$root/$rawName');
+              if (targetDir.existsSync()) {
+                await targetDir.delete(recursive: true);
+              }
+              await targetDir.create(recursive: true);
+
+              final archive = ZipDecoder().decodeBytes(bytes);
+              int saved = 0;
+              for (final entry in archive) {
+                if (!entry.isFile) continue;
+                final base = entry.name.split('/').last.split('\\\\').last.trim().toLowerCase();
+                for (final k in moodKeys) {
+                  if (base == '$k.webp') {
+                    final outF = File('${targetDir.path}/$k.webp');
+                    await outF.writeAsBytes(entry.content as List<int>, flush: true);
+                    saved++;
+                    break;
+                  }
                 }
               }
-            } catch (_) {}
 
-            final atomResp = await dio.get<String>(
-              '${Constants.sourceCodeUrl}/releases.atom',
-            );
-            final xml = atomResp.data ?? '';
-            final entryMatches = RegExp(r'<entry>([\s\S]*?)</entry>').allMatches(xml);
-
-            String? chosenEntry;
-            String? tagName;
-            String? createdAt;
-            DateTime? bestTime;
-
-            for (final m in entryMatches) {
-              final entry = m.group(1)!;
-              final tagMatch = RegExp(r'/releases/tag/([^"\s<]+)').firstMatch(entry);
-              final t = tagMatch?.group(1);
-              if (t == null || t.isEmpty) continue;
-              final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
-              final uStr = updatedMatch?.group(1);
-
-              if (latestTag != null && t == latestTag) {
-                chosenEntry = entry;
-                tagName = t;
-                createdAt = uStr ?? DateTime.now().toUtc().toIso8601String();
-                break;
+              if (saved == 0) {
+                await targetDir.delete(recursive: true);
+                throw Exception('压缩包内未找到 idle/laugh/shock/smug/drag/peek.webp');
               }
-              if (t.startsWith('backup-')) continue;
-              final dt = uStr != null ? DateTime.tryParse(uStr) : null;
-              if (chosenEntry == null || (dt != null && (bestTime == null || dt.isAfter(bestTime)))) {
-                chosenEntry = entry;
-                tagName = t;
-                createdAt = uStr ?? DateTime.now().toUtc().toIso8601String();
-                bestTime = dt;
-              }
+
+              await selectTheme(rawName);
+              return rawName;
             }
 
-            if (chosenEntry == null || tagName == null || tagName.isEmpty) return null;
-            final entry = chosenEntry;
-            createdAt ??= DateTime.now().toUtc().toIso8601String();"""
+            static Future<void> selectTheme(String themeName) async {
+              await init();
+              final cfg = AiCompanionStorage.loadConfig();
+              await AiCompanionStorage.saveConfig(
+                cfg.copyWith(activeAvatarTheme: themeName),
+              );
+              PaintingBinding.instance.imageCache.clear();
+              PaintingBinding.instance.imageCache.clearLiveImages();
+              themeVersion.value++;
+            }
 
-          assert old_atom in upd_text, "old_atom missing"
-          upd_path.write_text(upd_text.replace(old_atom, new_atom, 1), encoding="utf-8")
-
-          # 2. Update lib/services/ai_companion/pet_avatar_widget.dart
-          pet_path = Path("lib/services/ai_companion/pet_avatar_widget.dart")
-          pet_text = pet_path.read_text(encoding="utf-8")
-          pet_text = pet_text.replace("  drag('drag');", "  drag('drag'),\n  peek('peek');", 1)
-          pet_text = pet_text.replace("      'drag' => PetMood.drag,", "      'drag' => PetMood.drag,\n      'peek' => PetMood.peek,", 1)
-          pet_text = pet_text.replace("  final bool freezeAnimation;", "  final bool freezeAnimation;\n  final bool flipX;", 1)
-          pet_text = pet_text.replace("    this.freezeAnimation = false,", "    this.freezeAnimation = false,\n    this.flipX = false,", 1)
-          pet_text = pet_text.replace(
-              "          child: AnimatedSwitcher(",
-              "          child: Transform.flip(\n            flipX: widget.flipX,\n            child: AnimatedSwitcher(",
-              1,
+            static Future<void> deleteTheme(String themeName) async {
+              final root = await init();
+              final dir = Directory('$root/$themeName');
+              if (dir.existsSync()) {
+                await dir.delete(recursive: true);
+              }
+              final cfg = AiCompanionStorage.loadConfig();
+              if (cfg.activeAvatarTheme == themeName) {
+                await AiCompanionStorage.saveConfig(cfg.copyWith(activeAvatarTheme: ''));
+              }
+              PaintingBinding.instance.imageCache.clear();
+              PaintingBinding.instance.imageCache.clearLiveImages();
+              themeVersion.value++;
+            }
+          }
+          """,
+          encoding="utf-8",
           )
-          pet_text = pet_text.replace(
-              "                ),\n              ),\n            ),\n          ),\n        ),\n      ),\n    );",
-              "                ),\n              ),\n            ),\n          ),\n          ),\n        ),\n      ),\n    );",
-              1,
-          )
-          pet_path.write_text(pet_text, encoding="utf-8")
 
-          # 3. Update lib/services/ai_companion/ai_floating_overlay.dart
-          ov_path = Path("lib/services/ai_companion/ai_floating_overlay.dart")
-          ov_text = ov_path.read_text(encoding="utf-8")
-          ov_text = ov_text.replace("import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';\n", "", 1)
-          ov_text = ov_text.replace("import 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';\n", "", 1)
-          ov_text = ov_text.replace("        if (actionNote != null) actionNote,", "        ?actionNote,", 1)
-          ov_text = ov_text.replace("onPressed: () => ctrl.messages.clear(),", "onPressed: ctrl.messages.clear,", 1)
+          # 4. Update lib/services/ai_companion/pet_avatar_widget.dart to support custom theme files
+          pet_p = Path("lib/services/ai_companion/pet_avatar_widget.dart")
+          pet_p.write_text(
+          """import 'dart:io';
 
-          ov_text = ov_text.replace(
-              "  Timer? _inactivityTimer;",
-              "  Timer? _inactivityTimer;\n  Timer? _peekReturnTimer;",
-              1,
-          )
-          ov_text = ov_text.replace(
-              "  void touchInteraction() {",
-              """  void schedulePeekReturn() {
-              _peekReturnTimer?.cancel();
-              _peekReturnTimer = Timer(const Duration(milliseconds: 2500), () {
-                if (!expanded.value && !isDragging.value && quickBubble.value == null) {
-                  peekExpandedInFullscreen.value = false;
+          import 'package:PiliPlus/services/ai_companion/ai_config.dart';
+          import 'package:PiliPlus/services/ai_companion/avatar_theme_manager.dart';
+          import 'package:get/get.dart';
+          import 'package:material_ui/material_ui.dart';
+
+          enum PetMood {
+            idle('idle'),
+            laugh('laugh'),
+            shock('shock'),
+            smug('smug'),
+            drag('drag'),
+            peek('peek');
+
+            final String key;
+            const PetMood(this.key);
+
+            String get assetPath => 'assets/images/ai_avatar/$key.webp';
+
+            static PetMood fromString(String? value) {
+              final v = (value ?? '').trim().toLowerCase();
+              return switch (v) {
+                'laugh' => PetMood.laugh,
+                'shock' => PetMood.shock,
+                'smug' => PetMood.smug,
+                'drag' => PetMood.drag,
+                'peek' => PetMood.peek,
+                _ => PetMood.idle,
+              };
+            }
+          }
+
+          class PetAvatarWidget extends StatefulWidget {
+            final PetMood mood;
+            final double size;
+            final bool lowPower;
+            final bool freezeAnimation;
+            final bool flipX;
+
+            const PetAvatarWidget({
+              super.key,
+              required this.mood,
+              this.size = 92,
+              this.lowPower = false,
+              this.freezeAnimation = false,
+              this.flipX = false,
+            });
+
+            @override
+            State<PetAvatarWidget> createState() => _PetAvatarWidgetState();
+          }
+
+          class _PetAvatarWidgetState extends State<PetAvatarWidget> {
+            bool _precached = false;
+
+            @override
+            void didChangeDependencies() {
+              super.didChangeDependencies();
+              if (!_precached) {
+                _precached = true;
+                AiAvatarThemeManager.init();
+                for (final mood in PetMood.values) {
+                  precacheImage(
+                    ResizeImage(
+                      AssetImage(mood.assetPath),
+                      width: 200,
+                      height: 200,
+                    ),
+                    context,
+                  ).catchError((_) {});
                 }
-              });
+              }
             }
 
-            void wakeFromPeek({bool autoReturn = false}) {
-              _peekReturnTimer?.cancel();
-              peekExpandedInFullscreen.value = true;
-              touchInteraction();
-              if (autoReturn) schedulePeekReturn();
+            Widget _fallbackWidget() {
+              return Container(
+                width: widget.size * 0.56,
+                height: widget.size * 0.56,
+                decoration: BoxDecoration(
+                  color: const Color(0xCC1B1F2A),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0x66FFFFFF),
+                    width: 1.2,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              );
             }
 
-            void touchInteraction() {""",
-              1,
+            @override
+            Widget build(BuildContext context) {
+              return SizedBox(
+                width: widget.size,
+                height: widget.size,
+                child: RepaintBoundary(
+                  child: TickerMode(
+                    enabled: !widget.freezeAnimation,
+                    child: Transform.flip(
+                      flipX: widget.flipX,
+                      child: Obx(() {
+                        final themeVer = AiAvatarThemeManager.themeVersion.value;
+                        final activeTheme = AiCompanionStorage.configNotifier.value.activeAvatarTheme;
+                        final File? customFile =
+                            AiAvatarThemeManager.resolveCustomFile(widget.mood.key, activeTheme);
+                        final fq = widget.lowPower ? FilterQuality.low : FilterQuality.medium;
+
+                        final Widget imgWidget = customFile != null
+                            ? Image.file(
+                                customFile,
+                                key: ValueKey<String>('file_${widget.mood.key}_${activeTheme}_$themeVer'),
+                                width: widget.size,
+                                height: widget.size,
+                                cacheWidth: 200,
+                                cacheHeight: 200,
+                                gaplessPlayback: true,
+                                fit: BoxFit.contain,
+                                filterQuality: fq,
+                                errorBuilder: (_, _, _) => _fallbackWidget(),
+                              )
+                            : Image.asset(
+                                widget.mood.assetPath,
+                                key: ValueKey<String>('asset_${widget.mood.key}'),
+                                width: widget.size,
+                                height: widget.size,
+                                cacheWidth: 200,
+                                cacheHeight: 200,
+                                gaplessPlayback: true,
+                                fit: BoxFit.contain,
+                                filterQuality: fq,
+                                errorBuilder: (_, _, _) => _fallbackWidget(),
+                              );
+
+                        return AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 100),
+                          switchInCurve: Curves.easeOut,
+                          switchOutCurve: Curves.easeIn,
+                          child: imgWidget,
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+              );
+            }
+          }
+          """,
+          encoding="utf-8",
           )
-          ov_text = ov_text.replace(
-              """      quickBubble.value = null;
-                quickBubbleActionLabel.value = null;
-                _quickBubbleAction = null;
-              });""",
-              """      quickBubble.value = null;
-                quickBubbleActionLabel.value = null;
-                _quickBubbleAction = null;
-                schedulePeekReturn();
-              });""",
-          )
-          ov_text = ov_text.replace(
-              """    quickBubble.value = null;
-              quickBubbleActionLabel.value = null;
-              _quickBubbleAction = null;
-            });""",
-              """    quickBubble.value = null;
-              quickBubbleActionLabel.value = null;
-              _quickBubbleAction = null;
-              schedulePeekReturn();
-            });""",
-          )
-          ov_text = ov_text.replace(
-              """    if (expanded.value) {
-                quickBubble.value = null;
-              }""",
-              """    if (expanded.value) {
-                _peekReturnTimer?.cancel();
-                peekExpandedInFullscreen.value = true;
-                quickBubble.value = null;
-              } else {
-                schedulePeekReturn();
-              }""",
-              1,
-          )
-          ov_text = ov_text.replace(
-              "  double _dy = 220;",
-              "  double _dy = 220;\n  double _portraitDx = 12;\n  double _portraitDy = 220;\n  bool _portraitSnappedLeft = false;\n  bool _wasFullScreen = false;",
-              1,
-          )
 
-          old_peek_block = """          final isFullScreenPlayer =
-                        (PlPlayerController.instance?.isFullScreen.value ?? false) ||
-                            isLandscape;
-
-                    final shouldPeek = isFullScreenPlayer &&
-                        !isExpanded &&
-                        !isDragging &&
-                        quickText == null &&
-                        !ctrl.peekExpandedInFullscreen.value;
-
-                    final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
-                    double renderX = _dx.clamp(4.0, maxVisibleX);
-                    if (shouldPeek) {
-                      // Hide 60%, leave ~40% peeking out at the snapped edge
-                      renderX = _snappedLeft
-                          ? -_avatarSize * 0.60
-                          : size.width - _avatarSize * 0.40;
-                    }
-
-                    final maxY = (size.height - pad.bottom - _avatarSize - 8)
-                        .clamp(pad.top + 12, 3000.0);
-                    final renderY = _dy.clamp(pad.top + 12, maxY);"""
-
-          new_peek_block = """          final isFullScreenPlayer =
-                        (PlPlayerController.instance?.isFullScreen.value ?? false) ||
-                            isLandscape;
-
-                    if (isFullScreenPlayer != _wasFullScreen) {
-                      final enteringFs = isFullScreenPlayer;
-                      _wasFullScreen = enteringFs;
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!mounted) return;
-                        if (enteringFs) {
-                          _portraitDx = _dx;
-                          _portraitDy = _dy;
-                          _portraitSnappedLeft = _snappedLeft;
-                          final fsMinY = size.height * 0.18;
-                          final fsMaxY = (size.height * 0.78 - _avatarSize).clamp(fsMinY, (size.height - pad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));
-                          setState(() { _dy = _dy.clamp(fsMinY, fsMaxY); });
-                          if (!isDragging && !isExpanded) _snapToEdge(size.width, 0);
-                        } else {
-                          ctrl._peekReturnTimer?.cancel();
-                          ctrl.peekExpandedInFullscreen.value = false;
-                          if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;
-                          setState(() { _dx = _portraitDx; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });
-                        }
-                      });
-                    }
-
-                    final shouldPeek = isFullScreenPlayer &&
-                        !isExpanded &&
-                        !isDragging &&
-                        quickText == null &&
-                        !ctrl.peekExpandedInFullscreen.value;
-
-                    final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
-                    double renderX = _dx.clamp(4.0, maxVisibleX);
-                    if (shouldPeek) {
-                      renderX = _snappedLeft ? -_avatarSize * 0.45 : size.width - _avatarSize * 0.55;
-                    }
-
-                    final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
-                    final maxY = isFullScreenPlayer
-                        ? (size.height * 0.78 - _avatarSize).clamp(minY, (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0))
-                        : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);
-                    final renderY = _dy.clamp(minY, maxY);"""
-
-          assert old_peek_block in ov_text, "old_peek_block missing"
-          ov_text = ov_text.replace(old_peek_block, new_peek_block, 1)
-          ov_text = ov_text.replace("const Duration(milliseconds: 220),\n                curve: Curves.easeOutCubic,", "const Duration(milliseconds: 250),\n                curve: Curves.easeOutBack,", 1)
-          ov_text = ov_text.replace("_dy = (_dy + d.delta.dy).clamp(pad.top + 8, maxY);", "_dy = (_dy + d.delta.dy).clamp(minY, maxY);", 1)
-          ov_text = ov_text.replace(
-              """                    onTap: () {
-                                if (shouldPeek) {
-                                  ctrl.touchInteraction();
-                                  ctrl.peekExpandedInFullscreen.value = true;""",
-              """                    onTap: () {
-                                if (shouldPeek) {
-                                  ctrl.wakeFromPeek(autoReturn: true);""",
-              1,
-          )
-          ov_text = ov_text.replace(
-              "PetAvatarWidget(mood: ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower || shouldPeek)",
-              "PetAvatarWidget(mood: shouldPeek ? PetMood.peek : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && _snappedLeft)",
-              1,
-          )
-          ov_path.write_text(ov_text, encoding="utf-8")
-          print("Patched all 3 files cleanly!")
           PYEOF
-      - name: Setup Flutter and run flutter analyze
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.9'
-          channel: 'stable'
-      - name: Analyze Dart code
-        run: |
-          flutter pub get
-          flutter analyze --no-fatal-infos lib/utils/update.dart lib/services/ai_companion/pet_avatar_widget.dart lib/services/ai_companion/ai_floating_overlay.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/utils/update.dart lib/services/ai_companion/pet_avatar_widget.dart lib/services/ai_companion/ai_floating_overlay.dart
+          git add lib/utils/update.dart lib/services/ai_companion/
           if ! git diff --cached --quiet; then
-            git commit -m "Fix update.dart Atom fallback and add ai_companion fullscreen peek edge docking"
+            git commit -m "Add update tolerance and avatar theme manager"
             git push
           fi
-      - name: Trigger prepare_ai_avatar and Build APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh workflow run prepare_ai_avatar.yml --ref main || true
-          gh workflow run build.yml --ref main
