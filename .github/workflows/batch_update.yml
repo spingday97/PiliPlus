@@ -180,13 +180,7 @@ jobs:
               )
               ma = ma.replace(
                   ").also { media3Channel.setMethodCallHandler(it) }",
-                  """).also { media3Channel.setMethodCallHandler(it) }
-        voiceRecorderManager = VoiceRecorderManager(this).also {
-            MethodChannel(
-                flutterEngine.dartExecutor.binaryMessenger,
-                "piliplus/voice_recorder",
-            ).setMethodCallHandler(it)
-        }""",
+                  """).also { media3Channel.setMethodCallHandler(it) }\n        voiceRecorderManager = VoiceRecorderManager(this).also {\n            MethodChannel(\n                flutterEngine.dartExecutor.binaryMessenger,\n                "piliplus/voice_recorder",\n            ).setMethodCallHandler(it)\n        }""",
               )
               ma = ma.replace(
                   "liveMedia3Manager?.dispose()",
