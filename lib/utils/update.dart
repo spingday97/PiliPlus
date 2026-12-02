@@ -29,37 +29,113 @@ abstract final class Update {
       } catch (_) {}
   }
   
-  static Future<void> checkUpdate([bool isAuto = true]) async {
-    if (kDebugMode) return;
-    SmartDialog.dismiss();
+  static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
+  final dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 12),
+      receiveTimeout: const Duration(seconds: 15),
+      followRedirects: true,
+      headers: {'user-agent': BrowserUa.mob},
+    ),
+  );
+  final atomResp = await dio.get<String>(
+    '${Constants.sourceCodeUrl}/releases.atom',
+  );
+  final xml = atomResp.data ?? '';
+  final entryMatch = RegExp(r'<entry>([\s\S]*?)</entry>').firstMatch(xml);
+  if (entryMatch == null) return null;
+  final entry = entryMatch.group(1)!;
+  final tagMatch = RegExp(r'/releases/tag/([^"\s<]+)').firstMatch(entry);
+  final tagName = tagMatch?.group(1);
+  if (tagName == null || tagName.isEmpty) return null;
+
+  final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
+  final createdAt = updatedMatch?.group(1) ?? DateTime.now().toUtc().toIso8601String();
+
+  var bodyText = '';
+  final contentMatch = RegExp(r'<content[^>]*>([\s\S]*?)</content>').firstMatch(entry);
+  if (contentMatch != null) {
+    bodyText = contentMatch.group(1)!
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'<[^>]+>'), '')
+        .trim();
+  }
+
+  final assets = <Map<String, String>>[];
+  try {
+    final assetsResp = await dio.get<String>(
+      '${Constants.sourceCodeUrl}/releases/expanded_assets/$tagName',
+    );
+    final html = assetsResp.data ?? '';
+    final hrefRe = RegExp(r'href="([^"]*?/releases/download/[^"]+)"');
+    for (final m in hrefRe.allMatches(html)) {
+      final rawHref = m.group(1)!;
+      final fullUrl = rawHref.startsWith('http') ? rawHref : 'https://github.com$rawHref';
+      final fileName = fullUrl.split('/').last.split('?').first;
+      assets.add({'name': fileName, 'browser_download_url': fullUrl});
+    }
+  } catch (_) {}
+
+  return {
+    'tag_name': tagName,
+    'created_at': createdAt,
+    'body': bodyText.isEmpty ? '发现新版本 $tagName' : bodyText,
+    'assets': assets,
+  };
+}
+
+static Future<void> checkUpdate([bool isAuto = true]) async {
+
+  if (kDebugMode) return;
+  SmartDialog.dismiss();
+  try {
+    Map? data;
     try {
       final res = await Request().get(
-        Api.latestApp,
+        '${Api.latestApp}/latest',
         options: Options(
-          headers: {'user-agent': BrowserUa.mob},
+          headers: {
+            'user-agent': BrowserUa.mob,
+            'accept': 'application/vnd.github+json',
+          },
           extra: {'account': const NoAccount()},
         ),
       );
-      if (res.data is Map || res.data.isEmpty) {
-        if (!isAuto) {
-          SmartDialog.showToast('检查更新失败，GitHub接口未返回数据，请检查网络');
-        }
-        return;
+      if (res.data is Map &&
+          res.data['tag_name'] != null &&
+          res.data['created_at'] != null) {
+        data = res.data as Map;
       }
-      final data = res.data[0];
-      final int latest =
-          DateTime.parse(data['created_at']).millisecondsSinceEpoch ~/ 1000;
-      if (BuildConfig.buildTime >= latest) {
-        if (!isAuto) {
-          SmartDialog.showToast('已是最新版本');
-        }
-      } else {
-        _showUpdateDialog(data, isAuto: isAuto);
+    } catch (_) {}
+
+    data ??= await _fetchLatestFromGitHubAtom();
+
+    if (data == null || data.isEmpty || data['created_at'] == null) {
+      if (!isAuto) {
+        SmartDialog.showToast('检查更新失败，未获取到版本信息，请检查网络');
       }
-    } catch (e) {
-      if (kDebugMode) debugPrint('failed to check update: $e');
+      return;
     }
+    final int latest =
+        DateTime.parse(data['created_at'].toString()).millisecondsSinceEpoch ~/ 1000;
+    if (BuildConfig.buildTime >= latest) {
+      if (!isAuto) {
+        SmartDialog.showToast('已是最新版本');
+      }
+    } else {
+      _showUpdateDialog(data, isAuto: isAuto);
+    }
+  } catch (e) {
+    if (!isAuto) {
+      SmartDialog.showToast('检查更新失败，请检查网络');
+    }
+    if (kDebugMode) debugPrint('failed to check update: $e');
   }
+}
 
   static void _showUpdateDialog(Map data, {required bool isAuto}) {
     bool isDownloading = false;
