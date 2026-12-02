@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:PiliPlus/http/live.dart';
+import 'package:PiliPlus/http/user.dart';
+import 'package:PiliPlus/services/ai_companion/avatar_theme_manager.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -477,10 +479,120 @@ void openPanel() {
         .toList();
   }
 
+  Future<bool> _tryHandleLocalCommand(String text) async {
+    final t = text.replaceAll(RegExp(r'[\s，。！？,.!?~～]+'), '');
+    String? route;
+    String? label;
+    if (t == '打开设置' || t == '进入设置' || t == '系统设置') {
+      route = '/setting';
+      label = '打开设置';
+    } else if (t == '打开AI设置' || t == '打开ai设置' || t == 'AI设置' || t == 'ai设置' || t == '搭子设置') {
+      route = '/aiSetting';
+      label = '打开 AI 设置';
+    } else if (t == '打开收藏' || t == '我的收藏' || t == '收藏夹') {
+      route = '/fav';
+      label = '打开我的收藏';
+    } else if (t == '稍后再看' || t == '打开稍后再看') {
+      route = '/later';
+      label = '打开稍后再看';
+    } else if (t == '历史记录' || t == '打开历史记录' || t == '观看历史') {
+      route = '/history';
+      label = '打开观看历史';
+    } else if (t == '打开动态' || t == '关注动态' || t == '看动态') {
+      route = '/dynamics';
+      label = '打开关注动态';
+    } else if (t == '打开热门' || t == '热门视频') {
+      route = '/hot';
+      label = '打开热门';
+    } else if (t == '打开私信' || t == '我的消息' || t == '看私信') {
+      route = '/whisper';
+      label = '打开私信消息';
+    } else if (t == '弹幕屏蔽' || t == '屏蔽词设置') {
+      route = '/danmakuBlock';
+      label = '打开弹幕屏蔽设置';
+    } else if (t == '返回' || t == '返回上一页' || t == '退回上一页') {
+      messages.add(AiBubbleMessage(role: 'user', text: text));
+      Get.back();
+      const msg = '好嘞，已帮你返回上一页~';
+      messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '快捷直达'));
+      if (!expanded.value) showQuickBubble(msg);
+      return true;
+    }
+
+    if (route != null && label != null) {
+      messages.add(AiBubbleMessage(role: 'user', text: text));
+      Get.toNamed(route);
+      final msg = '好嘞，已为你$label~';
+      messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '快捷直达'));
+      if (!expanded.value) showQuickBubble(msg);
+      return true;
+    }
+
+    if (t.contains('谁在播') || t.contains('谁开播')) {
+      messages.add(AiBubbleMessage(role: 'user', text: text));
+      busy.value = true;
+      try {
+        final res = await LiveHttp.liveFollow(1);
+        if (res case Success(:final response)) {
+          final list = response.list ?? const [];
+          if (list.isEmpty) {
+            const msg = '你关注的 UP 主当前都没在播哦~';
+            messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询'));
+            if (!expanded.value) showQuickBubble(msg);
+          } else {
+            final top = list.take(5).map((e) => '• ${e.uname}：${e.title}').join('\n');
+            final msg = '当前有 ${list.length} 位关注主播开播中：\n$top';
+            messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询'));
+            if (!expanded.value) {
+              showQuickBubble(
+                '${list.first.uname} 等 ${list.length} 人正在直播：${list.first.title}',
+                duration: const Duration(seconds: 5),
+              );
+            }
+          }
+          return true;
+        }
+      } catch (_) {} finally {
+        busy.value = false;
+      }
+    }
+
+    if (t.contains('刚才看') || t.contains('最近看') || t.contains('上次看')) {
+      messages.add(AiBubbleMessage(role: 'user', text: text));
+      busy.value = true;
+      try {
+        final res = await UserHttp.historyList(type: 'all', ps: 5);
+        if (res case Success(:final response)) {
+          final list = response.list ?? const [];
+          if (list.isEmpty) {
+            const msg = '最近还没有观看历史记录哦~';
+            messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '历史找回'));
+            if (!expanded.value) showQuickBubble(msg);
+          } else {
+            final top = list.take(4).map((e) => '• ${e.title ?? "未知标题"} (${e.authorName ?? ""})').join('\n');
+            final msg = '你最近看过这些：\n$top';
+            messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '历史找回'));
+            if (!expanded.value) {
+              showQuickBubble(
+                '最近看过：${list.first.title ?? ""}',
+                duration: const Duration(seconds: 5),
+              );
+            }
+          }
+          return true;
+        }
+      } catch (_) {} finally {
+        busy.value = false;
+      }
+    }
+    return false;
+  }
+
   Future<void> sendText(String input) async {
     final text = input.trim();
     if (text.isEmpty || busy.value) return;
     touchInteraction();
+    if (await _tryHandleLocalCommand(text)) return;
     final cfg = AiCompanionStorage.loadConfig();
     if (!cfg.isReady) {
       SmartDialog.showToast('请先在「设置 - AI 助手与搭子」填写 API Key');
@@ -620,6 +732,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
           });
         }
       });
+    AiAvatarThemeManager.init();
     AiFloatingController.instance.syncAutoTimer();
     AiFloatingController.instance.startFollowLiveMonitor();
   }
@@ -957,7 +1070,12 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               child: Row(
                 children: [
-                  InkWell(
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          InkWell(
                     borderRadius: BorderRadius.circular(14),
                     onTap: () async {
                       await ctrl.lookAtFrame();
@@ -991,7 +1109,11 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                   Obx(() { final deep = ctrl.deepWatchMode.value; return InkWell(borderRadius: BorderRadius.circular(12), onTap: () => ctrl.setDeepWatchMode(!deep), child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: deep ? const Color(0x55FB7299) : const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)), child: Text(deep ? '深度看片' : '极速模式', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),
                   const SizedBox(width: 6),
                   Obx(() { final p = AiPageContextTracker.current.value; if (p?.kind != AiPageKind.video) return const SizedBox.shrink(); final isLong = (p?.durationSecondsProvider?.call() ?? 0) >= 600; return Row(mainAxisSize: MainAxisSize.min, children: [InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)), child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)))), const SizedBox(width: 6), InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateReplyInsights(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0x3334D399), borderRadius: BorderRadius.circular(12)), child: const Text('热评避坑', style: TextStyle(color: Colors.white, fontSize: 11))))]); }),
-                  const Spacer(),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   const Text(
                     '陪看',
                     style: TextStyle(color: Colors.white70, fontSize: 11.5),

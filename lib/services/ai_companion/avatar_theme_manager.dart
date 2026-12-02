@@ -84,15 +84,14 @@ abstract final class AiAvatarThemeManager {
   }
 
   static Future<String?> importZipTheme() async {
-    final picked = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
-      withData: true,
     );
-    if (picked == null || picked.files.isEmpty) return null;
-    final file = picked.files.first;
-    final bytes = file.bytes ??
-        (file.path != null ? await File(file.path!).readAsBytes() : null);
+    if (picked.isEmpty) return null;
+    final file = picked.first;
+    final String? p = file.path;
+    final bytes = (p != null && p.isNotEmpty) ? await File(p).readAsBytes() : null;
     if (bytes == null || bytes.isEmpty) {
       throw Exception('无法读取压缩包内容');
     }

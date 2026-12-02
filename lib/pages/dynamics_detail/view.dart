@@ -42,6 +42,8 @@ import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
+import 'package:PiliPlus/pages/dynamics/widgets/dynamic_ai_translate.dart';
+import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DynamicDetailPage extends StatefulWidget {
@@ -82,6 +84,14 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
     if (args['viewComment'] == true || args.containsKey(rootRpIdKey)) {
       WidgetsBinding.instance.addPostFrameCallback(_jumpToComment);
     }
+    AiPageContextTracker.register(
+      AiActivePageContext(
+        kind: AiPageKind.general,
+        title: 'B站动态详情',
+        author: item.modules.moduleAuthor?.name ?? '',
+        desc: DynamicAiTranslateBar.extractDynamicText(item),
+      ),
+    );
     final stat = item.modules.moduleStat;
     controller = Get.putOrFind<DynamicDetailController>(
       () => DynamicDetailController(count: stat?.comment?.count ?? -1),
@@ -101,6 +111,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
 
   @override
   void dispose() {
+    AiPageContextTracker.unregister(AiPageKind.general);
     _scrollable = null;
     super.dispose();
   }
