@@ -11,63 +11,342 @@ permissions:
   actions: write
 
 jobs:
-  patch-chat-avatars:
+  pip-and-voice:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Add user & AI avatars to chat bubbles in ai_floating_overlay.dart
+      - name: Fix Media3 enterPip and add native Android voice recorder + SenseVoiceSmall ASR
         run: |
           python3 - << 'PYEOF'
-          import re
+          import textwrap
           from pathlib import Path
 
-          p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
-          s = p.read_text(encoding='utf-8')
-          if "avatarWidget" in s:
-              print("avatarWidget already present")
-          else:
-              start_pat = r"return Align\(\s*alignment:\s*isUser \? Alignment\.centerRight : Alignment\.centerLeft,\s*child: GestureDetector\("
-              start_rep = """final rawFace = Pref.userInfoCache?.face ?? '';
-                    final userFace = rawFace.startsWith('http://') ? rawFace.replaceFirst('http://', 'https://') : rawFace;
-                    final Widget avatarWidget = ClipOval(
-                      child: isUser
-                          ? (userFace.isNotEmpty
-                              ? Image.network(userFace, width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF2563EB), child: Icon(Icons.person, size: 16, color: Colors.white)))
-                              : const CircleAvatar(radius: 14, backgroundColor: Color(0xFF2563EB), child: Icon(Icons.person, size: 16, color: Colors.white)))
-                          : Image.asset('assets/images/ai_avatar/idle.webp', width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF334155), child: Icon(Icons.auto_awesome_rounded, size: 15, color: Colors.white))),
-                    );
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          if (!isUser) ...[avatarWidget, const SizedBox(width: 6)],
-                          Flexible(
-                            child: GestureDetector("""
-              s, c1 = re.subn(start_pat, start_rep, s, count=1)
-              if c1 == 0:
-                  raise RuntimeError("Start pattern for chat bubble Align not found")
+          # 1. Fix enterPip in lib/plugin/pl_player/controller.dart
+          pc_p = Path("lib/plugin/pl_player/controller.dart")
+          pc = pc_p.read_text(encoding='utf-8')
+          if "useMedia3 && media3TextureId.value != null" not in pc or "enterPip({bool autoEnter = false}) {\n    if (useMedia3" not in pc:
+              pip_target = "void enterPip({bool autoEnter = false}) {\n    if (videoPlayerController case NativePlayer(:final state)) {"
+              pip_replacement = textwrap.dedent("""
+              void enterPip({bool autoEnter = false}) {
+                if (useMedia3 && media3TextureId.value != null && Platform.isAndroid) {
+                  final w = media3Width.value > 0 ? media3Width.value : width;
+                  final h = media3Height.value > 0 ? media3Height.value : height;
+                  PageUtils.enterPip(
+                    autoEnter: autoEnter,
+                    width: w,
+                    height: h,
+                    isLive: isLive,
+                    isPlaying: playerStatus.isPlaying,
+                  );
+                  return;
+                }
+                if (videoPlayerController case NativePlayer(:final state)) {""").lstrip('\n')
+              if pip_target in pc:
+                  pc = pc.replace(pip_target, pip_replacement, 1)
+                  pc_p.write_text(pc, encoding='utf-8')
+                  print("Patched enterPip in pl_player/controller.dart")
 
-              end_pat = r"(\]\s*\)\s*,\s*\)\s*,\s*\)\s*,\s*)\);\s*\},"
-              # Match exact itemBuilder end right after GestureDetector -> Container -> Column
-              end_pat2 = r"(\}\(\),\s*\]\s*,\s*\)\s*,\s*\)\s*,\s*\)\s*,\s*)\);\s*\},"
-              end_rep = r"\1),\n                          if (isUser) ...[const SizedBox(width: 6), avatarWidget],\n                        ],\n                      ),\n                    );\n                  },"
-              s2, c2 = re.subn(end_pat2, end_rep, s, count=1)
-              if c2 == 0:
-                  raise RuntimeError("End pattern for chat bubble itemBuilder not found")
-              p.write_text(s2, encoding='utf-8')
-              print("Patched dual chat avatars successfully")
+          # 2. Add RECORD_AUDIO permission to AndroidManifest.xml
+          mf_p = Path("android/app/src/main/AndroidManifest.xml")
+          mf = mf_p.read_text(encoding='utf-8')
+          if "android.permission.RECORD_AUDIO" not in mf:
+              mf = mf.replace(
+                  '<uses-permission android:name="android.permission.INTERNET" />',
+                  '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+                  1,
+              )
+              mf_p.write_text(mf, encoding='utf-8')
+              print("Added RECORD_AUDIO permission")
+
+          # 3. Create VoiceRecorderManager.kt
+          vr_p = Path("android/app/src/main/kotlin/com/example/piliplus/VoiceRecorderManager.kt")
+          vr_p.write_text(textwrap.dedent("""
+          package com.example.piliplus
+
+          import android.Manifest
+          import android.app.Activity
+          import android.content.pm.PackageManager
+          import android.media.MediaRecorder
+          import android.os.Build
+          import androidx.core.app.ActivityCompat
+          import androidx.core.content.ContextCompat
+          import io.flutter.plugin.common.MethodCall
+          import io.flutter.plugin.common.MethodChannel
+          import java.io.File
+
+          class VoiceRecorderManager(
+              private val activity: Activity,
+          ) : MethodChannel.MethodCallHandler {
+
+              private var recorder: MediaRecorder? = null
+              private var outputFile: File? = null
+
+              override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+                  when (call.method) {
+                      "start" -> {
+                          val granted = ContextCompat.checkSelfPermission(
+                              activity,
+                              Manifest.permission.RECORD_AUDIO,
+                          ) == PackageManager.PERMISSION_GRANTED
+                          if (!granted) {
+                              ActivityCompat.requestPermissions(
+                                  activity,
+                                  arrayOf(Manifest.permission.RECORD_AUDIO),
+                                  10086,
+                              )
+                              result.success(false)
+                              return
+                          }
+                          result.success(startRecording())
+                      }
+                      "stop" -> result.success(stopRecording(deleteFile = false))
+                      "cancel" -> {
+                          stopRecording(deleteFile = true)
+                          result.success(null)
+                      }
+                      else -> result.notImplemented()
+                  }
+              }
+
+              private fun startRecording(): Boolean {
+                  stopRecording(deleteFile = true)
+                  return try {
+                      val file = File(activity.cacheDir, "ai_voice_cmd_${System.currentTimeMillis()}.m4a")
+                      outputFile = file
+                      val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                          MediaRecorder(activity)
+                      } else {
+                          @Suppress("DEPRECATION")
+                          MediaRecorder()
+                      }
+                      mr.setAudioSource(MediaRecorder.AudioSource.MIC)
+                      mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                      mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                      mr.setAudioSamplingRate(16000)
+                      mr.setAudioEncodingBitRate(64000)
+                      mr.setOutputFile(file.absolutePath)
+                      mr.prepare()
+                      mr.start()
+                      recorder = mr
+                      true
+                  } catch (_: Throwable) {
+                      stopRecording(deleteFile = true)
+                      false
+                  }
+              }
+
+              private fun stopRecording(deleteFile: Boolean): String? {
+                  val mr = recorder
+                  recorder = null
+                  var valid = false
+                  if (mr != null) {
+                      try {
+                          mr.stop()
+                          valid = true
+                      } catch (_: Throwable) {
+                      } finally {
+                          try {
+                              mr.release()
+                          } catch (_: Throwable) {}
+                      }
+                  }
+                  val f = outputFile
+                  if (deleteFile || !valid || f == null || !f.exists() || f.length() < 800) {
+                      try {
+                          f?.delete()
+                      } catch (_: Throwable) {}
+                      outputFile = null
+                      return null
+                  }
+                  val path = f.absolutePath
+                  outputFile = null
+                  return path
+              }
+
+              fun dispose() {
+                  stopRecording(deleteFile = true)
+              }
+          }
+          """).lstrip('\n'), encoding='utf-8')
+
+          # 4. Register VoiceRecorderManager in MainActivity.kt
+          ma_p = Path("android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt")
+          ma = ma_p.read_text(encoding='utf-8')
+          if "voiceRecorderManager" not in ma:
+              ma = ma.replace(
+                  "private var liveMedia3Manager: LiveMedia3Manager? = null",
+                  "private var liveMedia3Manager: LiveMedia3Manager? = null\n    private var voiceRecorderManager: VoiceRecorderManager? = null",
+              )
+              ma = ma.replace(
+                  ").also { media3Channel.setMethodCallHandler(it) }",
+                  """).also { media3Channel.setMethodCallHandler(it) }
+        voiceRecorderManager = VoiceRecorderManager(this).also {
+            MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                "piliplus/voice_recorder",
+            ).setMethodCallHandler(it)
+        }""",
+              )
+              ma = ma.replace(
+                  "liveMedia3Manager?.dispose()",
+                  "liveMedia3Manager?.dispose()\n            voiceRecorderManager?.dispose()",
+              )
+              ma_p.write_text(ma, encoding='utf-8')
+              print("Registered VoiceRecorderManager in MainActivity.kt")
+
+          # 5. Add transcribeAudio() to ai_client.dart
+          ac_p = Path("lib/services/ai_companion/ai_client.dart")
+          ac = ac_p.read_text(encoding='utf-8')
+          if "transcribeAudio(" not in ac:
+              asr_fn = textwrap.dedent("""
+              static Future<String> transcribeAudio({
+                required AiCompanionConfig config,
+                required String filePath,
+                String model = 'FunAudioLLM/SenseVoiceSmall',
+              }) async {
+                final endpoint = config.resolveSummary();
+                final apiKey = endpoint.apiKey.trim().isNotEmpty
+                    ? endpoint.apiKey.trim()
+                    : config.primary.apiKey.trim();
+                if (apiKey.isEmpty) {
+                  throw const AiFriendlyException('请先在 AI 设置中填写硅基流动或主力 API Key');
+                }
+                final rawBase = endpoint.baseUrl.trim().isNotEmpty
+                    ? endpoint.baseUrl.trim()
+                    : 'https://api.siliconflow.cn/v1';
+                final cleanBase = rawBase.replaceAll(RegExp(r'/+$'), '');
+                final url = cleanBase.endsWith('/audio/transcriptions')
+                    ? cleanBase
+                    : '$cleanBase/audio/transcriptions';
+
+                final form = FormData.fromMap({
+                  'file': await MultipartFile.fromFile(filePath, filename: 'voice.m4a'),
+                  'model': model,
+                });
+
+                try {
+                  final resp = await _dio.post(
+                    url,
+                    data: form,
+                    options: Options(
+                      headers: {'Authorization': 'Bearer $apiKey'},
+                    ),
+                  );
+                  final data = resp.data is String ? jsonDecode(resp.data as String) : resp.data;
+                  if (data is Map) {
+                    return (data['text'] ?? '').toString().trim();
+                  }
+                  return '';
+                } catch (e) {
+                  throw _toFriendlyError(e);
+                }
+              }
+
+              static Future<String> testConnection(""")
+              ac = ac.replace("static Future<String> testConnection(", asr_fn, 1)
+              ac_p.write_text(ac, encoding='utf-8')
+              print("Added transcribeAudio to ai_client.dart")
+
+          # 6. Add hold-to-speak directly on floating avatar/orb in ai_floating_overlay.dart
+          op_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          op = op_p.read_text(encoding='utf-8')
+          if "isListening" not in op:
+              op = op.replace(
+                  "import 'dart:async';",
+                  "import 'dart:async';\nimport 'dart:io';",
+              )
+              op = op.replace(
+                  "final RxBool busy = false.obs;",
+                  "final RxBool busy = false.obs;\n  final RxBool isListening = false.obs;\n  static const MethodChannel _voiceChannel = MethodChannel('piliplus/voice_recorder');",
+              )
+              op = op.replace(
+                  "void openPanel() {",
+                  textwrap.dedent("""
+                  Future<void> startVoiceHold() async {
+                    if (busy.value || isListening.value || !Platform.isAndroid) return;
+                    touchInteraction();
+                    peekExpandedInFullscreen.value = true;
+                    try {
+                      final started = await _voiceChannel.invokeMethod<bool>('start') ?? false;
+                      if (!started) {
+                        SmartDialog.showToast('请先授予麦克风权限后再按住说话');
+                        return;
+                      }
+                      isListening.value = true;
+                      triggerMood(PetMood.idle);
+                      showQuickBubble('🎤 正在聆听，松手发送指令...', duration: const Duration(seconds: 30));
+                    } catch (_) {
+                      SmartDialog.showToast('无法启动录音');
+                    }
+                  }
+
+                  Future<void> cancelVoiceHold() async {
+                    if (!isListening.value) return;
+                    isListening.value = false;
+                    try {
+                      await _voiceChannel.invokeMethod<void>('cancel');
+                    } catch (_) {}
+                  }
+
+                  Future<void> stopVoiceHoldAndSend() async {
+                    if (!isListening.value) return;
+                    isListening.value = false;
+                    String? path;
+                    try {
+                      path = await _voiceChannel.invokeMethod<String>('stop');
+                    } catch (_) {}
+                    if (path == null || path.isEmpty) {
+                      showQuickBubble('说话时间太短啦，再试一次~', duration: const Duration(seconds: 2));
+                      return;
+                    }
+                    final cfg = AiCompanionStorage.loadConfig();
+                    if (!cfg.isReady) {
+                      try { File(path).deleteSync(); } catch (_) {}
+                      SmartDialog.showToast('请先在 AI 设置中填写 API Key');
+                      Get.toNamed('/aiSetting');
+                      return;
+                    }
+                    busy.value = true;
+                    showQuickBubble('正在识别语音...', duration: const Duration(seconds: 10));
+                    try {
+                      final text = await AiCompanionClient.transcribeAudio(config: cfg, filePath: path);
+                      if (text.trim().isEmpty) {
+                        showQuickBubble('没听清，再说一遍试试~', duration: const Duration(seconds: 3));
+                        return;
+                      }
+                      busy.value = false;
+                      await sendText(text);
+                    } catch (e) {
+                      showQuickBubble('$e', duration: const Duration(seconds: 4));
+                    } finally {
+                      busy.value = false;
+                      try { File(path).deleteSync(); } catch (_) {}
+                    }
+                  }
+
+                  void openPanel() {"""),
+                  1,
+              )
+              op = op.replace(
+                  "onDoubleTap: ctrl.handleDoubleTap,\n                    onLongPress: ctrl.lookAtFrame,",
+                  "onDoubleTap: ctrl.handleDoubleTap,\n                    onLongPressStart: (_) => ctrl.startVoiceHold(),\n                    onLongPressEnd: (_) => ctrl.stopVoiceHoldAndSend(),\n                    onLongPressCancel: ctrl.cancelVoiceHold,",
+              )
+              op = op.replace(
+                  "if (ctrl.busy.value)\n                                    const Positioned(",
+                  "if (ctrl.isListening.value)\n                                    const Positioned(left: 4, top: 4, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFFEF4444), child: Icon(Icons.mic, size: 13, color: Colors.white))),\n                                  if (ctrl.busy.value)\n                                    const Positioned(",
+              )
+              op_p.write_text(op, encoding='utf-8')
+              print("Added hold-to-speak on floating avatar")
           PYEOF
 
-      - name: Commit and trigger Build #101
+      - name: Commit and trigger Build #102
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add lib/services/ai_companion/ai_floating_overlay.dart
-          git diff --cached --quiet || git commit -m "Add user and AI dual avatars to chat bubbles"
+          git add -A lib/ android/
+          git diff --cached --quiet || git commit -m "Fix Media3 enterPip and add hold-to-speak SenseVoiceSmall voice recognition"
           git push
           gh workflow run build.yml --ref main
