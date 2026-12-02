@@ -217,10 +217,10 @@ jobs:
           }
           """).lstrip('\n'), encoding='utf-8')
 
-          # 2. Auto-fallback to mpv in PlPlayerController if Media3 still fails after 2 retries
+         # 2. Auto-fallback to mpv in PlPlayerController if Media3 still fails after 2 retries
           pc_p = Path("lib/plugin/pl_player/controller.dart")
           pc = pc_p.read_text(encoding='utf-8')
-         old_err = "m3.onError = (msg) {\n        SmartDialog.showToast('Media3 播放异常: $msg');\n      };"
+          old_err = "m3.onError = (msg) {\n        SmartDialog.showToast('Media3 播放异常: $msg');\n      };"
           new_err = "m3.onError = (msg) async {\n        SmartDialog.showToast('Media3 线路异常，自动切回 mpv 播放');\n        useMedia3 = false;\n        media3TextureId.value = null;\n        await LiveMedia3Player.instance.dispose();\n        await setDataSource(dataSource, isLive: true, autoplay: true, isVertical: _isVertical, useMedia3: false);\n      };"
           if old_err in pc:
               pc = pc.replace(old_err, new_err, 1)
