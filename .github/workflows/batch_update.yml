@@ -15,143 +15,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Add peek_bottom docking and portrait idle edge snap
+      - name: Enable portrait peek and enlarge chat avatar
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. pet_avatar_widget.dart: add peekBottom('peek_bottom')
-          pet_p = Path("lib/services/ai_companion/pet_avatar_widget.dart")
-          pet_t = pet_p.read_text(encoding="utf-8")
-          pet_t = pet_t.replace("  peek('peek');", "  peek('peek'),\n  peekBottom('peek_bottom');", 1)
-          pet_t = pet_t.replace(
-              "      'peek' => PetMood.peek,",
-              "      'peek' => PetMood.peek,\n      'peek_bottom' => PetMood.peekBottom,",
-              1,
-          )
-          pet_p.write_text(pet_t, encoding="utf-8")
-
-          # 2. avatar_theme_manager.dart: add 'peek_bottom' to moodKeys
-          atm_p = Path("lib/services/ai_companion/avatar_theme_manager.dart")
-          atm_t = atm_p.read_text(encoding="utf-8")
-          atm_t = atm_t.replace("    'peek',\n  ];", "    'peek',\n    'peek_bottom',\n  ];", 1)
-          atm_t = atm_t.replace("idle/laugh/shock/smug/drag/peek.webp", "idle/laugh/shock/smug/drag/peek/peek_bottom.webp", 1)
-          atm_p.write_text(atm_t, encoding="utf-8")
-
-          # 3. ai_setting_page.dart: update 6 -> 7 moods text
-          set_p = Path("lib/pages/setting/pages/ai_setting_page.dart")
-          set_t = set_p.read_text(encoding="utf-8")
-          set_t = set_t.replace("idle/laugh/shock/smug/drag/peek", "idle/laugh/shock/smug/drag/peek/peek_bottom", 1)
-          set_t = set_t.replace("${t.moodCount}/6 动作", "${t.moodCount}/7 动作", 1)
-          set_p.write_text(set_t, encoding="utf-8")
-
-          # 4. ai_floating_overlay.dart: fullscreen bottom docking (peek_bottom) + portrait idle edge-snap
           ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
           ov_t = ov_p.read_text(encoding="utf-8")
 
-          ov_t = ov_t.replace(
-              "  bool _snappedLeft = false;",
-              "  bool _snappedLeft = false;\n  bool _snappedBottom = false;",
-              1,
-          )
+          # 1. Enable peek on portrait edge-docking too (when idle & not woken)
+          old_sp = """          final shouldPeek = isFullScreenPlayer &&
+                        !isExpanded &&
+                        !isDragging &&
+                        quickText == null &&
+                        !ctrl.peekExpandedInFullscreen.value;"""
 
-          old_snap = """  void _snapToEdge(double screenWidth, double velocityX) {
-              final centerX = _dx + _avatarSize / 2;
-              final snapLeft = centerX < screenWidth / 2;
-              _snappedLeft = snapLeft;
-              final targetX = snapLeft ? 4.0 : (screenWidth - _avatarSize - 4.0);"""
+          new_sp = """          final shouldPeek = !isExpanded &&
+                        !isDragging &&
+                        quickText == null &&
+                        !ctrl.peekExpandedInFullscreen.value &&
+                        ctrl.mood.value == PetMood.idle;"""
 
-          new_snap = """  void _snapToEdge(double screenWidth, double velocityX, {double? screenHeight, bool isFullScreen = false}) {
-              final centerX = _dx + _avatarSize / 2;
-              final snapLeft = centerX < screenWidth / 2;
-              _snappedLeft = snapLeft;
-              if (isFullScreen && screenHeight != null && (_dy + _avatarSize) >= screenHeight * 0.72) {
-                _snappedBottom = true;
-                setState(() {
-                  _dx = _dx.clamp(4.0, (screenWidth - _avatarSize - 4.0).clamp(4.0, 3000.0));
-                  _dy = (screenHeight - _avatarSize).clamp(0.0, 3000.0);
-                });
-                return;
-              }
-              _snappedBottom = false;
-              final targetX = snapLeft ? 4.0 : (screenWidth - _avatarSize - 4.0);"""
+          assert old_sp in ov_t, "old_sp missing"
+          ov_t = ov_t.replace(old_sp, new_sp, 1)
 
-          assert old_snap in ov_t, "old_snap missing"
-          ov_t = ov_t.replace(old_snap, new_snap, 1)
+          # 2. Enlarge AI companion chat message avatar & follow active custom theme
+          old_av = ": Image.asset('assets/images/ai_avatar/idle.webp', width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF334155), child: Icon(Icons.auto_awesome_rounded, size: 15, color: Colors.white))),"
+          new_av = ": Container(width: 34, height: 34, color: const Color(0x22FFFFFF), child: Transform.scale(scale: 1.45, alignment: const Alignment(0, -0.55), child: const PetAvatarWidget(mood: PetMood.idle, size: 34, freezeAnimation: true))),"
+          assert old_av in ov_t, "old_av missing"
+          ov_t = ov_t.replace(old_av, new_av, 1)
 
-          old_exit_fs = """                setState(() { _dx = _portraitDx; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });"""
-          new_exit_fs = """                _snappedBottom = false;
-                          final pTargetX = _portraitSnappedLeft ? 4.0 : (size.width - _avatarSize - 4.0).clamp(4.0, 3000.0);
-                          setState(() { _dx = pTargetX; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });"""
-          assert old_exit_fs in ov_t, "old_exit_fs missing"
-          ov_t = ov_t.replace(old_exit_fs, new_exit_fs, 1)
-
-          old_render = """          final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
-                    double renderX = _dx.clamp(4.0, maxVisibleX);
-                    if (shouldPeek) {
-                      renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize);
-                    }
-
-                    final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
-                    final maxY = isFullScreenPlayer
-                        ? (size.height * 0.78 - _avatarSize).clamp(minY, (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0))
-                        : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);
-                    final renderY = _dy.clamp(minY, maxY);"""
-
-          new_render = """          final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
-                    double renderX = _dx.clamp(4.0, maxVisibleX);
-                    if (!isFullScreenPlayer && !isExpanded && !isDragging && !_springCtrl.isAnimating) {
-                      // Portrait idle auto edge-snap based on current side
-                      _snappedLeft = (_dx + _avatarSize / 2) < size.width / 2;
-                      renderX = _snappedLeft ? 4.0 : maxVisibleX;
-                    }
-
-                    final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
-                    final dragMaxY = (size.height - pad.bottom - _avatarSize - 4).clamp(minY, 3000.0);
-                    final maxY = isFullScreenPlayer
-                        ? (_snappedBottom
-                            ? (size.height - _avatarSize).clamp(minY, 3000.0)
-                            : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))
-                        : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);
-
-                    double renderY = _dy.clamp(minY, maxY);
-                    if (shouldPeek) {
-                      if (_snappedBottom) {
-                        renderX = _dx.clamp(4.0, maxVisibleX);
-                        renderY = (size.height - _avatarSize).clamp(0.0, 3000.0);
-                      } else {
-                        renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize);
-                      }
-                    }"""
-
-          assert old_render in ov_t, "old_render missing"
-          ov_t = ov_t.replace(old_render, new_render, 1)
-
-          ov_t = ov_t.replace(
-              "_dy = (_dy + d.delta.dy).clamp(minY, maxY);",
-              "_dy = (_dy + d.delta.dy).clamp(minY, isFullScreenPlayer ? dragMaxY : maxY);",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "_snapToEdge(size.width, d.velocity.pixelsPerSecond.dx);",
-              "_snapToEdge(size.width, d.velocity.pixelsPerSecond.dx, screenHeight: size.height, isFullScreen: isFullScreenPlayer);",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "_snapToEdge(size.width, 0);",
-              "_snapToEdge(size.width, 0, screenHeight: size.height, isFullScreen: isFullScreenPlayer);",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "PetAvatarWidget(mood: shouldPeek ? PetMood.peek : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && _snappedLeft)",
-              "PetAvatarWidget(mood: shouldPeek ? (_snappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && !_snappedBottom && _snappedLeft)",
-              1,
-          )
-
-          ov_t = ov_t.replace("  double _portraitDx = 12;\n", "", 1)
-          ov_t = ov_t.replace("                _portraitDx = _dx;\n", "", 1)
           ov_p.write_text(ov_t, encoding="utf-8")
-          print("Applied peek_bottom + portrait idle edge-snap cleanly!")
+          print("Updated portrait peek and enlarged chat avatar!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -161,14 +56,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/services/ai_companion/ lib/pages/setting/pages/ai_setting_page.dart
+          flutter analyze --no-fatal-infos lib/services/ai_companion/ai_floating_overlay.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/services/ai_companion/ lib/pages/setting/pages/ai_setting_page.dart
+          git add lib/services/ai_companion/ai_floating_overlay.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Add peek_bottom fullscreen bottom docking and portrait idle edge snap"
+            git commit -m "Enable portrait edge peek and enlarge chat avatar with theme support"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
