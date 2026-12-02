@@ -166,15 +166,16 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         },
         switchNextCdnLine: () async {
   try {
-    final item = liveController.stream
-        .getOrFirst(liveController.streamIndex)
-        .format
-        .getOrFirst(liveController.formatIndex)
-        .codec
-        .getOrFirst(liveController.codecIndex);
-    final len = item.urlInfo.length;
-    if (len <= 1) return null;
-    final nextIdx = (liveController.liveUrlIndex + 1) % len;
+    final sList = liveController.stream;
+  if (sList.isEmpty) return null;
+  final sItem = sList[liveController.streamIndex.clamp(0, sList.length - 1)];
+  if (sItem.format.isEmpty) return null;
+  final fItem = sItem.format[liveController.formatIndex.clamp(0, sItem.format.length - 1)];
+  if (fItem.codec.isEmpty) return null;
+  final item = fItem.codec[liveController.codecIndex.clamp(0, fItem.codec.length - 1)];
+  final len = item.urlInfo.length;
+  if (len <= 1) return null;
+  final int nextIdx = (liveController.liveUrlIndex + 1) % len;
     await liveController.initLiveUrl(
       streamIndex: liveController.streamIndex,
       formatIndex: liveController.formatIndex,
