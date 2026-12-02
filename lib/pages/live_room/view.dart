@@ -9,6 +9,7 @@ import 'package:PiliPlus/services/ai/ai_service.dart';
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
 import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';
+import 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -118,6 +119,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       hideSystemBar();
     }
     _registerLiveAiContext();
+    WatchMemoryRecorder.instance.startLive(dmFn: () => AiPageContextTracker.current.value?.recentDanmakuProvider?.call() ?? const <String>[], frameFn: () async => await AiPageContextTracker.current.value?.captureFrame?.call(), onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm));
   }
 
   void _registerLiveAiContext() {
@@ -273,6 +275,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   @override
   void dispose() {
+    WatchMemoryRecorder.instance.stop();
     AiPageContextTracker.unregister(AiPageKind.live, id: liveController.roomId.toString());
     removeObserverMobile(this);
     videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);

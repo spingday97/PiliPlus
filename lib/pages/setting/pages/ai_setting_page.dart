@@ -1,6 +1,7 @@
 import 'package:PiliPlus/services/ai_companion/ai_client.dart';
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';
+import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -424,6 +425,7 @@ SwitchListTile(
               ),
             ],
           ),
+          _buildSectionCard(theme: theme, title: '搭子的长期记忆', subtitle: '自动记住常看 UP 主与分区，支持随时查看或清空', children: [Obx(() { PetMemoryStore.ensureLoaded(); final mems = PetMemoryStore.items; if (mems.isEmpty) { return Text('暂无记忆记录，看几个视频就会自动记住你的偏好。', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)); } return Column(children: [for (int i = 0; i < mems.length; i++) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(mems[i].text, style: theme.textTheme.bodySmall), trailing: IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => PetMemoryStore.removeAt(i))), Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () async { await PetMemoryStore.clear(); SmartDialog.showToast('已清空搭子记忆'); }, child: const Text('清空全部记忆')))]); })]),
           _buildSectionCard(
             theme: theme,
             title: 'Token 消耗统计',

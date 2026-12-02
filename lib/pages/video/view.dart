@@ -8,6 +8,8 @@ import 'package:PiliPlus/services/ai/ai_chat_sheet.dart';
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
 import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';
+import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';
+import 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';
 import 'package:PiliPlus/services/ai/ai_service.dart';
 
 import 'package:PiliPlus/common/assets.dart';
@@ -177,6 +179,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     addObserverMobile(this);
     _registerVideoAiContext();
+    Future.delayed(const Duration(seconds: 2), () { if (!mounted) return; _registerVideoAiContext(); final ctx = AiPageContextTracker.current.value; if (ctx != null && ctx.kind == AiPageKind.video) { final greet = PetMemoryStore.buildReturningGreeting(author: ctx.author, zone: ctx.zone); if (greet != null) AiFloatingController.instance.showQuickBubble(greet); PetMemoryStore.recordWatch(author: ctx.author, title: ctx.title, zone: ctx.zone); WatchMemoryRecorder.instance.startVod(bvid: ctx.bvid ?? '', posFn: () => ctx.positionSecondsProvider?.call() ?? 0, durFn: () => ctx.durationSecondsProvider?.call() ?? 0, frameFn: ctx.captureFrame, onSuggestTriple: ctx.onTripleAction == null ? null : () => AiFloatingController.instance.suggestTripleAction(ctx.onTripleAction!)); } });
   }
 
   // 获取视频资源，初始化播放器
@@ -343,6 +346,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   void dispose() {
+    WatchMemoryRecorder.instance.stop();
     AiPageContextTracker.unregister(AiPageKind.video);
     plPlayerController
       ?..removeStatusLister(playerListener)
@@ -1499,8 +1503,12 @@ color: colorScheme.primary,
         bvid: bvid,
         title: title,
         author: author,
-        positionSecondsProvider: () =>
-            videoDetailController.plPlayerController.position.value,
+        positionSecondsProvider: () => videoDetailController.plPlayerController.position.value,
+        durationSecondsProvider: () => videoDetailController.plPlayerController.duration.value.inSeconds,
+        subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } } catch (_) {} return ''; },
+        lowBitrateDashAudioProvider: () { try { final a = videoDetailController.data.dash?.audio; if (a != null && a.isNotEmpty) return a.last.baseUrl; } catch (_) {} return null; },
+        lowBitrateDashVideoProvider: () { try { final v = videoDetailController.data.dash?.video; if (v != null && v.isNotEmpty) return v.last.baseUrl; } catch (_) {} return null; },
+        onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),
         captureFrame: () async {
           try {
             final img = await videoDetailController.plPlayerController

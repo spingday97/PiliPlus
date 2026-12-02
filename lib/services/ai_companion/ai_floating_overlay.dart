@@ -7,6 +7,8 @@ import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
 import 'package:PiliPlus/services/ai_companion/ai_intent_dispatcher.dart';
 import 'package:PiliPlus/services/ai_companion/pet_avatar_widget.dart';
+import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';
+import 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -38,6 +40,9 @@ class AiFloatingController {
   final Rx<PetMood> mood = PetMood.idle.obs;
   final RxBool isDragging = false.obs;
   final RxnString quickBubble = RxnString();
+  final RxnString quickBubbleActionLabel = RxnString();
+  Future<void> Function()? _quickBubbleAction;
+  final RxBool deepWatchMode = AiCompanionStorage.loadConfig().deepWatchMode.obs;
   final RxBool lowPowerIdle = false.obs;
   final RxBool peekExpandedInFullscreen = false.obs;
 
@@ -86,13 +91,78 @@ class AiFloatingController {
     touchInteraction();
     peekExpandedInFullscreen.value = true;
     quickBubble.value = text;
+    quickBubbleActionLabel.value = null;
+    _quickBubbleAction = null;
     _bubbleTimer?.cancel();
     _bubbleTimer = Timer(duration, () {
       quickBubble.value = null;
+      quickBubbleActionLabel.value = null;
+      _quickBubbleAction = null;
     });
   }
 
-  void startDrag() {
+  
+void suggestTripleAction(Future<void> Function() onTriple) {
+  triggerMood(PetMood.smug);
+  touchInteraction();
+  peekExpandedInFullscreen.value = true;
+  quickBubble.value = '这期含金量拉满了，要不要我帮你一键三连？';
+  quickBubbleActionLabel.value = '帮我三连';
+  _quickBubbleAction = () async {
+    quickBubble.value = null;
+    quickBubbleActionLabel.value = null;
+    _quickBubbleAction = null;
+    try {
+      await onTriple();
+      triggerMood(PetMood.laugh);
+      showQuickBubble('搞定！已经帮你把三连安排妥妥的啦~');
+    } catch (e) {
+      SmartDialog.showToast('三连失败：$e');
+    }
+  };
+  _bubbleTimer?.cancel();
+  _bubbleTimer = Timer(const Duration(seconds: 9), () {
+    quickBubble.value = null;
+    quickBubbleActionLabel.value = null;
+    _quickBubbleAction = null;
+  });
+}
+
+void triggerLiveBurstRoast(String reason, List<String> recentDm) {
+  triggerMood(PetMood.shock);
+  if (!expanded.value) showQuickBubble('哇！弹幕刷疯了（$reason），快看发生了什么！', duration: const Duration(seconds: 5));
+}
+
+void setDeepWatchMode(bool v) {
+  touchInteraction();
+  deepWatchMode.value = v;
+  AiCompanionStorage.saveConfig(AiCompanionStorage.loadConfig().copyWith(deepWatchMode: v));
+  SmartDialog.showToast(v ? '已切换：深度看片（画面+原声全解析）' : '已切换：极速模式（字幕+弹幕）');
+}
+
+Future<void> generateSummaryNotes() async {
+  if (busy.value) return;
+  touchInteraction();
+  final cfg = AiCompanionStorage.loadConfig();
+  if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; }
+  final page = AiPageContextTracker.current.value;
+  if (page == null || page.kind != AiPageKind.video) { SmartDialog.showToast('请在视频页使用省流笔记'); return; }
+  busy.value = true;
+  messages.add(const AiBubbleMessage(role: 'user', text: '一键生成省流课代表章节笔记'));
+  try {
+    final sys = await AiContextBuilder.buildSystemPrompt(config: cfg, includeSubtitles: true);
+    final res = await AiCompanionClient.chatCompletion(
+      config: cfg, systemPrompt: sys, history: const [],
+      userPrompt: '扮演省流课代表，严格基于字幕或时间轴输出结构化重点笔记，每条用 "[MM:SS] 核心结论" 换行排列，无字幕请如实说明严禁编造。',
+    );
+    triggerMood(PetMood.smug);
+    messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '省流笔记 · 点时间戳跳转 · 长按复制'));
+  } catch (e) {
+    messages.add(AiBubbleMessage(role: 'assistant', text: '$e'));
+  } finally { busy.value = false; }
+}
+
+void startDrag() {
     touchInteraction();
     isDragging.value = true;
     _moodRevertTimer?.cancel();
@@ -466,8 +536,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                   top: bubbleTop,
                   left: bubbleOnLeft ? null : (renderX + _avatarSize * 0.55).clamp(12.0, size.width - 210),
                   right: bubbleOnLeft ? (size.width - renderX - _avatarSize * 0.45).clamp(12.0, size.width - 210) : null,
-                  child: IgnorePointer(
-                    child: Material(
+                  child: Material(
                       color: Colors.transparent,
                       child: Container(
                         constraints: const BoxConstraints(maxWidth: 210),
@@ -487,19 +556,27 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                             ),
                           ],
                         ),
-                        child: Text(
-                          quickText,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            height: 1.35,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(quickText, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
+                            if (ctrl.quickBubbleActionLabel.value != null && ctrl._quickBubbleAction != null) ...[
+                              const SizedBox(height: 6),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: ctrl._quickBubbleAction,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(color: const Color(0xFFFB7299), borderRadius: BorderRadius.circular(10)),
+                                  child: Text('[ ${ctrl.quickBubbleActionLabel.value} ]', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
-                  ),
                 ),
               AnimatedPositioned(
                 duration: isDragging
@@ -695,9 +772,13 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                       ),
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  Obx(() { final deep = ctrl.deepWatchMode.value; return InkWell(borderRadius: BorderRadius.circular(12), onTap: () => ctrl.setDeepWatchMode(!deep), child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: deep ? const Color(0x55FB7299) : const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)), child: Text(deep ? '深度看片' : '极速模式', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),
+                  const SizedBox(width: 6),
+                  Obx(() { final p = AiPageContextTracker.current.value; if (p?.kind != AiPageKind.video) return const SizedBox.shrink(); final isLong = (p?.durationSecondsProvider?.call() ?? 0) >= 600; return InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)), child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),
                   const Spacer(),
                   const Text(
-                    '自动弹幕陪看',
+                    '陪看',
                     style: TextStyle(color: Colors.white70, fontSize: 11.5),
                   ),
                   const SizedBox(width: 4),
@@ -773,14 +854,9 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                                     ),
                                   ),
                                 ),
-                              Text(
-                                m.text,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12.5,
-                                  height: 1.35,
-                                ),
-                              ),
+                              Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),
+                              if (!isUser)
+                                ...() { final ms = RegExp(r'\[(\d{1,2}):(\d{2})\]').allMatches(m.text).toList(); if (ms.isEmpty) return const <Widget>[]; return <Widget>[const SizedBox(height: 5), Wrap(spacing: 5, runSpacing: 4, children: ms.take(8).map((mm) { final sec = (int.tryParse(mm.group(1) ?? '') ?? 0) * 60 + (int.tryParse(mm.group(2) ?? '') ?? 0); return InkWell(onTap: () { PlPlayerController.seekToIfExists(Duration(seconds: sec)); SmartDialog.showToast('已跳转 ${mm.group(0)}'); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: const Color(0x4460A5FA), borderRadius: BorderRadius.circular(8)), child: Text('⏩ ${mm.group(0)}', style: const TextStyle(color: Color(0xFFBFDBFE), fontSize: 11)))); }).toList())]; }(),
                             ],
                           ),
                         ),
