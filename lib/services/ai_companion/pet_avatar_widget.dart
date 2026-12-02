@@ -11,7 +11,8 @@ enum PetMood {
   shock('shock'),
   smug('smug'),
   drag('drag'),
-  peek('peek');
+  peek('peek'),
+  peekBottom('peek_bottom');
 
   final String key;
   const PetMood(this.key);
@@ -26,6 +27,7 @@ enum PetMood {
       'smug' => PetMood.smug,
       'drag' => PetMood.drag,
       'peek' => PetMood.peek,
+      'peek_bottom' => PetMood.peekBottom,
       _ => PetMood.idle,
     };
   }

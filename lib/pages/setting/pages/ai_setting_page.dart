@@ -436,7 +436,7 @@ SwitchListTile(
           _buildSectionCard(
             theme: theme,
             title: '形象主题管理',
-            subtitle: '支持导入多套 .zip 动作主题包（含 idle/laugh/shock/smug/drag/peek），点击即切',
+            subtitle: '支持导入多套 .zip 动作主题包（含 idle/laugh/shock/smug/drag/peek/peek_bottom），点击即切',
             children: [
               Obx(() {
                 final _ = AiAvatarThemeManager.themeVersion.value;
@@ -502,7 +502,7 @@ SwitchListTile(
                                   : const Icon(Icons.pets_outlined),
                             ),
                             title: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text('${t.moodCount}/6 动作'),
+                            subtitle: Text('${t.moodCount}/7 动作'),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

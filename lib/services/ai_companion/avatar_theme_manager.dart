@@ -27,6 +27,7 @@ abstract final class AiAvatarThemeManager {
     'smug',
     'drag',
     'peek',
+    'peek_bottom',
   ];
 
   static final RxInt themeVersion = 0.obs;
@@ -126,7 +127,7 @@ abstract final class AiAvatarThemeManager {
 
     if (saved == 0) {
       await targetDir.delete(recursive: true);
-      throw Exception('压缩包内未找到 idle/laugh/shock/smug/drag/peek.webp');
+      throw Exception('压缩包内未找到 idle/laugh/shock/smug/drag/peek/peek_bottom.webp');
     }
 
     await selectTheme(rawName);
