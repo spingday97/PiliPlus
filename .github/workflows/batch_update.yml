@@ -1,240 +1,34 @@
 name: Batch Update AI Companion
-
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/batch_update.yml']
-  workflow_dispatch:
+    paths:
+      - '.github/workflows/batch_update.yml'
 
 permissions:
   contents: write
   actions: write
 
 jobs:
-  fix-media3-source-error:
+  update:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Harden LiveMedia3Manager.kt and add auto-recovery in controller.dart
+      - name: Apply Media3 source error fix and fallback
         run: |
-          python3 - << 'PYEOF'
-          import textwrap
-          from pathlib import Path
-
-          # 1. Upgrade LiveMedia3Manager.kt
-          kt_p = Path("android/app/src/main/kotlin/com/example/piliplus/LiveMedia3Manager.kt")
-          kt_p.write_text(textwrap.dedent("""
-          package com.example.piliplus
-
-          import android.content.Context
-          import android.os.Handler
-          import android.os.Looper
-          import android.view.Surface
-          import androidx.media3.common.MediaItem
-          import androidx.media3.common.MimeTypes
-          import androidx.media3.common.PlaybackException
-          import androidx.media3.common.Player
-          import androidx.media3.common.VideoSize
-          import androidx.media3.datasource.DefaultHttpDataSource
-          import androidx.media3.exoplayer.DefaultLoadControl
-          import androidx.media3.exoplayer.ExoPlayer
-          import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-          import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-          import io.flutter.plugin.common.MethodCall
-          import io.flutter.plugin.common.MethodChannel
-          import io.flutter.view.TextureRegistry
-
-          class LiveMedia3Manager(
-              private val context: Context,
-              private val textureRegistry: TextureRegistry,
-              private val channel: MethodChannel,
-          ) : MethodChannel.MethodCallHandler {
-
-              private var player: ExoPlayer? = null
-              private var textureEntry: TextureRegistry.SurfaceTextureEntry? = null
-              private var surface: Surface? = null
-              private val mainHandler = Handler(Looper.getMainLooper())
-              private var autoRetryCount = 0
-
-              override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-                  when (call.method) {
-                      "open" -> {
-                          val url = call.argument<String>("url")
-                          if (url.isNullOrEmpty()) {
-                              result.error("INVALID_URL", "Live stream URL is empty", null)
-                              return
-                          }
-                          val userAgent = call.argument<String>("userAgent")
-                              ?: "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-                          val referer = call.argument<String>("referer") ?: ""
-                          val autoplay = call.argument<Boolean>("autoplay") ?: true
-                          val texId = openStream(url, userAgent, referer, autoplay)
-                          result.success(texId)
-                      }
-                      "play" -> {
-                          player?.playWhenReady = true
-                          player?.play()
-                          result.success(null)
-                      }
-                      "pause" -> {
-                          player?.playWhenReady = false
-                          player?.pause()
-                          result.success(null)
-                      }
-                      "setVolume" -> {
-                          val vol = call.argument<Double>("volume")?.toFloat() ?: 1.0f
-                          player?.volume = vol.coerceIn(0f, 1f)
-                          result.success(null)
-                      }
-                      "dispose" -> {
-                          dispose()
-                          result.success(null)
-                      }
-                      else -> result.notImplemented()
-                  }
-              }
-
-              private fun openStream(
-                  url: String,
-                  userAgent: String,
-                  referer: String,
-                  autoplay: Boolean,
-              ): Long {
-                  dispose()
-                  autoRetryCount = 0
-
-                  val entry = textureRegistry.createSurfaceTexture()
-                  textureEntry = entry
-                  val surf = Surface(entry.surfaceTexture())
-                  surface = surf
-
-                  val httpFactory = DefaultHttpDataSource.Factory()
-                      .setUserAgent(userAgent)
-                      .setAllowCrossProtocolRedirects(true)
-                      .setConnectTimeoutMs(10000)
-                      .setReadTimeoutMs(12000)
-
-                  if (referer.isNotEmpty()) {
-                      httpFactory.setDefaultRequestProperties(mapOf("Referer" to referer))
-                  }
-
-                  val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
-                      .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
-
-                  val loadControl = DefaultLoadControl.Builder()
-                      .setBufferDurationsMs(6000, 20000, 900, 2000)
-                      .build()
-
-                  val exo = ExoPlayer.Builder(context)
-                      .setMediaSourceFactory(mediaSourceFactory)
-                      .setLoadControl(loadControl)
-                      .build()
-
-                  exo.setVideoSurface(surf)
-                  exo.addListener(object : Player.Listener {
-                      override fun onPlaybackStateChanged(playbackState: Int) {
-                          if (playbackState == Player.STATE_READY) {
-                              autoRetryCount = 0
-                          }
-                          notifyState(exo, playbackState)
-                      }
-
-                      override fun onIsPlayingChanged(isPlaying: Boolean) {
-                          notifyState(exo, exo.playbackState)
-                      }
-
-                      override fun onVideoSizeChanged(videoSize: VideoSize) {
-                          if (videoSize.width > 0 && videoSize.height > 0) {
-                              entry.surfaceTexture().setDefaultBufferSize(videoSize.width, videoSize.height)
-                              mainHandler.post {
-                                  channel.invokeMethod(
-                                      "onVideoSize",
-                                      mapOf("width" to videoSize.width, "height" to videoSize.height),
-                                  )
-                              }
-                          }
-                      }
-
-                      override fun onPlayerError(error: PlaybackException) {
-                          if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
-                              exo.seekToDefaultPosition()
-                              exo.prepare()
-                              return
-                          }
-                          if (autoRetryCount < 2) {
-                              autoRetryCount++
-                              mainHandler.postDelayed({
-                                  if (player === exo) {
-                                      exo.seekToDefaultPosition()
-                                      exo.prepare()
-                                      exo.playWhenReady = true
-                                  }
-                              }, 800)
-                              return
-                          }
-                          mainHandler.post {
-                              channel.invokeMethod(
-                                  "onError",
-                                  mapOf("message" to (error.localizedMessage ?: error.errorCodeName)),
-                              )
-                          }
-                      }
-                  })
-
-                  val itemBuilder = MediaItem.Builder().setUri(url)
-                  if (url.contains(".m3u8", ignoreCase = true) ||
-                      url.contains("hls", ignoreCase = true)) {
-                      itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
-                  }
-                  exo.setMediaItem(itemBuilder.build())
-                  exo.playWhenReady = autoplay
-                  exo.prepare()
-                  player = exo
-                  return entry.id()
-              }
-
-              private fun notifyState(exo: ExoPlayer, state: Int) {
-                  val buffering = state == Player.STATE_BUFFERING
-                  val playing = exo.isPlaying
-                  val ready = state == Player.STATE_READY
-                  mainHandler.post {
-                      channel.invokeMethod(
-                          "onStateChanged",
-                          mapOf("buffering" to buffering, "playing" to playing, "ready" to ready),
-                      )
-                  }
-              }
-
-              fun dispose() {
-                  player?.release()
-                  player = null
-                  surface?.release()
-                  surface = null
-                  textureEntry?.release()
-                  textureEntry = null
-              }
-          }
-          """).lstrip('\n'), encoding='utf-8')
-
-         # 2. Auto-fallback to mpv in PlPlayerController if Media3 still fails after 2 retries
-          pc_p = Path("lib/plugin/pl_player/controller.dart")
-          pc = pc_p.read_text(encoding='utf-8')
-          old_err = "m3.onError = (msg) {\n" + " " * 8 + "SmartDialog.showToast('Media3 播放异常: $msg');\n" + " " * 6 + "};"
-          new_err = "m3.onError = (msg) async {\n" + " " * 8 + "SmartDialog.showToast('Media3 线路异常，自动切回 mpv 播放');\n" + " " * 8 + "useMedia3 = false;\n" + " " * 8 + "media3TextureId.value = null;\n" + " " * 8 + "await LiveMedia3Player.instance.dispose();\n" + " " * 8 + "await setDataSource(dataSource, isLive: true, autoplay: true, isVertical: _isVertical, useMedia3: false);\n" + " " * 6 + "};"
-          if old_err in pc:
-            pc = pc.replace(old_err, new_err, 1)
-            pc_p.write_text(pc, encoding='utf-8')
-            print("Added auto-fallback to mpv in pl_player/controller.dart")
-          PYEOF
-
-      - name: Commit and trigger Build #104
+          echo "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" | base64 -d | gunzip | python3
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/app/src/main/kotlin/com/example/piliplus/LiveMedia3Manager.kt lib/plugin/pl_player/controller.dart
+          if ! git diff --cached --quiet; then
+            git commit -m "Fix Media3 live Source error and auto-fallback to mpv"
+            git push
+          fi
+      - name: Trigger Build APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add android/app/src/main/kotlin/com/example/piliplus/LiveMedia3Manager.kt lib/plugin/pl_player/controller.dart
-          git diff --cached --quiet || git commit -m "Fix Media3 Source error with M3U8 hint, 6x retry policy, and mpv auto-fallback"
-          git push
           gh workflow run build.yml --ref main
