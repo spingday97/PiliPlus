@@ -924,10 +924,24 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                   itemBuilder: (ctx, i) {
                     final m = list[i];
                     final isUser = m.role == 'user';
-                    return Align(
-                      alignment:
-                          isUser ? Alignment.centerRight : Alignment.centerLeft,
-                      child: GestureDetector(
+                    final rawFace = Pref.userInfoCache?.face ?? '';
+          final userFace = rawFace.startsWith('http://') ? rawFace.replaceFirst('http://', 'https://') : rawFace;
+          final Widget avatarWidget = ClipOval(
+            child: isUser
+                ? (userFace.isNotEmpty
+                    ? Image.network(userFace, width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF2563EB), child: Icon(Icons.person, size: 16, color: Colors.white)))
+                    : const CircleAvatar(radius: 14, backgroundColor: Color(0xFF2563EB), child: Icon(Icons.person, size: 16, color: Colors.white)))
+                : Image.asset('assets/images/ai_avatar/idle.webp', width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF334155), child: Icon(Icons.auto_awesome_rounded, size: 15, color: Colors.white))),
+          );
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (!isUser) ...[avatarWidget, const SizedBox(width: 6)],
+                Flexible(
+                  child: GestureDetector(
                         onLongPress: () {
                           Clipboard.setData(ClipboardData(text: m.text));
                           SmartDialog.showToast('已复制');
@@ -965,6 +979,10 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                             ],
                           ),
                         ),
+                      ),
+                    ),
+                          if (isUser) ...[const SizedBox(width: 6), avatarWidget],
+                        ],
                       ),
                     );
                   },
