@@ -23,18 +23,149 @@ jobs:
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update && sudo apt-get install -y ffmpeg
           fi
-          python3 -m pip install --upgrade pillow numpy scipy
+          python3 -m pip install --upgrade "rembg[cpu]" pillow numpy scipy
 
       - name: Convert local raw avatars to transparent 200x200 15fps WebP
         run: |
           mkdir -p /tmp/raw_frames assets/images/ai_avatar
-          echo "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" | base64 -d | gunzip | python3
+          python3 - << 'PYEOF'
+          import os
+          import sys
+          import glob
+          import subprocess
+          import numpy as np
+          from PIL import Image
+          from scipy import ndimage
+          from rembg import remove, new_session
+
+          NAMES = ["idle", "laugh", "shock", "smug", "drag", "peek"]
+          RAW_DIR = "assets/images/ai_avatar_raw"
+
+          raw_files = sorted([
+              p for p in glob.glob(os.path.join(RAW_DIR, "*"))
+              if os.path.isfile(p) and not os.path.basename(p).lower().endswith((".md", ".txt", ".gitkeep"))
+          ])
+          if not raw_files:
+              print(f"No raw avatar files found in {RAW_DIR}; waiting for raw uploads.")
+              sys.exit(0)
+
+          mapping = {}
+          remaining = []
+          for path in raw_files:
+              stem = os.path.splitext(os.path.basename(path))[0].lower()
+              matched = next((n for n in NAMES if stem == n or n in stem), None)
+              if matched and matched not in mapping:
+                  mapping[matched] = path
+              else:
+                  remaining.append(path)
+
+          for n in NAMES:
+              if n not in mapping and remaining:
+                  mapping[n] = remaining.pop(0)
+
+          missing = [n for n in NAMES if n not in mapping and not os.path.exists(f"assets/images/ai_avatar/{n}.webp")]
+          if missing:
+              print(f"Note: missing raw/webp for {missing}; processing matched: {list(mapping.keys())}")
+
+          session = new_session("isnet-anime")
+
+          def is_green_screen(arr: np.ndarray) -> bool:
+              h, w, _ = arr.shape
+              border = np.concatenate([arr[0, :, :3], arr[h - 1, :, :3], arr[:, 0, :3], arr[:, w - 1, :3]], axis=0).astype(np.int16)
+              g_dom = (border[:, 1] > 150) & ((border[:, 1] - np.maximum(border[:, 0], border[:, 2])) > 55)
+              return float(np.mean(g_dom)) > 0.6
+
+          def chroma_key_green(img: Image.Image) -> Image.Image:
+              arr = np.array(img.convert("RGBA"), dtype=np.uint8)
+              rgb = arr[:, :, :3].astype(np.float32)
+              r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+              max_rb = np.maximum(r, b)
+              spill = g - max_rb
+              alpha = np.where(spill > 60, 0.0, np.where(spill > 20, (60.0 - spill) / 40.0 * 255.0, 255.0))
+              # Despill green fringe
+              rgb[:, :, 1] = np.minimum(g, max_rb + 6.0)
+              out = np.zeros_like(arr)
+              out[:, :, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+              out[:, :, 3] = np.clip(alpha, 0, 255).astype(np.uint8)
+              return Image.fromarray(out, mode="RGBA")
+
+          def matte_anime_frame(img: Image.Image) -> Image.Image:
+              rgba = img.convert("RGBA")
+              arr = np.array(rgba, dtype=np.uint8)
+              if is_green_screen(arr):
+                  return chroma_key_green(rgba)
+
+              cut = remove(rgba, session=session, post_process_mask=True)
+              out_arr = np.array(cut.convert("RGBA"), dtype=np.uint8)
+              rgb = out_arr[:, :, :3].astype(np.float32)
+              a = out_arr[:, :, 3].astype(np.float32)
+
+              # Erode 1px of weak halo & decontaminate 1.5px edge against white/grey spill
+              fg = a >= 128.0
+              dist_in = ndimage.distance_transform_edt(fg)
+              interior = fg & (dist_in > 1.5)
+              band = (a > 0) & (~interior)
+              if np.any(band) and np.any(interior):
+                  _, indices = ndimage.distance_transform_edt(~interior, return_indices=True)
+                  ny, nx = indices[0][band], indices[1][band]
+                  rgb[band] = 0.25 * rgb[band] + 0.75 * rgb[ny, nx]
+
+              # Soften hard edge slightly with 0.6px Gaussian on alpha
+              a_smooth = ndimage.gaussian_filter(a, sigma=0.6)
+              edge = (a > 5) & (a < 250)
+              a[edge] = np.minimum(a[edge], a_smooth[edge])
+              a[a < 18] = 0.0
+
+              res = np.zeros_like(out_arr)
+              res[:, :, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+              res[:, :, 3] = np.clip(a, 0, 255).astype(np.uint8)
+              return Image.fromarray(res, mode="RGBA")
+
+          def fit_200(img: Image.Image) -> Image.Image:
+              w, h = img.size
+              scale = min(200.0 / w, 200.0 / h)
+              nw = max(1, int(round(w * scale)))
+              nh = max(1, int(round(h * scale)))
+              resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
+              canvas = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+              canvas.paste(resized, ((200 - nw) // 2, (200 - nh) // 2), resized)
+              return canvas
+
+          for name in NAMES:
+              if name not in mapping:
+                  continue
+              src = mapping[name]
+              frames_dir = f"/tmp/raw_frames/{name}"
+              os.makedirs(frames_dir, exist_ok=True)
+              subprocess.run(
+                  ["ffmpeg", "-y", "-i", src, "-vf", "fps=15", f"{frames_dir}/frame_%04d.png"],
+                  check=True,
+              )
+              frame_paths = sorted(glob.glob(f"{frames_dir}/frame_*.png"))
+              if not frame_paths:
+                  raise RuntimeError(f"No frames extracted for {name} from {src}")
+
+              processed = [fit_200(matte_anime_frame(Image.open(p))) for p in frame_paths]
+              out_path = f"assets/images/ai_avatar/{name}.webp"
+              processed[0].save(
+                  out_path,
+                  format="WEBP",
+                  save_all=True,
+                  append_images=processed[1:],
+                  duration=67,
+                  loop=0,
+                  lossless=False,
+                  quality=84,
+                  method=4,
+              )
+              print(f"Saved {out_path} from {src}: {len(processed)} frames, {os.path.getsize(out_path)} bytes")
+          PYEOF
           rm -rf /tmp/raw_frames
 
-      - name: Commit generated WebP assets and clean raw files
+      - name: Commit generated WebP assets
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A assets/images/ai_avatar assets/images/ai_avatar_raw
-          git diff --cached --quiet || git commit -m "Generate 200x200 15fps transparent WebP AI avatar assets and remove raw uploads"
+          git add -A assets/images/ai_avatar
+          git diff --cached --quiet || git commit -m "Generate 200x200 15fps transparent WebP AI avatar assets (isnet-anime)"
           git push
