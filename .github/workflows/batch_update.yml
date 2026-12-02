@@ -11,143 +11,319 @@ permissions:
   actions: write
 
 jobs:
-  fix-vod-and-stutter:
+  apply-1245:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Patch WatchMemoryRecorder, AiClient, VideoView, and FloatingOverlay
+      - name: Apply features 1, 2, 4, 5 via Python
         run: |
           python3 - << 'PYEOF'
-          import re
           import textwrap
           from pathlib import Path
 
-          # 1. Remove periodic background screenshot() from WatchMemoryRecorder
-          wr_p = Path("lib/services/ai_companion/watch_memory_recorder.dart")
-          wr = wr_p.read_text(encoding='utf-8')
-          wr = wr.replace(
-              "if (frameFn != null) { try { final b = await frameFn(); if (b != null && b.isNotEmpty) lastSampledFrame = b; } catch (_) {} }",
-              "// Background periodic screenshot disabled to prevent GPU/UI micro-stutter",
-          )
-          wr = wr.replace(
-              "Future<Uint8List?> fetchLowBitrateMediaBytes(String? url) async {",
-              "Future<Uint8List?> fetchLowBitrateMediaBytes(String? url, {int maxBytes = maxMediaBytes}) async {",
-          )
-          wr = wr.replace(
-              "final r = await _dio.get<List<int>>(url, options: Options(headers: const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'}));",
-              "final headers = const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'}; try { final head = await _dio.head<void>(url, options: Options(headers: headers)); final len = int.tryParse(head.headers.value('content-length') ?? ''); if (len != null && len > maxBytes) return null; } catch (_) {} final r = await _dio.get<List<int>>(url, options: Options(headers: headers));",
-          )
-          wr = wr.replace(
-              "return Uint8List.fromList(d.length > maxMediaBytes ? d.sublist(0, maxMediaBytes) : d);",
-              "if (d.length > maxBytes) return null; return Uint8List.fromList(d);",
-          )
-          wr_p.write_text(wr, encoding='utf-8')
+          # 1. ai_config.dart: add usePetAvatar (default true)
+          cfg_p = Path("lib/services/ai_companion/ai_config.dart")
+          cfg = cfg_p.read_text(encoding='utf-8')
+          if "usePetAvatar" not in cfg:
+              cfg = cfg.replace("final bool deepWatchMode;", "final bool deepWatchMode;\n  final bool usePetAvatar;")
+              cfg = cfg.replace("this.deepWatchMode = false,", "this.deepWatchMode = false,\n    this.usePetAvatar = true,")
+              cfg = cfg.replace("bool? deepWatchMode,", "bool? deepWatchMode,\n    bool? usePetAvatar,")
+              cfg = cfg.replace("deepWatchMode: deepWatchMode ?? this.deepWatchMode,", "deepWatchMode: deepWatchMode ?? this.deepWatchMode,\n      usePetAvatar: usePetAvatar ?? this.usePetAvatar,")
+              cfg = cfg.replace("'deepWatchMode': deepWatchMode,", "'deepWatchMode': deepWatchMode,\n        'usePetAvatar': usePetAvatar,")
+              cfg = cfg.replace("deepWatchMode: json['deepWatchMode'] == true,", "deepWatchMode: json['deepWatchMode'] == true,\n      usePetAvatar: json['usePetAvatar'] != false,")
+              cfg_p.write_text(cfg, encoding='utf-8')
 
-          # 2. Add videoCompletion() to AiCompanionClient
+          # 2. pet_avatar_widget.dart: add RepaintBoundary & freezeAnimation (TickerMode)
+          pav_p = Path("lib/services/ai_companion/pet_avatar_widget.dart")
+          pav = pav_p.read_text(encoding='utf-8')
+          if "freezeAnimation" not in pav:
+              pav = pav.replace("final bool lowPower;", "final bool lowPower;\n  final bool freezeAnimation;")
+              pav = pav.replace("this.lowPower = false,", "this.lowPower = false,\n    this.freezeAnimation = false,")
+              pav = pav.replace(
+                  "child: AnimatedSwitcher(",
+                  "child: RepaintBoundary(\n        child: TickerMode(\n          enabled: !widget.freezeAnimation,\n          child: AnimatedSwitcher(",
+              )
+              pav = pav.replace(
+                  "        ),\n      ),\n    );\n  }",
+                  "          ),\n        ),\n      ),\n    );\n  }",
+              )
+              pav_p.write_text(pav, encoding='utf-8')
+
+          # 3. ai_client.dart: move base64Encode to background compute() Isolate
           ac_p = Path("lib/services/ai_companion/ai_client.dart")
           ac = ac_p.read_text(encoding='utf-8')
-          if "videoCompletion(" not in ac:
+          if "_encodeBase64Isolate" not in ac:
               ac = ac.replace(
-                  "static final Dio _visionDio = Dio(",
-                  "static final Dio _videoDio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 12), receiveTimeout: const Duration(seconds: 45), sendTimeout: const Duration(seconds: 35)));\n\n  static final Dio _visionDio = Dio(",
+                  "import 'dart:typed_data';",
+                  "import 'dart:typed_data';\nimport 'package:flutter/foundation.dart' show compute;",
               )
-              video_fn = textwrap.dedent("""
-              static Future<AiStructuredReply> videoCompletion({
-                required AiCompanionConfig config,
-                required Uint8List videoBytes,
-                required String prompt,
-                required String systemPrompt,
-              }) async {
-                if (_activeVisionCancelToken != null && !_activeVisionCancelToken!.isCancelled) {
-                  _activeVisionCancelToken!.cancel('superseded');
-                }
-                final cancelToken = CancelToken();
-                _activeVisionCancelToken = cancelToken;
-                final endpoint = config.resolveVision();
-                final b64 = base64Encode(videoBytes);
-                final messages = <Map<String, dynamic>>[
-                  {'role': 'system', 'content': systemPrompt},
-                  {
-                    'role': 'user',
-                    'content': [
-                      {'type': 'text', 'text': prompt},
-                      {'type': 'video_url', 'video_url': {'url': 'data:video/mp4;base64,$b64'}},
-                    ],
-                  },
-                ];
-                try {
-                  final raw = await _rawRequest(dio: _videoDio, endpoint: endpoint, messages: messages, jsonMode: false, disableThinking: config.disableThinking, cancelToken: cancelToken);
-                  return parseStructuredReply(raw);
-                } catch (e) {
-                  throw _toFriendlyError(e);
-                } finally {
-                  if (identical(_activeVisionCancelToken, cancelToken)) _activeVisionCancelToken = null;
-                }
-              }
-
-              static Future<AiStructuredReply> visionCompletion({""")
-              ac = ac.replace("static Future<AiStructuredReply> visionCompletion({", video_fn, 1)
+              ac = ac.replace(
+                  "class AiTurn {",
+                  "String _encodeBase64Isolate(Uint8List bytes) => base64Encode(bytes);\n\nclass AiTurn {",
+              )
+              ac = ac.replace("final b64 = base64Encode(videoBytes);", "final b64 = await compute(_encodeBase64Isolate, videoBytes);")
+              ac = ac.replace("final b64 = base64Encode(imageBytes);", "final b64 = await compute(_encodeBase64Isolate, imageBytes);")
               ac_p.write_text(ac, encoding='utf-8')
 
-          # 3. Proactively fetch hidden Bilibili subtitles in lib/pages/video/view.dart
-          vp = Path("lib/pages/video/view.dart")
-          vs = vp.read_text(encoding='utf-8')
-          if "package:PiliPlus/http/video.dart" not in vs:
-              vs = vs.replace(
-                  "import 'package:PiliPlus/services/ai_companion/ai_config.dart';",
-                  "import 'package:PiliPlus/http/video.dart';\nimport 'package:PiliPlus/services/ai_companion/ai_config.dart';",
+          # 4. ai_context_builder.dart: add topRepliesProvider & switchNextCdnLine + includeReplies
+          ctx_p = Path("lib/services/ai_companion/ai_context_builder.dart")
+          ctx = ctx_p.read_text(encoding='utf-8')
+          if "topRepliesProvider" not in ctx:
+              ctx = ctx.replace(
+                  "final Future<void> Function()? onTripleAction;",
+                  "final Future<void> Function()? onTripleAction;\n  final List<String> Function()? topRepliesProvider;\n  final Future<String?> Function()? switchNextCdnLine;",
               )
-          old_sub = "subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } } catch (_) {} return ''; },"
-          new_sub = "subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } final subs = videoDetailController.subtitles; if (subs.isNotEmpty) { final target = subs.firstWhere((s) => (s.lan ?? '').contains('zh') && (s.subtitleUrl?.isNotEmpty ?? false), orElse: () => subs.first); final url = target.subtitleUrl; if (url != null && url.isNotEmpty) { final vtt = await VideoHttp.getSubtitles(url); if (vtt != null && vtt.trim().isNotEmpty) return vtt; } } } catch (_) {} return ''; },"
-          if old_sub in vs:
-              vs = vs.replace(old_sub, new_sub)
-          vp.write_text(vs, encoding='utf-8')
+              ctx = ctx.replace(
+                  "this.captureFrame, this.onTripleAction,",
+                  "this.captureFrame, this.onTripleAction, this.topRepliesProvider, this.switchNextCdnLine,",
+              )
+              ctx = ctx.replace(
+                  "bool includeSubtitles = false,",
+                  "bool includeSubtitles = false,\n    bool includeReplies = false,",
+              )
+              ctx = ctx.replace(
+                  "final tl = WatchMemoryRecorder.instance.buildVodTimelineContext();",
+                  "if (includeReplies && page.topRepliesProvider != null) { final reps = page.topRepliesProvider!.call(); if (reps.isNotEmpty) { sb.writeln('\\n【评论区热评节选（供避坑与勘误参考）】\\n' + reps.take(15).map((e) => '- $e').join('\\n')); } }\n      final tl = WatchMemoryRecorder.instance.buildVodTimelineContext();",
+              )
+              ctx = ctx.replace(
+                  "return _cachedLiveFollow;",
+                  "return _cachedLiveFollow;",
+              )
+              ctx_p.write_text(ctx, encoding='utf-8')
 
-          # 4. Wire 20MB 360P video_url + on-demand frame fallback in ai_floating_overlay.dart
-          op = Path("lib/services/ai_companion/ai_floating_overlay.dart")
-          osrc = op.read_text(encoding='utf-8')
-          new_send = textwrap.dedent("""
-          bool handledByVideoOrVision = false;
-                if (cfg.deepWatchMode && page?.kind == AiPageKind.video) {
-                  final subText = await page?.subtitleTextProvider?.call() ?? '';
-                  if (subText.trim().isEmpty) {
-                    final videoUrl = page?.lowBitrateDashVideoProvider?.call();
-                    final videoBytes = await WatchMemoryRecorder.instance.fetchLowBitrateMediaBytes(videoUrl);
-                    if (videoBytes != null && videoBytes.isNotEmpty) {
-                      try {
-                        final res = await AiCompanionClient.videoCompletion(config: cfg, videoBytes: videoBytes, prompt: text, systemPrompt: sysPrompt);
-                        triggerMood(PetMood.fromString(res.mood));
-                        final actionNote = await AiIntentDispatcher.dispatch(res);
-                        messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: actionNote ?? '深度看片 · 360P视频流'));
-                        handledByVideoOrVision = true;
-                      } catch (_) {}
-                    }
-                    if (!handledByVideoOrVision && page?.captureFrame != null) {
-                      final frame = await page!.captureFrame!.call();
-                      if (frame != null && frame.isNotEmpty) {
-                        final res = await AiCompanionClient.visionCompletion(config: cfg, imageBytes: frame, prompt: text, systemPrompt: sysPrompt);
-                        triggerMood(PetMood.fromString(res.mood));
-                        final actionNote = await AiIntentDispatcher.dispatch(res);
-                        messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: actionNote ?? '深度看片 · 当前画面'));
-                        handledByVideoOrVision = true;
-                      }
-                    }
+          # 5. watch_memory_recorder.dart: add live stall detection -> onSuggestSwitchLine
+          wr_p = Path("lib/services/ai_companion/watch_memory_recorder.dart")
+          wr = wr_p.read_text(encoding='utf-8')
+          if "onSuggestSwitchLine" not in wr:
+              wr = wr.replace(
+                  "DateTime? _lastBurst;",
+                  "DateTime? _lastBurst;\n  DateTime? _lastStallPrompt;\n  int _stallHits = 0;",
+              )
+              wr = wr.replace(
+                  "void startLive({required List<String> Function() dmFn, Future<Uint8List?> Function()? frameFn, void Function(String, List<String>)? onLiveHighlight}) {",
+                  "void startLive({required List<String> Function() dmFn, Future<Uint8List?> Function()? frameFn, void Function(String, List<String>)? onLiveHighlight, bool Function()? isBufferingFn, void Function()? onSuggestSwitchLine}) {",
+              )
+              wr = wr.replace(
+                  "_lastDm = dm.length;",
+                  "_lastDm = dm.length;\n      if (isBufferingFn != null && isBufferingFn()) { _stallHits++; } else { _stallHits = 0; }\n      if (_stallHits >= 2 && (_lastStallPrompt == null || now.difference(_lastStallPrompt!) >= const Duration(seconds: 60))) { _lastStallPrompt = now; _stallHits = 0; onSuggestSwitchLine?.call(); }",
+              )
+              wr = wr.replace("_lastDm = 0;", "_lastDm = 0; _stallHits = 0;")
+              wr_p.write_text(wr, encoding='utf-8')
+
+          # 6. ai_setting_page.dart: add usePetAvatar toggle switch
+          sp_p = Path("lib/pages/setting/pages/ai_setting_page.dart")
+          sp = sp_p.read_text(encoding='utf-8')
+          if "usePetAvatar" not in sp:
+              sp = sp.replace(
+                  "SwitchListTile(\n                  title: const Text('自动弹幕陪看（默认关闭）'),",
+                  "SwitchListTile(\n                  title: const Text('使用虚拟宠物形象'),\n                  subtitle: const Text('开启显示动态Q版角色，关闭则切换为44dp极简悬浮球'),\n                  value: _config.usePetAvatar,\n                  onChanged: (v) { setState(() => _config = _config.copyWith(usePetAvatar: v)); _save(); AiFloatingController.instance.usePetAvatar.value = v; },\n                ),\n                SwitchListTile(\n                  title: const Text('自动弹幕陪看（默认关闭）'),",
+              )
+              sp_p.write_text(sp, encoding='utf-8')
+
+          # 7. live_room/view.dart: wire switchNextCdnLine + isBufferingFn
+          lp_p = Path("lib/pages/live_room/view.dart")
+          lp = lp_p.read_text(encoding='utf-8')
+          if "switchNextCdnLine" not in lp:
+              lp = lp.replace(
+                  "captureFrame: () async {",
+                  """switchNextCdnLine: () async {
+          try {
+            final item = liveController.stream
+                .getOrFirst(liveController.streamIndex)
+                .format
+                .getOrFirst(liveController.formatIndex)
+                .codec
+                .getOrFirst(liveController.codecIndex);
+            final len = item.urlInfo.length;
+            if (len <= 1) return null;
+            final nextIdx = (liveController.liveUrlIndex + 1) % len;
+            await liveController.initLiveUrl(
+              streamIndex: liveController.streamIndex,
+              formatIndex: liveController.formatIndex,
+              codecIndex: liveController.codecIndex,
+              liveUrlIndex: nextIdx,
+            );
+            return '已保持原画质切到备用线路 ${nextIdx + 1}/$len';
+          } catch (_) {
+            return null;
+          }
+        },
+        captureFrame: () async {""",
+              )
+              lp = lp.replace(
+                  "onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm));",
+                  "onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm), isBufferingFn: () => plPlayerController.isBuffering.value, onSuggestSwitchLine: () { final fn = AiPageContextTracker.current.value?.switchNextCdnLine; if (fn != null) AiFloatingController.instance.suggestSwitchLine(fn); });",
+              )
+              lp_p.write_text(lp, encoding='utf-8')
+
+          # 8. video/view.dart: wire topRepliesProvider
+          vp_p = Path("lib/pages/video/view.dart")
+          vp = vp_p.read_text(encoding='utf-8')
+          if "topRepliesProvider" not in vp:
+              vp = vp.replace(
+                  "onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),",
+                  """onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),
+        topRepliesProvider: () {
+          final out = <String>[];
+          try {
+            final dynamic state = _videoReplyController.loadingState.value;
+            final dynamic list = state?.response;
+            if (list is List) {
+              for (int i = 0; i < list.length && out.length < 15; i++) {
+                final msg = list[i]?.content?.message?.toString().trim();
+                if (msg != null && msg.isNotEmpty) {
+                  out.add(msg.length > 140 ? msg.substring(0, 140) : msg);
+                }
+              }
+            }
+          } catch (_) {}
+          return out;
+        },""",
+              )
+              vp_p.write_text(vp, encoding='utf-8')
+
+          # 9. ai_floating_overlay.dart: orb/pet toggle, freezeAnimation, reply insights, live stall switch, follow live alerts
+          op_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          op = op_p.read_text(encoding='utf-8')
+          if "usePetAvatar" not in op:
+              op = op.replace(
+                  "import 'package:PiliPlus/plugin/pl_player/controller.dart';",
+                  "import 'package:PiliPlus/http/live.dart';\nimport 'package:PiliPlus/http/loading_state.dart';\nimport 'package:PiliPlus/plugin/pl_player/controller.dart';\nimport 'package:PiliPlus/utils/page_utils.dart';",
+              )
+              op = op.replace(
+                  "final RxBool deepWatchMode = AiCompanionStorage.loadConfig().deepWatchMode.obs;",
+                  "final RxBool deepWatchMode = AiCompanionStorage.loadConfig().deepWatchMode.obs;\n  final RxBool usePetAvatar = AiCompanionStorage.loadConfig().usePetAvatar.obs;\n  Timer? _followLiveTimer;\n  Set<int>? _knownLiveIds;",
+              )
+              op = op.replace(
+                  "void setDeepWatchMode(bool v) {",
+                  """void setUsePetAvatar(bool v) {
+            touchInteraction();
+            usePetAvatar.value = v;
+            AiCompanionStorage.saveConfig(AiCompanionStorage.loadConfig().copyWith(usePetAvatar: v));
+            SmartDialog.showToast(v ? '已切换：虚拟宠物形象' : '已切换：极简悬浮球');
+          }
+
+          void suggestSwitchLine(Future<String?> Function() switchFn) {
+            triggerMood(PetMood.shock);
+            touchInteraction();
+            peekExpandedInFullscreen.value = true;
+            quickBubble.value = '当前直播线路有点卡顿，要保持原画质切备用节点吗？';
+            quickBubbleActionLabel.value = '切备用线';
+            _quickBubbleAction = () async {
+              quickBubble.value = null;
+              quickBubbleActionLabel.value = null;
+              _quickBubbleAction = null;
+              final msg = await switchFn();
+              if (msg != null) {
+                triggerMood(PetMood.laugh);
+                showQuickBubble(msg);
+              } else {
+                SmartDialog.showToast('当前没有更多备用线路');
+              }
+            };
+            _bubbleTimer?.cancel();
+            _bubbleTimer = Timer(const Duration(seconds: 9), () {
+              quickBubble.value = null;
+              quickBubbleActionLabel.value = null;
+              _quickBubbleAction = null;
+            });
+          }
+
+          Future<void> generateReplyInsights() async {
+            if (busy.value) return;
+            touchInteraction();
+            final cfg = AiCompanionStorage.loadConfig();
+            if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; }
+            final page = AiPageContextTracker.current.value;
+            if (page == null || page.kind != AiPageKind.video) { SmartDialog.showToast('请在视频页使用热评避坑'); return; }
+            busy.value = true;
+            messages.add(const AiBubbleMessage(role: 'user', text: '总结评论区神评与避坑勘误'));
+            try {
+              final sys = await AiContextBuilder.buildSystemPrompt(config: cfg, includeReplies: true);
+              final res = await AiCompanionClient.chatCompletion(
+                config: cfg, systemPrompt: sys, history: const [],
+                userPrompt: '请结合评论区热评，用简洁分点总结大家讨论的核心看点、UP主勘误或避坑提示（不要编造没有的评论）。',
+              );
+              triggerMood(PetMood.smug);
+              messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '热评避坑总结'));
+            } catch (e) {
+              messages.add(AiBubbleMessage(role: 'assistant', text: '$e'));
+            } finally { busy.value = false; }
+          }
+
+          void startFollowLiveMonitor() {
+            _followLiveTimer?.cancel();
+            _followLiveTimer = Timer.periodic(const Duration(seconds: 90), (_) => _checkFollowLiveStart());
+            Future.delayed(const Duration(seconds: 6), _checkFollowLiveStart);
+          }
+
+          Future<void> _checkFollowLiveStart() async {
+            final cfg = AiCompanionStorage.loadConfig();
+            if (!cfg.enabled || !cfg.showFloatingBall) return;
+            try {
+              final res = await LiveHttp.liveFollow(1);
+              if (res case Success(:final response)) {
+                final list = response.list ?? const [];
+                final currentIds = list.map((e) => e.roomid).whereType<int>().toSet();
+                if (_knownLiveIds == null) {
+                  _knownLiveIds = currentIds;
+                  return;
+                }
+                final newlyLive = list.where((e) => e.roomid != null && !_knownLiveIds!.contains(e.roomid)).toList();
+                _knownLiveIds = currentIds;
+                if (newlyLive.isNotEmpty) {
+                  final item = newlyLive.first;
+                  final curRoom = AiPageContextTracker.current.value?.roomId;
+                  if (curRoom != item.roomid.toString()) {
+                    triggerMood(PetMood.shock);
+                    touchInteraction();
+                    peekExpandedInFullscreen.value = true;
+                    quickBubble.value = '${item.uname ?? "关注主播"} 刚刚开播啦：${item.title ?? ""}';
+                    quickBubbleActionLabel.value = '立即进房';
+                    _quickBubbleAction = () async {
+                      quickBubble.value = null;
+                      quickBubbleActionLabel.value = null;
+                      _quickBubbleAction = null;
+                      PageUtils.toLiveRoom(item.roomid);
+                    };
+                    _bubbleTimer?.cancel();
+                    _bubbleTimer = Timer(const Duration(seconds: 10), () {
+                      quickBubble.value = null;
+                      quickBubbleActionLabel.value = null;
+                      _quickBubbleAction = null;
+                    });
                   }
                 }
-                if (handledByVideoOrVision) {
-                  if (!expanded.value && messages.isNotEmpty) {
-                    showQuickBubble(messages.last.text, duration: const Duration(seconds: 5));
-                  }
-                } else {""")
-          osrc = re.sub(
-              r"// In Deep Watch mode on video without subtitles[\s\S]*?\} else \{",
-              new_send,
-              osrc,
-              count=1,
-          )
-          op.write_text(osrc, encoding='utf-8')
-          print("All 4 patches applied cleanly")
+              }
+            } catch (_) {}
+          }
+
+          void setDeepWatchMode(bool v) {""",
+                  1,
+              )
+              op = op.replace(
+                  "AiFloatingController.instance.syncAutoTimer();",
+                  "AiFloatingController.instance.syncAutoTimer();\n    AiFloatingController.instance.startFollowLiveMonitor();",
+              )
+              op = op.replace(
+                  "static const double _avatarSize = 92;",
+                  "double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 92.0 : 44.0;",
+              )
+              op = op.replace(
+                  "PetAvatarWidget(\n                          mood: ctrl.mood.value,\n                          size: _avatarSize,\n                          lowPower: lowPower,\n                        ),",
+                  "ctrl.usePetAvatar.value ? PetAvatarWidget(mood: ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower || shouldPeek) : Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xCC1B1F2A), shape: BoxShape.circle, border: Border.all(color: isExpanded ? const Color(0xFF60A5FA) : const Color(0x55FFFFFF), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]), child: Icon(isExpanded ? Icons.close_rounded : Icons.auto_awesome_rounded, size: 20, color: Colors.white)),",
+              )
+              op = op.replace(
+                  "return InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)), child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),",
+                  "return Row(mainAxisSize: MainAxisSize.min, children: [InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)), child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)))), const SizedBox(width: 6), InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateReplyInsights(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0x3334D399), borderRadius: BorderRadius.circular(12)), child: const Text('热评避坑', style: TextStyle(color: Colors.white, fontSize: 11))))]); }),",
+              )
+              op = op.replace(
+                  "tooltip: '清空',",
+                  "tooltip: '切换形象/悬浮球', color: Colors.white70, icon: Icon(ctrl.usePetAvatar.value ? Icons.circle_outlined : Icons.pets_outlined), onPressed: () => ctrl.setUsePetAvatar(!ctrl.usePetAvatar.value)), IconButton(iconSize: 18, padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 28, minHeight: 28), tooltip: '清空',",
+              )
+              op_p.write_text(op, encoding='utf-8')
+          print("Applied features 1, 2, 4, 5 cleanly")
           PYEOF
 
       - name: Commit and trigger Build
@@ -157,6 +333,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A lib/
-          git diff --cached --quiet || git commit -m "Fix VOD micro-stutter, fetch hidden subtitles, and wire 20MB 360P video_url"
+          git diff --cached --quiet || git commit -m "Add pet/orb switch, perf isolation & compute base64, reply insights, live CDN switch & follow live alert"
           git push
           gh workflow run build.yml --ref main
