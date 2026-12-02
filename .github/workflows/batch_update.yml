@@ -20,18 +20,16 @@ jobs:
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # Fix FilePicker v13 static API (returns List<PlatformFile>, no withData)
+          # Fix FilePicker v13 static API (returns List<PlatformFile>, no withData, no bytes)
           atm_p = Path("lib/services/ai_companion/avatar_theme_manager.dart")
           atm_t = atm_p.read_text(encoding="utf-8")
           atm_t = atm_t.replace("FilePicker.platform.pickFiles", "FilePicker.pickFiles", 1)
           atm_t = atm_t.replace("      withData: true,\n", "", 1)
           atm_t = atm_t.replace("if (picked == null || picked.files.isEmpty) return null;\n    final file = picked.files.first;", "if (picked.isEmpty) return null;\n    final file = picked.first;", 1)
+          atm_t = atm_t.replace("    final bytes = file.bytes ??\n        (file.path != null ? await File(file.path!).readAsBytes() : null);", "    final String? p = file.path;\n    final bytes = (p != null && p.isNotEmpty) ? await File(p).readAsBytes() : null;", 1)
           atm_p.write_text(atm_t, encoding="utf-8")
 
-          # 8. Update lib/services/ai_companion/ai_floating_overlay.dart:
-          #    - local shortcut router in sendText (zero latency)
-          #    - fix _buildPanel overflow (Expanded title + Expanded SingleChildScrollView chips)
-          #    - AiAvatarThemeManager.init() in initState
+          # 8. Update lib/services/ai_companion/ai_floating_overlay.dart
           ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
           ov_t = ov_p.read_text(encoding="utf-8")
 
@@ -164,14 +162,12 @@ jobs:
           assert old_send_head in ov_t, "sendText head missing"
           ov_t = ov_t.replace(old_send_head, local_shortcut_fn, 1)
 
-          # Init AiAvatarThemeManager in initState
           ov_t = ov_t.replace(
               "    AiFloatingController.instance.syncAutoTimer();",
               "    AiAvatarThemeManager.init();\n    AiFloatingController.instance.syncAutoTimer();",
               1,
           )
 
-          # Fix _buildPanel action row overflow
           row_head = """            Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                         child: Row(
