@@ -11,336 +11,173 @@ permissions:
   actions: write
 
 jobs:
-  pip-and-voice:
+  update-ver-notes-and-updater:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fix Media3 enterPip and add native Android voice recorder + SenseVoiceSmall ASR
+      - name: Bump pubspec version, write release_notes.md, and fix update.dart
         run: |
           python3 - << 'PYEOF'
           import textwrap
           from pathlib import Path
 
-          # 1. Fix enterPip in lib/plugin/pl_player/controller.dart
-          pc_p = Path("lib/plugin/pl_player/controller.dart")
-          pc = pc_p.read_text(encoding='utf-8')
-          if "useMedia3 && media3TextureId.value != null" not in pc or "enterPip({bool autoEnter = false}) {\n    if (useMedia3" not in pc:
-              pip_target = "void enterPip({bool autoEnter = false}) {\n    if (videoPlayerController case NativePlayer(:final state)) {"
-              pip_replacement = textwrap.dedent("""
-              void enterPip({bool autoEnter = false}) {
-                if (useMedia3 && media3TextureId.value != null && Platform.isAndroid) {
-                  final w = media3Width.value > 0 ? media3Width.value : width;
-                  final h = media3Height.value > 0 ? media3Height.value : height;
-                  PageUtils.enterPip(
-                    autoEnter: autoEnter,
-                    width: w,
-                    height: h,
-                    isLive: isLive,
-                    isPlaying: playerStatus.isPlaying,
-                  );
-                  return;
-                }
-                if (videoPlayerController case NativePlayer(:final state)) {""").lstrip('\n')
-              if pip_target in pc:
-                  pc = pc.replace(pip_target, pip_replacement, 1)
-                  pc_p.write_text(pc, encoding='utf-8')
-                  print("Patched enterPip in pl_player/controller.dart")
+          # 1. Bump version in pubspec.yaml from 2.3.9+1 to 2.4.0+1
+          pub_p = Path("pubspec.yaml")
+          pub = pub_p.read_text(encoding='utf-8')
+          pub = pub.replace("version: 2.3.9+1", "version: 2.4.0+1", 1)
+          pub_p.write_text(pub, encoding='utf-8')
 
-          # 2. Add RECORD_AUDIO permission to AndroidManifest.xml
-          mf_p = Path("android/app/src/main/AndroidManifest.xml")
-          mf = mf_p.read_text(encoding='utf-8')
-          if "android.permission.RECORD_AUDIO" not in mf:
-              mf = mf.replace(
-                  '<uses-permission android:name="android.permission.INTERNET" />',
-                  '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
-                  1,
-              )
-              mf_p.write_text(mf, encoding='utf-8')
-              print("Added RECORD_AUDIO permission")
+          # 2. Write release_notes.md
+          Path("release_notes.md").write_text(textwrap.dedent("""
+          ## v2.4.0 更新说明
 
-          # 3. Create VoiceRecorderManager.kt
-          vr_p = Path("android/app/src/main/kotlin/com/example/piliplus/VoiceRecorderManager.kt")
-          vr_p.write_text(textwrap.dedent("""
-          package com.example.piliplus
+          ### 全新「AI 陪看与语音/文字搭子」
+          - **动态桌面宠物形象**：支持 5 套透明动态 WebP 动作（待机、爆笑、震惊、得意、悬空拖拽），弹性物理贴边、全屏半隐藏探头、30 秒省电休眠冻结动画，可在「虚拟形象」与「极简悬浮球」间随时切换。
+          - **免开窗按住说话语音识别**：直接长按形象或悬浮球说话，松手通过免费 SenseVoiceSmall 模型秒转文字执行指令或气泡回复。
+          - **B 站深度联动**：支持语音/文字直接打开 UP 主主页、直播间、视频、搜索及回首页；点播支持长视频「省流笔记」（带可点击 `[MM:SS]` 跳转）、评论区「热评避坑」及观看 ≥75% 主动询问一键三连。
+          - **无字幕视频与多模型路由**：自动后台拉取隐藏 `ai-zh` 字幕，无字幕支持 20MB 内 360P 低码率视频流直传视觉模型；支持主力/兜底（429/超时自动切换）、火山方舟关闭深度思考与长期记忆管理。
 
-          import android.Manifest
-          import android.app.Activity
-          import android.content.pm.PackageManager
-          import android.media.MediaRecorder
-          import android.os.Build
-          import androidx.core.app.ActivityCompat
-          import androidx.core.content.ContextCompat
-          import io.flutter.plugin.common.MethodCall
-          import io.flutter.plugin.common.MethodChannel
-          import java.io.File
-
-          class VoiceRecorderManager(
-              private val activity: Activity,
-          ) : MethodChannel.MethodCallHandler {
-
-              private var recorder: MediaRecorder? = null
-              private var outputFile: File? = null
-
-              override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-                  when (call.method) {
-                      "start" -> {
-                          val granted = ContextCompat.checkSelfPermission(
-                              activity,
-                              Manifest.permission.RECORD_AUDIO,
-                          ) == PackageManager.PERMISSION_GRANTED
-                          if (!granted) {
-                              ActivityCompat.requestPermissions(
-                                  activity,
-                                  arrayOf(Manifest.permission.RECORD_AUDIO),
-                                  10086,
-                              )
-                              result.success(false)
-                              return
-                          }
-                          result.success(startRecording())
-                      }
-                      "stop" -> result.success(stopRecording(deleteFile = false))
-                      "cancel" -> {
-                          stopRecording(deleteFile = true)
-                          result.success(null)
-                      }
-                      else -> result.notImplemented()
-                  }
-              }
-
-              private fun startRecording(): Boolean {
-                  stopRecording(deleteFile = true)
-                  return try {
-                      val file = File(activity.cacheDir, "ai_voice_cmd_${System.currentTimeMillis()}.m4a")
-                      outputFile = file
-                      val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                          MediaRecorder(activity)
-                      } else {
-                          @Suppress("DEPRECATION")
-                          MediaRecorder()
-                      }
-                      mr.setAudioSource(MediaRecorder.AudioSource.MIC)
-                      mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                      mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                      mr.setAudioSamplingRate(16000)
-                      mr.setAudioEncodingBitRate(64000)
-                      mr.setOutputFile(file.absolutePath)
-                      mr.prepare()
-                      mr.start()
-                      recorder = mr
-                      true
-                  } catch (_: Throwable) {
-                      stopRecording(deleteFile = true)
-                      false
-                  }
-              }
-
-              private fun stopRecording(deleteFile: Boolean): String? {
-                  val mr = recorder
-                  recorder = null
-                  var valid = false
-                  if (mr != null) {
-                      try {
-                          mr.stop()
-                          valid = true
-                      } catch (_: Throwable) {
-                      } finally {
-                          try {
-                              mr.release()
-                          } catch (_: Throwable) {}
-                      }
-                  }
-                  val f = outputFile
-                  if (deleteFile || !valid || f == null || !f.exists() || f.length() < 800) {
-                      try {
-                          f?.delete()
-                      } catch (_: Throwable) {}
-                      outputFile = null
-                      return null
-                  }
-                  val path = f.absolutePath
-                  outputFile = null
-                  return path
-              }
-
-              fun dispose() {
-                  stopRecording(deleteFile = true)
-              }
-          }
+          ### 直播与播放器优化
+          - **Android 直播间可选 Media3（ExoPlayer）内核**：支持 HLS 原画流畅播放与画中画小窗（设置 → 音视频解码开启），卡顿时保持原画质一键切备用 CDN 线路。
+          - **检查更新防限流修复**：当 GitHub API 触发匿名限流时自动切换为网页端 Atom/Assets 通道解析最新 Release，解决“接口未返回数据”报错。
           """).lstrip('\n'), encoding='utf-8')
 
-          # 4. Register VoiceRecorderManager in MainActivity.kt
-          ma_p = Path("android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt")
-          ma = ma_p.read_text(encoding='utf-8')
-          if "voiceRecorderManager" not in ma:
-              ma = ma.replace(
-                  "private var liveMedia3Manager: LiveMedia3Manager? = null",
-                  "private var liveMedia3Manager: LiveMedia3Manager? = null\n    private var voiceRecorderManager: VoiceRecorderManager? = null",
-              )
-              ma = ma.replace(
-                  ").also { media3Channel.setMethodCallHandler(it) }",
-                  """).also { media3Channel.setMethodCallHandler(it) }\n        voiceRecorderManager = VoiceRecorderManager(this).also {\n            MethodChannel(\n                flutterEngine.dartExecutor.binaryMessenger,\n                "piliplus/voice_recorder",\n            ).setMethodCallHandler(it)\n        }""",
-              )
-              ma = ma.replace(
-                  "liveMedia3Manager?.dispose()",
-                  "liveMedia3Manager?.dispose()\n            voiceRecorderManager?.dispose()",
-              )
-              ma_p.write_text(ma, encoding='utf-8')
-              print("Registered VoiceRecorderManager in MainActivity.kt")
+          # 3. Patch lib/utils/update.dart with /releases/latest + Atom/expanded_assets fallback
+          up_p = Path("lib/utils/update.dart")
+          up = up_p.read_text(encoding='utf-8')
 
-          # 5. Add transcribeAudio() to ai_client.dart
-          ac_p = Path("lib/services/ai_companion/ai_client.dart")
-          ac = ac_p.read_text(encoding='utf-8')
-          if "transcribeAudio(" not in ac:
-              asr_fn = textwrap.dedent("""
-              static Future<String> transcribeAudio({
-                required AiCompanionConfig config,
-                required String filePath,
-                String model = 'FunAudioLLM/SenseVoiceSmall',
-              }) async {
-                final endpoint = config.resolveSummary();
-                final apiKey = endpoint.apiKey.trim().isNotEmpty
-                    ? endpoint.apiKey.trim()
-                    : config.primary.apiKey.trim();
-                if (apiKey.isEmpty) {
-                  throw const AiFriendlyException('请先在 AI 设置中填写硅基流动或主力 API Key');
-                }
-                final rawBase = endpoint.baseUrl.trim().isNotEmpty
-                    ? endpoint.baseUrl.trim()
-                    : 'https://api.siliconflow.cn/v1';
-                final cleanBase = rawBase.replaceAll(RegExp(r'/+$'), '');
-                final url = cleanBase.endsWith('/audio/transcriptions')
-                    ? cleanBase
-                    : '$cleanBase/audio/transcriptions';
+          helper_code = textwrap.dedent("""
+          static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
+            final dio = Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 12),
+                receiveTimeout: const Duration(seconds: 15),
+                followRedirects: true,
+                headers: {'user-agent': BrowserUa.mob},
+              ),
+            );
+            final atomResp = await dio.get<String>(
+              '${Constants.sourceCodeUrl}/releases.atom',
+            );
+            final xml = atomResp.data ?? '';
+            final entryMatch = RegExp(r'<entry>([\\s\\S]*?)</entry>').firstMatch(xml);
+            if (entryMatch == null) return null;
+            final entry = entryMatch.group(1)!;
+            final tagMatch = RegExp(r'/releases/tag/([^"\\s<]+)').firstMatch(entry);
+            final tagName = tagMatch?.group(1);
+            if (tagName == null || tagName.isEmpty) return null;
 
-                final form = FormData.fromMap({
-                  'file': await MultipartFile.fromFile(filePath, filename: 'voice.m4a'),
-                  'model': model,
-                });
+            final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
+            final createdAt = updatedMatch?.group(1) ?? DateTime.now().toUtc().toIso8601String();
 
-                try {
-                  final resp = await _dio.post(
-                    url,
-                    data: form,
-                    options: Options(
-                      headers: {'Authorization': 'Bearer $apiKey'},
-                    ),
-                  );
-                  final data = resp.data is String ? jsonDecode(resp.data as String) : resp.data;
-                  if (data is Map) {
-                    return (data['text'] ?? '').toString().trim();
-                  }
-                  return '';
-                } catch (e) {
-                  throw _toFriendlyError(e);
-                }
+            var bodyText = '';
+            final contentMatch = RegExp(r'<content[^>]*>([\\s\\S]*?)</content>').firstMatch(entry);
+            if (contentMatch != null) {
+              bodyText = contentMatch.group(1)!
+                  .replaceAll('&lt;', '<')
+                  .replaceAll('&gt;', '>')
+                  .replaceAll('&amp;', '&')
+                  .replaceAll('&quot;', '"')
+                  .replaceAll(RegExp(r'<br\\s*/?>', caseSensitive: false), '\\n')
+                  .replaceAll(RegExp(r'<[^>]+>'), '')
+                  .trim();
+            }
+
+            final assets = <Map<String, String>>[];
+            try {
+              final assetsResp = await dio.get<String>(
+                '${Constants.sourceCodeUrl}/releases/expanded_assets/$tagName',
+              );
+              final html = assetsResp.data ?? '';
+              final hrefRe = RegExp(r'href="([^"]*?/releases/download/[^"]+)"');
+              for (final m in hrefRe.allMatches(html)) {
+                final rawHref = m.group(1)!;
+                final fullUrl = rawHref.startsWith('http') ? rawHref : 'https://github.com$rawHref';
+                final fileName = fullUrl.split('/').last.split('?').first;
+                assets.add({'name': fileName, 'browser_download_url': fullUrl});
               }
+            } catch (_) {}
 
-              static Future<String> testConnection(""")
-              ac = ac.replace("static Future<String> testConnection(", asr_fn, 1)
-              ac_p.write_text(ac, encoding='utf-8')
-              print("Added transcribeAudio to ai_client.dart")
+            return {
+              'tag_name': tagName,
+              'created_at': createdAt,
+              'body': bodyText.isEmpty ? '发现新版本 $tagName' : bodyText,
+              'assets': assets,
+            };
+          }
 
-          # 6. Add hold-to-speak directly on floating avatar/orb in ai_floating_overlay.dart
-          op_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
-          op = op_p.read_text(encoding='utf-8')
-          if "isListening" not in op:
-              op = op.replace(
-                  "import 'dart:async';",
-                  "import 'dart:async';\nimport 'dart:io';",
-              )
-              op = op.replace(
-                  "final RxBool busy = false.obs;",
-                  "final RxBool busy = false.obs;\n  final RxBool isListening = false.obs;\n  static const MethodChannel _voiceChannel = MethodChannel('piliplus/voice_recorder');",
-              )
-              op = op.replace(
-                  "void openPanel() {",
-                  textwrap.dedent("""
-                  Future<void> startVoiceHold() async {
-                    if (busy.value || isListening.value || !Platform.isAndroid) return;
-                    touchInteraction();
-                    peekExpandedInFullscreen.value = true;
-                    try {
-                      final started = await _voiceChannel.invokeMethod<bool>('start') ?? false;
-                      if (!started) {
-                        SmartDialog.showToast('请先授予麦克风权限后再按住说话');
-                        return;
-                      }
-                      isListening.value = true;
-                      triggerMood(PetMood.idle);
-                      showQuickBubble('🎤 正在聆听，松手发送指令...', duration: const Duration(seconds: 30));
-                    } catch (_) {
-                      SmartDialog.showToast('无法启动录音');
-                    }
-                  }
+          static Future<void> checkUpdate([bool isAuto = true]) async {""").lstrip('\n')
 
-                  Future<void> cancelVoiceHold() async {
-                    if (!isListening.value) return;
-                    isListening.value = false;
-                    try {
-                      await _voiceChannel.invokeMethod<void>('cancel');
-                    } catch (_) {}
-                  }
+          new_check_update = textwrap.dedent("""
+          static Future<void> checkUpdate([bool isAuto = true]) async {
+            if (kDebugMode) return;
+            SmartDialog.dismiss();
+            try {
+              Map? data;
+              try {
+                final res = await Request().get(
+                  '${Api.latestApp}/latest',
+                  options: Options(
+                    headers: {
+                      'user-agent': BrowserUa.mob,
+                      'accept': 'application/vnd.github+json',
+                    },
+                    extra: {'account': const NoAccount()},
+                  ),
+                );
+                if (res.data is Map &&
+                    res.data['tag_name'] != null &&
+                    res.data['created_at'] != null) {
+                  data = res.data as Map;
+                }
+              } catch (_) {}
 
-                  Future<void> stopVoiceHoldAndSend() async {
-                    if (!isListening.value) return;
-                    isListening.value = false;
-                    String? path;
-                    try {
-                      path = await _voiceChannel.invokeMethod<String>('stop');
-                    } catch (_) {}
-                    if (path == null || path.isEmpty) {
-                      showQuickBubble('说话时间太短啦，再试一次~', duration: const Duration(seconds: 2));
-                      return;
-                    }
-                    final cfg = AiCompanionStorage.loadConfig();
-                    if (!cfg.isReady) {
-                      try { File(path).deleteSync(); } catch (_) {}
-                      SmartDialog.showToast('请先在 AI 设置中填写 API Key');
-                      Get.toNamed('/aiSetting');
-                      return;
-                    }
-                    busy.value = true;
-                    showQuickBubble('正在识别语音...', duration: const Duration(seconds: 10));
-                    try {
-                      final text = await AiCompanionClient.transcribeAudio(config: cfg, filePath: path);
-                      if (text.trim().isEmpty) {
-                        showQuickBubble('没听清，再说一遍试试~', duration: const Duration(seconds: 3));
-                        return;
-                      }
-                      busy.value = false;
-                      await sendText(text);
-                    } catch (e) {
-                      showQuickBubble('$e', duration: const Duration(seconds: 4));
-                    } finally {
-                      busy.value = false;
-                      try { File(path).deleteSync(); } catch (_) {}
-                    }
-                  }
+              data ??= await _fetchLatestFromGitHubAtom();
 
-                  void openPanel() {"""),
-                  1,
-              )
-              op = op.replace(
-                  "onDoubleTap: ctrl.handleDoubleTap,\n                    onLongPress: ctrl.lookAtFrame,",
-                  "onDoubleTap: ctrl.handleDoubleTap,\n                    onLongPressStart: (_) => ctrl.startVoiceHold(),\n                    onLongPressEnd: (_) => ctrl.stopVoiceHoldAndSend(),\n                    onLongPressCancel: ctrl.cancelVoiceHold,",
-              )
-              op = op.replace(
-                  "if (ctrl.busy.value)\n                                    const Positioned(",
-                  "if (ctrl.isListening.value)\n                                    const Positioned(left: 4, top: 4, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFFEF4444), child: Icon(Icons.mic, size: 13, color: Colors.white))),\n                                  if (ctrl.busy.value)\n                                    const Positioned(",
-              )
-              op_p.write_text(op, encoding='utf-8')
-              print("Added hold-to-speak on floating avatar")
+              if (data == null || data.isEmpty || data['created_at'] == null) {
+                if (!isAuto) {
+                  SmartDialog.showToast('检查更新失败，未获取到版本信息，请检查网络');
+                }
+                return;
+              }
+              final int latest =
+                  DateTime.parse(data['created_at'].toString()).millisecondsSinceEpoch ~/ 1000;
+              if (BuildConfig.buildTime >= latest) {
+                if (!isAuto) {
+                  SmartDialog.showToast('已是最新版本');
+                }
+              } else {
+                _showUpdateDialog(data, isAuto: isAuto);
+              }
+            } catch (e) {
+              if (!isAuto) {
+                SmartDialog.showToast('检查更新失败，请检查网络');
+              }
+              if (kDebugMode) debugPrint('failed to check update: $e');
+            }
+          }""").lstrip('\n')
+
+          import re
+          up, c = re.subn(
+              r"static Future<void> checkUpdate\(\[bool isAuto = true\]\) async \{[\s\S]*?\n  \}\n\n  static void _showUpdateDialog",
+              helper_code + "\n" + new_check_update.replace("static Future<void> checkUpdate([bool isAuto = true]) async {", "", 1) + "\n\n  static void _showUpdateDialog",
+              up,
+              count=1,
+          )
+          if c == 0:
+              raise RuntimeError("checkUpdate block not matched in update.dart")
+          up_p.write_text(up, encoding='utf-8')
+          print("Updated pubspec.yaml, release_notes.md, and lib/utils/update.dart cleanly")
           PYEOF
 
-      - name: Commit and trigger Build #102
+      - name: Commit and trigger Build #103
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A lib/ android/
-          git diff --cached --quiet || git commit -m "Fix Media3 enterPip and add hold-to-speak SenseVoiceSmall voice recognition"
+          git add pubspec.yaml release_notes.md lib/utils/update.dart
+          git diff --cached --quiet || git commit -m "Bump version to 2.4.0+1, add release notes, and fix update check rate-limit fallback"
           git push
           gh workflow run build.yml --ref main
