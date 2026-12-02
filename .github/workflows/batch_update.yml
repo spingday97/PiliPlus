@@ -20,10 +20,12 @@ jobs:
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 8. Update lib/services/ai_companion/ai_floating_overlay.dart:
-          #    - local shortcut router in sendText (zero latency)
-          #    - fix _buildPanel overflow (Expanded title + Expanded SingleChildScrollView chips)
-          #    - AiAvatarThemeManager.init() in initState
+          # Fix FilePicker v13 static API
+          atm_p = Path("lib/services/ai_companion/avatar_theme_manager.dart")
+          atm_t = atm_p.read_text(encoding="utf-8")
+          atm_p.write_text(atm_t.replace("FilePicker.platform.pickFiles", "FilePicker.pickFiles", 1), encoding="utf-8")
+
+          # 8. Update lib/services/ai_companion/ai_floating_overlay.dart
           ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
           ov_t = ov_p.read_text(encoding="utf-8")
 
@@ -156,14 +158,12 @@ jobs:
           assert old_send_head in ov_t, "sendText head missing"
           ov_t = ov_t.replace(old_send_head, local_shortcut_fn, 1)
 
-          # Init AiAvatarThemeManager in initState
           ov_t = ov_t.replace(
               "    AiFloatingController.instance.syncAutoTimer();",
               "    AiAvatarThemeManager.init();\n    AiFloatingController.instance.syncAutoTimer();",
               1,
           )
 
-          # Fix _buildPanel action row overflow
           row_head = """            Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                         child: Row(
@@ -233,6 +233,7 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
+          pwsh -Command "./lib/scripts/patch.ps1 android" || true
           flutter analyze --no-fatal-infos lib/utils/update.dart lib/services/ai_companion/ lib/pages/setting/pages/ai_setting_page.dart lib/pages/dynamics/widgets/dynamic_panel.dart lib/pages/dynamics/widgets/dynamic_ai_translate.dart lib/pages/dynamics_detail/view.dart
       - name: Commit and push changes
         run: |
