@@ -128,28 +128,28 @@ jobs:
               lp = lp.replace(
                   "captureFrame: () async {",
                   """switchNextCdnLine: () async {
-          try {
-            final item = liveController.stream
-                .getOrFirst(liveController.streamIndex)
-                .format
-                .getOrFirst(liveController.formatIndex)
-                .codec
-                .getOrFirst(liveController.codecIndex);
-            final len = item.urlInfo.length;
-            if (len <= 1) return null;
-            final nextIdx = (liveController.liveUrlIndex + 1) % len;
-            await liveController.initLiveUrl(
-              streamIndex: liveController.streamIndex,
-              formatIndex: liveController.formatIndex,
-              codecIndex: liveController.codecIndex,
-              liveUrlIndex: nextIdx,
-            );
-            return '已保持原画质切到备用线路 ${nextIdx + 1}/$len';
-          } catch (_) {
-            return null;
-          }
-        },
-        captureFrame: () async {""",
+            try {
+              final item = liveController.stream
+                  .getOrFirst(liveController.streamIndex)
+                  .format
+                  .getOrFirst(liveController.formatIndex)
+                  .codec
+                  .getOrFirst(liveController.codecIndex);
+              final len = item.urlInfo.length;
+              if (len <= 1) return null;
+              final nextIdx = (liveController.liveUrlIndex + 1) % len;
+              await liveController.initLiveUrl(
+                streamIndex: liveController.streamIndex,
+                formatIndex: liveController.formatIndex,
+                codecIndex: liveController.codecIndex,
+                liveUrlIndex: nextIdx,
+              );
+              return '已保持原画质切到备用线路 ${nextIdx + 1}/$len';
+            } catch (_) {
+              return null;
+            }
+          },
+          captureFrame: () async {""",
               )
               lp = lp.replace(
                   "onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm));",
@@ -164,22 +164,22 @@ jobs:
               vp = vp.replace(
                   "onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),",
                   """onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),
-        topRepliesProvider: () {
-          final out = <String>[];
-          try {
-            final dynamic state = _videoReplyController.loadingState.value;
-            final dynamic list = state?.response;
-            if (list is List) {
-              for (int i = 0; i < list.length && out.length < 15; i++) {
-                final msg = list[i]?.content?.message?.toString().trim();
-                if (msg != null && msg.isNotEmpty) {
-                  out.add(msg.length > 140 ? msg.substring(0, 140) : msg);
+          topRepliesProvider: () {
+            final out = <String>[];
+            try {
+              final dynamic state = _videoReplyController.loadingState.value;
+              final dynamic list = state?.response;
+              if (list is List) {
+                for (int i = 0; i < list.length && out.length < 15; i++) {
+                  final msg = list[i]?.content?.message?.toString().trim();
+                  if (msg != null && msg.isNotEmpty) {
+                    out.add(msg.length > 140 ? msg.substring(0, 140) : msg);
+                  }
                 }
               }
-            }
-          } catch (_) {}
-          return out;
-        },""",
+            } catch (_) {}
+            return out;
+          },""",
               )
               vp_p.write_text(vp, encoding='utf-8')
 
