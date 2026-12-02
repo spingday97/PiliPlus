@@ -161,7 +161,7 @@ jobs:
           import re
           up, c = re.subn(
               r"static Future<void> checkUpdate\(\[bool isAuto = true\]\) async \{[\s\S]*?\n  \}\n\n  static void _showUpdateDialog",
-              helper_code + "\n" + new_check_update.replace("static Future<void> checkUpdate([bool isAuto = true]) async {", "", 1) + "\n\n  static void _showUpdateDialog",
+              lambda _: helper_code + "\n" + new_check_update.replace("static Future<void> checkUpdate([bool isAuto = true]) async {", "", 1) + "\n\n  static void _showUpdateDialog",
               up,
               count=1,
           )
