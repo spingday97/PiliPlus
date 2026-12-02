@@ -1,3 +1,8 @@
+import 'dart:io';
+
+import 'package:PiliPlus/services/ai_companion/ai_config.dart';
+import 'package:PiliPlus/services/ai_companion/avatar_theme_manager.dart';
+import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum PetMood {
@@ -54,6 +59,7 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
     super.didChangeDependencies();
     if (!_precached) {
       _precached = true;
+      AiAvatarThemeManager.init();
       for (final mood in PetMood.values) {
         precacheImage(
           ResizeImage(
@@ -67,6 +73,26 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
     }
   }
 
+  Widget _fallbackWidget() {
+    return Container(
+      width: widget.size * 0.56,
+      height: widget.size * 0.56,
+      decoration: BoxDecoration(
+        color: const Color(0xCC1B1F2A),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: const Color(0x66FFFFFF),
+          width: 1.2,
+        ),
+      ),
+      child: const Icon(
+        Icons.auto_awesome_rounded,
+        color: Colors.white,
+        size: 22,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -77,41 +103,46 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
           enabled: !widget.freezeAnimation,
           child: Transform.flip(
             flipX: widget.flipX,
-            child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 100),
-            switchInCurve: Curves.easeOut,
-            switchOutCurve: Curves.easeIn,
-            child: Image.asset(
-              widget.mood.assetPath,
-              key: ValueKey<PetMood>(widget.mood),
-              width: widget.size,
-              height: widget.size,
-              cacheWidth: 200,
-              cacheHeight: 200,
-              gaplessPlayback: true,
-              fit: BoxFit.contain,
-              filterQuality: widget.lowPower
-                  ? FilterQuality.low
-                  : FilterQuality.medium,
-              errorBuilder: (_, _, _) => Container(
-                width: widget.size * 0.56,
-                height: widget.size * 0.56,
-                decoration: BoxDecoration(
-                  color: const Color(0xCC1B1F2A),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0x66FFFFFF),
-                    width: 1.2,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
-            ),
-          ),
+            child: Obx(() {
+              final themeVer = AiAvatarThemeManager.themeVersion.value;
+              final activeTheme = AiCompanionStorage.configNotifier.value.activeAvatarTheme;
+              final File? customFile =
+                  AiAvatarThemeManager.resolveCustomFile(widget.mood.key, activeTheme);
+              final fq = widget.lowPower ? FilterQuality.low : FilterQuality.medium;
+
+              final Widget imgWidget = customFile != null
+                  ? Image.file(
+                      customFile,
+                      key: ValueKey<String>('file_${widget.mood.key}_${activeTheme}_$themeVer'),
+                      width: widget.size,
+                      height: widget.size,
+                      cacheWidth: 200,
+                      cacheHeight: 200,
+                      gaplessPlayback: true,
+                      fit: BoxFit.contain,
+                      filterQuality: fq,
+                      errorBuilder: (_, _, _) => _fallbackWidget(),
+                    )
+                  : Image.asset(
+                      widget.mood.assetPath,
+                      key: ValueKey<String>('asset_${widget.mood.key}'),
+                      width: widget.size,
+                      height: widget.size,
+                      cacheWidth: 200,
+                      cacheHeight: 200,
+                      gaplessPlayback: true,
+                      fit: BoxFit.contain,
+                      filterQuality: fq,
+                      errorBuilder: (_, _, _) => _fallbackWidget(),
+                    );
+
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 100),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                child: imgWidget,
+              );
+            }),
           ),
         ),
       ),

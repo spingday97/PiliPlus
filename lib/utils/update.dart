@@ -163,7 +163,7 @@ static Future<void> checkUpdate([bool isAuto = true]) async {
     }
     final int latest =
         DateTime.parse(data['created_at'].toString()).millisecondsSinceEpoch ~/ 1000;
-    if (BuildConfig.buildTime >= latest) {
+    if (BuildConfig.buildTime + 1800 >= latest) {
       if (!isAuto) {
         SmartDialog.showToast('已是最新版本');
       }
