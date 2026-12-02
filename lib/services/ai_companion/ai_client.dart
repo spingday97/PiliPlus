@@ -39,6 +39,8 @@ class AiCompanionClient {
     ),
   );
 
+  static final Dio _videoDio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 12), receiveTimeout: const Duration(seconds: 45), sendTimeout: const Duration(seconds: 35)));
+
   static final Dio _visionDio = Dio(
     BaseOptions(
       connectTimeout: const Duration(seconds: 10),
@@ -371,7 +373,41 @@ class AiCompanionClient {
     }
   }
 
-  static Future<AiStructuredReply> visionCompletion({
+  
+static Future<AiStructuredReply> videoCompletion({
+  required AiCompanionConfig config,
+  required Uint8List videoBytes,
+  required String prompt,
+  required String systemPrompt,
+}) async {
+  if (_activeVisionCancelToken != null && !_activeVisionCancelToken!.isCancelled) {
+    _activeVisionCancelToken!.cancel('superseded');
+  }
+  final cancelToken = CancelToken();
+  _activeVisionCancelToken = cancelToken;
+  final endpoint = config.resolveVision();
+  final b64 = base64Encode(videoBytes);
+  final messages = <Map<String, dynamic>>[
+    {'role': 'system', 'content': systemPrompt},
+    {
+      'role': 'user',
+      'content': [
+        {'type': 'text', 'text': prompt},
+        {'type': 'video_url', 'video_url': {'url': 'data:video/mp4;base64,$b64'}},
+      ],
+    },
+  ];
+  try {
+    final raw = await _rawRequest(dio: _videoDio, endpoint: endpoint, messages: messages, jsonMode: false, disableThinking: config.disableThinking, cancelToken: cancelToken);
+    return parseStructuredReply(raw);
+  } catch (e) {
+    throw _toFriendlyError(e);
+  } finally {
+    if (identical(_activeVisionCancelToken, cancelToken)) _activeVisionCancelToken = null;
+  }
+}
+
+static Future<AiStructuredReply> visionCompletion({
     required AiCompanionConfig config,
     required Uint8List imageBytes,
     required String prompt,

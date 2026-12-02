@@ -28,7 +28,7 @@ class WatchMemoryRecorder {
     stop();
     _vodTimer = Timer.periodic(const Duration(seconds: 9), (_) async {
       final pos = posFn(), dur = durFn(), dm = dmFn?.call() ?? const <String>[];
-      if (frameFn != null) { try { final b = await frameFn(); if (b != null && b.isNotEmpty) lastSampledFrame = b; } catch (_) {} }
+      // Background periodic screenshot disabled to prevent GPU/UI micro-stutter
       _vod.add(WatchTimelineEntry(positionSec: pos, note: dm.isEmpty ? '画面正常播放' : '弹幕：${dm.take(4).join(' / ')}'));
       if (_vod.length > 30) _vod.removeAt(0);
       if (dur > 30 && pos / dur >= 0.75 && !_tripled.contains(bvid)) {
@@ -43,7 +43,7 @@ class WatchMemoryRecorder {
     _liveTimer = Timer.periodic(const Duration(seconds: 7), (_) async {
       final now = DateTime.now(), dm = dmFn(), delta = dm.length - _lastDm;
       _lastDm = dm.length;
-      if (frameFn != null) { try { final b = await frameFn(); if (b != null && b.isNotEmpty) lastSampledFrame = b; } catch (_) {} }
+      // Background periodic screenshot disabled to prevent GPU/UI micro-stutter
       final recent = dm.length > 25 ? dm.sublist(dm.length - 25) : dm;
       _live.add((at: now, text: recent.isEmpty ? '直播采样正常' : '7秒+$delta条弹幕：${recent.take(5).join(' / ')}'));
       _live.removeWhere((e) => now.difference(e.at) > const Duration(seconds: 60));
@@ -54,13 +54,13 @@ class WatchMemoryRecorder {
     });
   }
 
-  Future<Uint8List?> fetchLowBitrateMediaBytes(String? url) async {
+  Future<Uint8List?> fetchLowBitrateMediaBytes(String? url, {int maxBytes = maxMediaBytes}) async {
     if (url == null || url.trim().isEmpty) return null;
     try {
-      final r = await _dio.get<List<int>>(url, options: Options(headers: const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'}));
+      final headers = const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'}; try { final head = await _dio.head<void>(url, options: Options(headers: headers)); final len = int.tryParse(head.headers.value('content-length') ?? ''); if (len != null && len > maxBytes) return null; } catch (_) {} final r = await _dio.get<List<int>>(url, options: Options(headers: headers));
       final d = r.data;
       if (d == null || d.isEmpty) return null;
-      return Uint8List.fromList(d.length > maxMediaBytes ? d.sublist(0, maxMediaBytes) : d);
+      if (d.length > maxBytes) return null; return Uint8List.fromList(d);
     } catch (_) { return null; }
   }
 

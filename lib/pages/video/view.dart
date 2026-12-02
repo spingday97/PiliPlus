@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:PiliPlus/services/ai/ai_chat_sheet.dart';
+import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
 import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';
@@ -1505,7 +1506,7 @@ color: colorScheme.primary,
         author: author,
         positionSecondsProvider: () => videoDetailController.plPlayerController.position.value,
         durationSecondsProvider: () => videoDetailController.plPlayerController.duration.value,
-        subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } } catch (_) {} return ''; },
+        subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } final subs = videoDetailController.subtitles; if (subs.isNotEmpty) { final target = subs.firstWhere((s) => (s.lan ?? '').contains('zh') && (s.subtitleUrl?.isNotEmpty ?? false), orElse: () => subs.first); final url = target.subtitleUrl; if (url != null && url.isNotEmpty) { final vtt = await VideoHttp.getSubtitles(url); if (vtt != null && vtt.trim().isNotEmpty) return vtt; } } } catch (_) {} return ''; },
         lowBitrateDashAudioProvider: () { try { final a = videoDetailController.data.dash?.audio; if (a != null && a.isNotEmpty) return a.last.baseUrl; } catch (_) {} return null; },
         lowBitrateDashVideoProvider: () { try { final v = videoDetailController.data.dash?.video; if (v != null && v.isNotEmpty) return v.last.baseUrl; } catch (_) {} return null; },
         onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),
