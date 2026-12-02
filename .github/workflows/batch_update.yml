@@ -22,7 +22,7 @@ jobs:
 
           p = Path("lib/pages/dynamics/widgets/dynamic_ai_translate.dart")
           p.write_text(
-          """import 'dart:convert';
+          r"""import 'dart:convert';
 
           import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
           import 'package:PiliPlus/models/dynamics/result.dart';
@@ -74,7 +74,7 @@ jobs:
                   if (n.type == 'RICH_TEXT_NODE_TYPE_EMOJI' && n.emoji != null) {
                     final key = (n.origText ?? n.text ?? '').trim();
                     final url = n.emoji!.url;
-                    if (key.isNotEmpty && url.isNotEmpty) {
+                    if (key.isNotEmpty && url != null && url.isNotEmpty) {
                       map[key] = (url: url, size: (n.emoji!.size).toDouble());
                     }
                   }
