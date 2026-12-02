@@ -15,27 +15,141 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fix pet avatar size and fullscreen peek edge docking
+      - name: Add peek_bottom docking and portrait idle edge snap
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
+          # 1. pet_avatar_widget.dart: add peekBottom('peek_bottom')
+          pet_p = Path("lib/services/ai_companion/pet_avatar_widget.dart")
+          pet_t = pet_p.read_text(encoding="utf-8")
+          pet_t = pet_t.replace("  peek('peek');", "  peek('peek'),\n  peekBottom('peek_bottom');", 1)
+          pet_t = pet_t.replace(
+              "      'peek' => PetMood.peek,",
+              "      'peek' => PetMood.peek,\n      'peek_bottom' => PetMood.peekBottom,",
+              1,
+          )
+          pet_p.write_text(pet_t, encoding="utf-8")
+
+          # 2. avatar_theme_manager.dart: add 'peek_bottom' to moodKeys
+          atm_p = Path("lib/services/ai_companion/avatar_theme_manager.dart")
+          atm_t = atm_p.read_text(encoding="utf-8")
+          atm_t = atm_t.replace("    'peek',\n  ];", "    'peek',\n    'peek_bottom',\n  ];", 1)
+          atm_t = atm_t.replace("idle/laugh/shock/smug/drag/peek.webp", "idle/laugh/shock/smug/drag/peek/peek_bottom.webp", 1)
+          atm_p.write_text(atm_t, encoding="utf-8")
+
+          # 3. ai_setting_page.dart: update 6 -> 7 moods text
+          set_p = Path("lib/pages/setting/pages/ai_setting_page.dart")
+          set_t = set_p.read_text(encoding="utf-8")
+          set_t = set_t.replace("idle/laugh/shock/smug/drag/peek", "idle/laugh/shock/smug/drag/peek/peek_bottom", 1)
+          set_t = set_t.replace("${t.moodCount}/6 动作", "${t.moodCount}/7 动作", 1)
+          set_p.write_text(set_t, encoding="utf-8")
+
+          # 4. ai_floating_overlay.dart: fullscreen bottom docking (peek_bottom) + portrait idle edge-snap
           ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
           ov_t = ov_p.read_text(encoding="utf-8")
 
-          old_sz = "double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 92.0 : 44.0;"
-          new_sz = "double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 68.0 : 44.0;"
-          assert old_sz in ov_t, "old_sz missing"
-          ov_t = ov_t.replace(old_sz, new_sz, 1)
+          ov_t = ov_t.replace(
+              "  bool _snappedLeft = false;",
+              "  bool _snappedLeft = false;\n  bool _snappedBottom = false;",
+              1,
+          )
 
-          old_pk = "renderX = _snappedLeft ? -_avatarSize * 0.45 : size.width - _avatarSize * 0.55;"
-          new_pk = "renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize);"
-          assert old_pk in ov_t, "old_pk missing"
-          ov_t = ov_t.replace(old_pk, new_pk, 1)
+          old_snap = """  void _snapToEdge(double screenWidth, double velocityX) {
+              final centerX = _dx + _avatarSize / 2;
+              final snapLeft = centerX < screenWidth / 2;
+              _snappedLeft = snapLeft;
+              final targetX = snapLeft ? 4.0 : (screenWidth - _avatarSize - 4.0);"""
 
-          ov_t = ov_t.replace("              ? 0.70", "              ? 0.85", 1)
+          new_snap = """  void _snapToEdge(double screenWidth, double velocityX, {double? screenHeight, bool isFullScreen = false}) {
+              final centerX = _dx + _avatarSize / 2;
+              final snapLeft = centerX < screenWidth / 2;
+              _snappedLeft = snapLeft;
+              if (isFullScreen && screenHeight != null && (_dy + _avatarSize) >= screenHeight * 0.72) {
+                _snappedBottom = true;
+                setState(() {
+                  _dx = _dx.clamp(4.0, (screenWidth - _avatarSize - 4.0).clamp(4.0, 3000.0));
+                  _dy = (screenHeight - _avatarSize).clamp(0.0, 3000.0);
+                });
+                return;
+              }
+              _snappedBottom = false;
+              final targetX = snapLeft ? 4.0 : (screenWidth - _avatarSize - 4.0);"""
+
+          assert old_snap in ov_t, "old_snap missing"
+          ov_t = ov_t.replace(old_snap, new_snap, 1)
+
+          old_exit_fs = """                setState(() { _dx = _portraitDx; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });"""
+          new_exit_fs = """                _snappedBottom = false;
+                          final pTargetX = _portraitSnappedLeft ? 4.0 : (size.width - _avatarSize - 4.0).clamp(4.0, 3000.0);
+                          setState(() { _dx = pTargetX; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });"""
+          assert old_exit_fs in ov_t, "old_exit_fs missing"
+          ov_t = ov_t.replace(old_exit_fs, new_exit_fs, 1)
+
+          old_render = """          final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
+                    double renderX = _dx.clamp(4.0, maxVisibleX);
+                    if (shouldPeek) {
+                      renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize);
+                    }
+
+                    final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
+                    final maxY = isFullScreenPlayer
+                        ? (size.height * 0.78 - _avatarSize).clamp(minY, (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0))
+                        : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);
+                    final renderY = _dy.clamp(minY, maxY);"""
+
+          new_render = """          final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
+                    double renderX = _dx.clamp(4.0, maxVisibleX);
+                    if (!isFullScreenPlayer && !isExpanded && !isDragging && !_springCtrl.isAnimating) {
+                      // Portrait idle auto edge-snap based on current side
+                      _snappedLeft = (_dx + _avatarSize / 2) < size.width / 2;
+                      renderX = _snappedLeft ? 4.0 : maxVisibleX;
+                    }
+
+                    final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
+                    final dragMaxY = (size.height - pad.bottom - _avatarSize - 4).clamp(minY, 3000.0);
+                    final maxY = isFullScreenPlayer
+                        ? (_snappedBottom
+                            ? (size.height - _avatarSize).clamp(minY, 3000.0)
+                            : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))
+                        : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);
+
+                    double renderY = _dy.clamp(minY, maxY);
+                    if (shouldPeek) {
+                      if (_snappedBottom) {
+                        renderX = _dx.clamp(4.0, maxVisibleX);
+                        renderY = (size.height - _avatarSize).clamp(0.0, 3000.0);
+                      } else {
+                        renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize);
+                      }
+                    }"""
+
+          assert old_render in ov_t, "old_render missing"
+          ov_t = ov_t.replace(old_render, new_render, 1)
+
+          ov_t = ov_t.replace(
+              "_dy = (_dy + d.delta.dy).clamp(minY, maxY);",
+              "_dy = (_dy + d.delta.dy).clamp(minY, isFullScreenPlayer ? dragMaxY : maxY);",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "_snapToEdge(size.width, d.velocity.pixelsPerSecond.dx);",
+              "_snapToEdge(size.width, d.velocity.pixelsPerSecond.dx, screenHeight: size.height, isFullScreen: isFullScreenPlayer);",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "_snapToEdge(size.width, 0);",
+              "_snapToEdge(size.width, 0, screenHeight: size.height, isFullScreen: isFullScreenPlayer);",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "PetAvatarWidget(mood: shouldPeek ? PetMood.peek : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && _snappedLeft)",
+              "PetAvatarWidget(mood: shouldPeek ? (_snappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && !_snappedBottom && _snappedLeft)",
+              1,
+          )
+
           ov_p.write_text(ov_t, encoding="utf-8")
-          print("Updated avatar size to 68.0 and flush peek edge!")
+          print("Applied peek_bottom + portrait idle edge-snap cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -45,14 +159,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/services/ai_companion/ai_floating_overlay.dart
+          flutter analyze --no-fatal-infos lib/services/ai_companion/ lib/pages/setting/pages/ai_setting_page.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/services/ai_companion/ai_floating_overlay.dart
+          git add lib/services/ai_companion/ lib/pages/setting/pages/ai_setting_page.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Tune pet avatar size to 68dp and flush fullscreen peek edge"
+            git commit -m "Add peek_bottom fullscreen bottom docking and portrait idle edge snap"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
