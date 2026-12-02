@@ -15,6 +15,61 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fix pet avatar size and fullscreen peek edge docking
+        run: |
+          python3 - << 'PYEOF'
+          from pathlib import Path
+
+          ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          ov_t = ov_p.read_text(encoding="utf-8")
+
+          old_sz = "double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 92.0 : 44.0;"
+          new_sz = "double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 68.0 : 44.0;"
+          assert old_sz in ov_t, "old_sz missing"
+          ov_t = ov_t.replace(old_sz, new_sz, 1)
+
+          old_pk = "renderX = _snappedLeft ? -_avatarSize * 0.45 : size.width - _avatarSize * 0.55;"
+          new_pk = "renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize);"
+          assert old_pk in ov_t, "old_pk missing"
+          ov_t = ov_t.replace(old_pk, new_pk, 1)
+
+          ov_t = ov_t.replace("              ? 0.70", "              ? 0.85", 1)
+          ov_p.write_text(ov_t, encoding="utf-8")
+          print("Updated avatar size to 68.0 and flush peek edge!")
+          PYEOF
+      - name: Setup Flutter and run flutter analyze
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: 'stable'
+      - name: Analyze Dart code
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos lib/services/ai_companion/ai_floating_overlay.dart
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/services/ai_companion/ai_floating_overlay.dart
+          if ! git diff --cached --quiet; then
+            git commit -m "Tune pet avatar size to 68dp and flush fullscreen peek edge"
+            git pull --rebase --autostash && git push
+          fi
+      - name: Trigger Build APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run build.yml --ref main
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Part 3 overlay shortcuts panel fix and detail context
         run: |
           python3 - << 'PYEOF'
