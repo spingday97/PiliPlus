@@ -11,173 +11,230 @@ permissions:
   actions: write
 
 jobs:
-  update-ver-notes-and-updater:
+  fix-media3-source-error:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Bump pubspec version, write release_notes.md, and fix update.dart
+      - name: Harden LiveMedia3Manager.kt and add auto-recovery in controller.dart
         run: |
           python3 - << 'PYEOF'
           import textwrap
           from pathlib import Path
 
-          # 1. Bump version in pubspec.yaml from 2.3.9+1 to 2.4.0+1
-          pub_p = Path("pubspec.yaml")
-          pub = pub_p.read_text(encoding='utf-8')
-          pub = pub.replace("version: 2.3.9+1", "version: 2.4.0+1", 1)
-          pub_p.write_text(pub, encoding='utf-8')
+          # 1. Upgrade LiveMedia3Manager.kt
+          kt_p = Path("android/app/src/main/kotlin/com/example/piliplus/LiveMedia3Manager.kt")
+          kt_p.write_text(textwrap.dedent("""
+          package com.example.piliplus
 
-          # 2. Write release_notes.md
-          Path("release_notes.md").write_text(textwrap.dedent("""
-          ## v2.4.0 更新说明
+          import android.content.Context
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.Surface
+          import androidx.media3.common.MediaItem
+          import androidx.media3.common.MimeTypes
+          import androidx.media3.common.PlaybackException
+          import androidx.media3.common.Player
+          import androidx.media3.common.VideoSize
+          import androidx.media3.datasource.DefaultHttpDataSource
+          import androidx.media3.exoplayer.DefaultLoadControl
+          import androidx.media3.exoplayer.ExoPlayer
+          import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+          import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+          import io.flutter.plugin.common.MethodCall
+          import io.flutter.plugin.common.MethodChannel
+          import io.flutter.view.TextureRegistry
 
-          ### 全新「AI 陪看与语音/文字搭子」
-          - **动态桌面宠物形象**：支持 5 套透明动态 WebP 动作（待机、爆笑、震惊、得意、悬空拖拽），弹性物理贴边、全屏半隐藏探头、30 秒省电休眠冻结动画，可在「虚拟形象」与「极简悬浮球」间随时切换。
-          - **免开窗按住说话语音识别**：直接长按形象或悬浮球说话，松手通过免费 SenseVoiceSmall 模型秒转文字执行指令或气泡回复。
-          - **B 站深度联动**：支持语音/文字直接打开 UP 主主页、直播间、视频、搜索及回首页；点播支持长视频「省流笔记」（带可点击 `[MM:SS]` 跳转）、评论区「热评避坑」及观看 ≥75% 主动询问一键三连。
-          - **无字幕视频与多模型路由**：自动后台拉取隐藏 `ai-zh` 字幕，无字幕支持 20MB 内 360P 低码率视频流直传视觉模型；支持主力/兜底（429/超时自动切换）、火山方舟关闭深度思考与长期记忆管理。
+          class LiveMedia3Manager(
+              private val context: Context,
+              private val textureRegistry: TextureRegistry,
+              private val channel: MethodChannel,
+          ) : MethodChannel.MethodCallHandler {
 
-          ### 直播与播放器优化
-          - **Android 直播间可选 Media3（ExoPlayer）内核**：支持 HLS 原画流畅播放与画中画小窗（设置 → 音视频解码开启），卡顿时保持原画质一键切备用 CDN 线路。
-          - **检查更新防限流修复**：当 GitHub API 触发匿名限流时自动切换为网页端 Atom/Assets 通道解析最新 Release，解决“接口未返回数据”报错。
+              private var player: ExoPlayer? = null
+              private var textureEntry: TextureRegistry.SurfaceTextureEntry? = null
+              private var surface: Surface? = null
+              private val mainHandler = Handler(Looper.getMainLooper())
+              private var autoRetryCount = 0
+
+              override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+                  when (call.method) {
+                      "open" -> {
+                          val url = call.argument<String>("url")
+                          if (url.isNullOrEmpty()) {
+                              result.error("INVALID_URL", "Live stream URL is empty", null)
+                              return
+                          }
+                          val userAgent = call.argument<String>("userAgent")
+                              ?: "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                          val referer = call.argument<String>("referer") ?: ""
+                          val autoplay = call.argument<Boolean>("autoplay") ?: true
+                          val texId = openStream(url, userAgent, referer, autoplay)
+                          result.success(texId)
+                      }
+                      "play" -> {
+                          player?.playWhenReady = true
+                          player?.play()
+                          result.success(null)
+                      }
+                      "pause" -> {
+                          player?.playWhenReady = false
+                          player?.pause()
+                          result.success(null)
+                      }
+                      "setVolume" -> {
+                          val vol = call.argument<Double>("volume")?.toFloat() ?: 1.0f
+                          player?.volume = vol.coerceIn(0f, 1f)
+                          result.success(null)
+                      }
+                      "dispose" -> {
+                          dispose()
+                          result.success(null)
+                      }
+                      else -> result.notImplemented()
+                  }
+              }
+
+              private fun openStream(
+                  url: String,
+                  userAgent: String,
+                  referer: String,
+                  autoplay: Boolean,
+              ): Long {
+                  dispose()
+                  autoRetryCount = 0
+
+                  val entry = textureRegistry.createSurfaceTexture()
+                  textureEntry = entry
+                  val surf = Surface(entry.surfaceTexture())
+                  surface = surf
+
+                  val httpFactory = DefaultHttpDataSource.Factory()
+                      .setUserAgent(userAgent)
+                      .setAllowCrossProtocolRedirects(true)
+                      .setConnectTimeoutMs(10000)
+                      .setReadTimeoutMs(12000)
+
+                  if (referer.isNotEmpty()) {
+                      httpFactory.setDefaultRequestProperties(mapOf("Referer" to referer))
+                  }
+
+                  val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
+                      .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
+
+                  val loadControl = DefaultLoadControl.Builder()
+                      .setBufferDurationsMs(6000, 20000, 900, 2000)
+                      .build()
+
+                  val exo = ExoPlayer.Builder(context)
+                      .setMediaSourceFactory(mediaSourceFactory)
+                      .setLoadControl(loadControl)
+                      .build()
+
+                  exo.setVideoSurface(surf)
+                  exo.addListener(object : Player.Listener {
+                      override fun onPlaybackStateChanged(playbackState: Int) {
+                          if (playbackState == Player.STATE_READY) {
+                              autoRetryCount = 0
+                          }
+                          notifyState(exo, playbackState)
+                      }
+
+                      override fun onIsPlayingChanged(isPlaying: Boolean) {
+                          notifyState(exo, exo.playbackState)
+                      }
+
+                      override fun onVideoSizeChanged(videoSize: VideoSize) {
+                          if (videoSize.width > 0 && videoSize.height > 0) {
+                              entry.surfaceTexture().setDefaultBufferSize(videoSize.width, videoSize.height)
+                              mainHandler.post {
+                                  channel.invokeMethod(
+                                      "onVideoSize",
+                                      mapOf("width" to videoSize.width, "height" to videoSize.height),
+                                  )
+                              }
+                          }
+                      }
+
+                      override fun onPlayerError(error: PlaybackException) {
+                          if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                              exo.seekToDefaultPosition()
+                              exo.prepare()
+                              return
+                          }
+                          if (autoRetryCount < 2) {
+                              autoRetryCount++
+                              mainHandler.postDelayed({
+                                  if (player === exo) {
+                                      exo.seekToDefaultPosition()
+                                      exo.prepare()
+                                      exo.playWhenReady = true
+                                  }
+                              }, 800)
+                              return
+                          }
+                          mainHandler.post {
+                              channel.invokeMethod(
+                                  "onError",
+                                  mapOf("message" to (error.localizedMessage ?: error.errorCodeName)),
+                              )
+                          }
+                      }
+                  })
+
+                  val itemBuilder = MediaItem.Builder().setUri(url)
+                  if (url.contains(".m3u8", ignoreCase = true) ||
+                      url.contains("hls", ignoreCase = true)) {
+                      itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+                  }
+                  exo.setMediaItem(itemBuilder.build())
+                  exo.playWhenReady = autoplay
+                  exo.prepare()
+                  player = exo
+                  return entry.id()
+              }
+
+              private fun notifyState(exo: ExoPlayer, state: Int) {
+                  val buffering = state == Player.STATE_BUFFERING
+                  val playing = exo.isPlaying
+                  val ready = state == Player.STATE_READY
+                  mainHandler.post {
+                      channel.invokeMethod(
+                          "onStateChanged",
+                          mapOf("buffering" to buffering, "playing" to playing, "ready" to ready),
+                      )
+                  }
+              }
+
+              fun dispose() {
+                  player?.release()
+                  player = null
+                  surface?.release()
+                  surface = null
+                  textureEntry?.release()
+                  textureEntry = null
+              }
+          }
           """).lstrip('\n'), encoding='utf-8')
 
-          # 3. Patch lib/utils/update.dart with /releases/latest + Atom/expanded_assets fallback
-          up_p = Path("lib/utils/update.dart")
-          up = up_p.read_text(encoding='utf-8')
-
-          helper_code = textwrap.dedent("""
-          static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
-            final dio = Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                followRedirects: true,
-                headers: {'user-agent': BrowserUa.mob},
-              ),
-            );
-            final atomResp = await dio.get<String>(
-              '${Constants.sourceCodeUrl}/releases.atom',
-            );
-            final xml = atomResp.data ?? '';
-            final entryMatch = RegExp(r'<entry>([\\s\\S]*?)</entry>').firstMatch(xml);
-            if (entryMatch == null) return null;
-            final entry = entryMatch.group(1)!;
-            final tagMatch = RegExp(r'/releases/tag/([^"\\s<]+)').firstMatch(entry);
-            final tagName = tagMatch?.group(1);
-            if (tagName == null || tagName.isEmpty) return null;
-
-            final updatedMatch = RegExp(r'<updated>([^<]+)</updated>').firstMatch(entry);
-            final createdAt = updatedMatch?.group(1) ?? DateTime.now().toUtc().toIso8601String();
-
-            var bodyText = '';
-            final contentMatch = RegExp(r'<content[^>]*>([\\s\\S]*?)</content>').firstMatch(entry);
-            if (contentMatch != null) {
-              bodyText = contentMatch.group(1)!
-                  .replaceAll('&lt;', '<')
-                  .replaceAll('&gt;', '>')
-                  .replaceAll('&amp;', '&')
-                  .replaceAll('&quot;', '"')
-                  .replaceAll(RegExp(r'<br\\s*/?>', caseSensitive: false), '\\n')
-                  .replaceAll(RegExp(r'<[^>]+>'), '')
-                  .trim();
-            }
-
-            final assets = <Map<String, String>>[];
-            try {
-              final assetsResp = await dio.get<String>(
-                '${Constants.sourceCodeUrl}/releases/expanded_assets/$tagName',
-              );
-              final html = assetsResp.data ?? '';
-              final hrefRe = RegExp(r'href="([^"]*?/releases/download/[^"]+)"');
-              for (final m in hrefRe.allMatches(html)) {
-                final rawHref = m.group(1)!;
-                final fullUrl = rawHref.startsWith('http') ? rawHref : 'https://github.com$rawHref';
-                final fileName = fullUrl.split('/').last.split('?').first;
-                assets.add({'name': fileName, 'browser_download_url': fullUrl});
-              }
-            } catch (_) {}
-
-            return {
-              'tag_name': tagName,
-              'created_at': createdAt,
-              'body': bodyText.isEmpty ? '发现新版本 $tagName' : bodyText,
-              'assets': assets,
-            };
-          }
-
-          static Future<void> checkUpdate([bool isAuto = true]) async {""").lstrip('\n')
-
-          new_check_update = textwrap.dedent("""
-          static Future<void> checkUpdate([bool isAuto = true]) async {
-            if (kDebugMode) return;
-            SmartDialog.dismiss();
-            try {
-              Map? data;
-              try {
-                final res = await Request().get(
-                  '${Api.latestApp}/latest',
-                  options: Options(
-                    headers: {
-                      'user-agent': BrowserUa.mob,
-                      'accept': 'application/vnd.github+json',
-                    },
-                    extra: {'account': const NoAccount()},
-                  ),
-                );
-                if (res.data is Map &&
-                    res.data['tag_name'] != null &&
-                    res.data['created_at'] != null) {
-                  data = res.data as Map;
-                }
-              } catch (_) {}
-
-              data ??= await _fetchLatestFromGitHubAtom();
-
-              if (data == null || data.isEmpty || data['created_at'] == null) {
-                if (!isAuto) {
-                  SmartDialog.showToast('检查更新失败，未获取到版本信息，请检查网络');
-                }
-                return;
-              }
-              final int latest =
-                  DateTime.parse(data['created_at'].toString()).millisecondsSinceEpoch ~/ 1000;
-              if (BuildConfig.buildTime >= latest) {
-                if (!isAuto) {
-                  SmartDialog.showToast('已是最新版本');
-                }
-              } else {
-                _showUpdateDialog(data, isAuto: isAuto);
-              }
-            } catch (e) {
-              if (!isAuto) {
-                SmartDialog.showToast('检查更新失败，请检查网络');
-              }
-              if (kDebugMode) debugPrint('failed to check update: $e');
-            }
-          }""").lstrip('\n')
-
-          import re
-          up, c = re.subn(
-              r"static Future<void> checkUpdate\(\[bool isAuto = true\]\) async \{[\s\S]*?\n  \}\n\n  static void _showUpdateDialog",
-              lambda _: helper_code + "\n" + new_check_update.replace("static Future<void> checkUpdate([bool isAuto = true]) async {", "", 1) + "\n\n  static void _showUpdateDialog",
-              up,
-              count=1,
-          )
-          if c == 0:
-              raise RuntimeError("checkUpdate block not matched in update.dart")
-          up_p.write_text(up, encoding='utf-8')
-          print("Updated pubspec.yaml, release_notes.md, and lib/utils/update.dart cleanly")
+          # 2. Auto-fallback to mpv in PlPlayerController if Media3 still fails after 2 retries
+          pc_p = Path("lib/plugin/pl_player/controller.dart")
+          pc = pc_p.read_text(encoding='utf-8')
+         old_err = "m3.onError = (msg) {\n        SmartDialog.showToast('Media3 播放异常: $msg');\n      };"
+          new_err = "m3.onError = (msg) async {\n        SmartDialog.showToast('Media3 线路异常，自动切回 mpv 播放');\n        useMedia3 = false;\n        media3TextureId.value = null;\n        await LiveMedia3Player.instance.dispose();\n        await setDataSource(dataSource, isLive: true, autoplay: true, isVertical: _isVertical, useMedia3: false);\n      };"
+          if old_err in pc:
+              pc = pc.replace(old_err, new_err, 1)
+              pc_p.write_text(pc, encoding='utf-8')
+              print("Added auto-fallback to mpv in pl_player/controller.dart")
           PYEOF
 
-      - name: Commit and trigger Build #103
+      - name: Commit and trigger Build #104
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add pubspec.yaml release_notes.md lib/utils/update.dart
-          git diff --cached --quiet || git commit -m "Bump version to 2.4.0+1, add release notes, and fix update check rate-limit fallback"
+          git add android/app/src/main/kotlin/com/example/piliplus/LiveMedia3Manager.kt lib/plugin/pl_player/controller.dart
+          git diff --cached --quiet || git commit -m "Fix Media3 Source error with M3U8 hint, 6x retry policy, and mpv auto-fallback"
           git push
           gh workflow run build.yml --ref main
