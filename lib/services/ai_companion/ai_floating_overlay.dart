@@ -704,7 +704,7 @@ class AiCompanionOverlay extends StatefulWidget {
 
 class _AiCompanionOverlayState extends State<AiCompanionOverlay>
     with SingleTickerProviderStateMixin {
-  double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 92.0 : 44.0;
+  double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 68.0 : 44.0;
 
   double _dx = 12;
   double _dy = 220;
@@ -836,7 +836,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
           final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
           double renderX = _dx.clamp(4.0, maxVisibleX);
           if (shouldPeek) {
-            renderX = _snappedLeft ? -_avatarSize * 0.45 : size.width - _avatarSize * 0.55;
+            renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize);
           }
 
           final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
@@ -846,7 +846,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
           final renderY = _dy.clamp(minY, maxY);
 
           final avatarOpacity = shouldPeek
-              ? 0.70
+              ? 0.85
               : (lowPower ? 0.78 : 1.0);
 
           final bubbleOnLeft = !_snappedLeft;
