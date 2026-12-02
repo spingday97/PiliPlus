@@ -220,12 +220,12 @@ jobs:
          # 2. Auto-fallback to mpv in PlPlayerController if Media3 still fails after 2 retries
           pc_p = Path("lib/plugin/pl_player/controller.dart")
           pc = pc_p.read_text(encoding='utf-8')
-          old_err = "m3.onError = (msg) {\n        SmartDialog.showToast('Media3 播放异常: $msg');\n      };"
-          new_err = "m3.onError = (msg) async {\n        SmartDialog.showToast('Media3 线路异常，自动切回 mpv 播放');\n        useMedia3 = false;\n        media3TextureId.value = null;\n        await LiveMedia3Player.instance.dispose();\n        await setDataSource(dataSource, isLive: true, autoplay: true, isVertical: _isVertical, useMedia3: false);\n      };"
+          old_err = "m3.onError = (msg) {\n" + " " * 8 + "SmartDialog.showToast('Media3 播放异常: $msg');\n" + " " * 6 + "};"
+          new_err = "m3.onError = (msg) async {\n" + " " * 8 + "SmartDialog.showToast('Media3 线路异常，自动切回 mpv 播放');\n" + " " * 8 + "useMedia3 = false;\n" + " " * 8 + "media3TextureId.value = null;\n" + " " * 8 + "await LiveMedia3Player.instance.dispose();\n" + " " * 8 + "await setDataSource(dataSource, isLive: true, autoplay: true, isVertical: _isVertical, useMedia3: false);\n" + " " * 6 + "};"
           if old_err in pc:
-              pc = pc.replace(old_err, new_err, 1)
-              pc_p.write_text(pc, encoding='utf-8')
-              print("Added auto-fallback to mpv in pl_player/controller.dart")
+            pc = pc.replace(old_err, new_err, 1)
+            pc_p.write_text(pc, encoding='utf-8')
+            print("Added auto-fallback to mpv in pl_player/controller.dart")
           PYEOF
 
       - name: Commit and trigger Build #104
