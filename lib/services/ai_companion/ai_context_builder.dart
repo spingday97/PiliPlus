@@ -11,7 +11,7 @@ enum AiPageKind { general, live, video }
 
 class AiActivePageContext {
   final AiPageKind kind;
-  final String title, author;
+  final String title, author, desc;
   final String? zone, roomId, bvid;
   final int Function()? positionSecondsProvider, durationSecondsProvider;
   final List<String> Function()? recentDanmakuProvider;
@@ -23,7 +23,7 @@ class AiActivePageContext {
   final Future<String?> Function()? switchNextCdnLine;
 
   const AiActivePageContext({
-    required this.kind, this.title = '', this.author = '', this.zone, this.roomId, this.bvid,
+    required this.kind, this.title = '', this.author = '', this.desc = '', this.zone, this.roomId, this.bvid,
     this.positionSecondsProvider, this.durationSecondsProvider, this.recentDanmakuProvider,
     this.subtitleTextProvider, this.lowBitrateDashAudioProvider, this.lowBitrateDashVideoProvider,
     this.captureFrame, this.onTripleAction, this.topRepliesProvider, this.switchNextCdnLine,
@@ -90,7 +90,7 @@ class AiContextBuilder {
     sb.writeln('\n\n【零瞎编铁律】\n1. 只能陈述从真实画面、原声、字幕、时间轴或实时弹幕中明确观测到的事实。\n2. 严禁仅凭标题或简介编造具体剧情；若数据还在缓冲未就绪，如实告知用户正在解析。\n3. 点播提及情节或总结重点时附上 [MM:SS] 格式时间戳（如 [03:25]），方便用户点击跳转。');
 
     if (includeJsonProtocol) {
-      sb.writeln('\n【严格输出格式】\n仅输出合法 JSON：{"reply":"自然口语回复","mood":"idle|laugh|shock|smug","action":"none|search_video|search_live|open_live|open_video|open_user|go_home","params":{"keyword":"","room_id":"","bvid":"","mid":""}}。严禁编造 room_id/bvid/mid。');
+      sb.writeln('\n【严格输出格式】\n仅输出合法 JSON：{"reply":"自然口语回复","mood":"idle|laugh|shock|smug","action":"none|search_video|search_live|open_live|open_video|open_user|go_home","params":{"keyword":"","room_id":"","bvid":"","mid":""}}。严禁编造 room_id/bvid/mid；但当用户要求打开某人主页、直播间或视频而你不知道对应数字ID时，必须直接输出 open_user / open_live / open_video 并把人名或关键词填入 params.keyword（ID留空，客户端会自动静默搜索并直达，不要降级成 search_video）。');
     }
 
     final mem = PetMemoryStore.buildMemorySummary();
@@ -105,7 +105,7 @@ class AiContextBuilder {
     } else {
       final sec = page.positionSecondsProvider?.call() ?? 0;
       final dur = page.durationSecondsProvider?.call() ?? 0;
-      sb.writeln('视频(${config.deepWatchMode ? "深度看片" : "极速模式"}) | BV:${page.bvid ?? ""} | UP:${page.author} | 标题:${page.title} | 进度:${sec ~/ 60}:${(sec % 60).toString().padLeft(2, "0")}/${dur ~/ 60}:${(dur % 60).toString().padLeft(2, "0")}');
+      sb.writeln('视频(${config.deepWatchMode ? "深度看片" : "极速模式"}) | BV:${page.bvid ?? ""} | UP:${page.author} | 标题:${page.title} | 进度:${sec ~/ 60}:${(sec % 60).toString().padLeft(2, "0")}/${dur ~/ 60}:${(dur % 60).toString().padLeft(2, "0")}'); if (page.desc.isNotEmpty) sb.writeln('视频简介：${page.desc.length > 400 ? page.desc.substring(0, 400) : page.desc}');
     }
 
     final follows = await _getFollowedLiveList();

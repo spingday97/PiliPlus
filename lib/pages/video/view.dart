@@ -1485,6 +1485,7 @@ color: colorScheme.primary,
     String title = '';
     String author = '';
     String bvid = '';
+    String desc = '';
     try {
       final dynamic vc = videoDetailController;
       bvid = vc.bvid?.toString() ?? '';
@@ -1492,6 +1493,7 @@ color: colorScheme.primary,
         final dynamic ugc = vc.ugcIntroCtr.videoDetail.value;
         title = ugc?.title?.toString() ?? '';
         author = ugc?.owner?.name?.toString() ?? '';
+        desc = ugc?.desc?.toString() ?? '';
       } catch (_) {
         try {
           title = vc.watchLaterTitle?.toString() ?? '';
@@ -1504,6 +1506,7 @@ color: colorScheme.primary,
         bvid: bvid,
         title: title,
         author: author,
+        desc: desc,
         positionSecondsProvider: () => videoDetailController.plPlayerController.position.value,
         durationSecondsProvider: () => videoDetailController.plPlayerController.duration.value,
         subtitleTextProvider: () async { try { for (final e in videoDetailController.vttSubtitles.values) { if (e.isData && e.id.trim().isNotEmpty) return e.id; } final subs = videoDetailController.subtitles; if (subs.isNotEmpty) { final target = subs.firstWhere((s) => (s.lan ?? '').contains('zh') && (s.subtitleUrl?.isNotEmpty ?? false), orElse: () => subs.first); final url = target.subtitleUrl; if (url != null && url.isNotEmpty) { final vtt = await VideoHttp.getSubtitles(url); if (vtt != null && vtt.trim().isNotEmpty) return vtt; } } } catch (_) {} return ''; },

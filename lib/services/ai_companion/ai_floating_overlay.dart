@@ -5,6 +5,7 @@ import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/services/ai_companion/ai_client.dart';
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
 import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
@@ -635,9 +636,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                 Positioned(
                   left: _snappedLeft ? 12 : null,
                   right: _snappedLeft ? null : 12,
-                  bottom: MediaQuery.viewInsetsOf(context).bottom +
-                      pad.bottom +
-                      104,
+                  bottom: MediaQuery.viewInsetsOf(context).bottom + pad.bottom + 14,
                   child: _buildPanel(context, size),
                 ),
               if (quickText != null && !isExpanded)
@@ -687,6 +686,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                       ),
                     ),
                 ),
+              if (!isExpanded)
               AnimatedPositioned(
                 duration: isDragging
                     ? Duration.zero
@@ -988,7 +988,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                         cursorColor: Colors.white,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (val) async {
-                          _inputCtrl.clear();
+                          _inputCtrl.value = TextEditingValue.empty;
                           await ctrl.sendText(val);
                         },
                         decoration: const InputDecoration(
@@ -1012,7 +1012,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                           ? null
                           : () async {
                               final t = _inputCtrl.text;
-                              _inputCtrl.clear();
+                              _inputCtrl.value = TextEditingValue.empty;
                               await ctrl.sendText(t);
                             },
                       icon: const Icon(Icons.send_rounded),

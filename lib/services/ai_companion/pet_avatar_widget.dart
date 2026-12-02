@@ -72,34 +72,39 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
         child: TickerMode(
           enabled: !widget.freezeAnimation,
           child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 100),
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-        child: Image.asset(
-          widget.mood.assetPath,
-          key: ValueKey<PetMood>(widget.mood),
-          width: widget.size,
-          height: widget.size,
-          cacheWidth: 200,
-          cacheHeight: 200,
-          gaplessPlayback: true,
-          fit: BoxFit.contain,
-          filterQuality:
-              widget.lowPower ? FilterQuality.low : FilterQuality.medium,
-          errorBuilder: (_, _, _) => Container(
-            width: widget.size * 0.56,
-            height: widget.size * 0.56,
-            decoration: BoxDecoration(
-              color: const Color(0xCC1B1F2A),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0x66FFFFFF), width: 1.2),
+            duration: const Duration(milliseconds: 100),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: Image.asset(
+              widget.mood.assetPath,
+              key: ValueKey<PetMood>(widget.mood),
+              width: widget.size,
+              height: widget.size,
+              cacheWidth: 200,
+              cacheHeight: 200,
+              gaplessPlayback: true,
+              fit: BoxFit.contain,
+              filterQuality: widget.lowPower
+                  ? FilterQuality.low
+                  : FilterQuality.medium,
+              errorBuilder: (_, _, _) => Container(
+                width: widget.size * 0.56,
+                height: widget.size * 0.56,
+                decoration: BoxDecoration(
+                  color: const Color(0xCC1B1F2A),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0x66FFFFFF),
+                    width: 1.2,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
             ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              color: Colors.white,
-              size: 22,
-            ),
-          ),
           ),
         ),
       ),
