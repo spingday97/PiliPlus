@@ -148,6 +148,8 @@ jobs:
               1,
           )
 
+          ov_t = ov_t.replace("  double _portraitDx = 12;\n", "", 1)
+          ov_t = ov_t.replace("                _portraitDx = _dx;\n", "", 1)
           ov_p.write_text(ov_t, encoding="utf-8")
           print("Applied peek_bottom + portrait idle edge-snap cleanly!")
           PYEOF
