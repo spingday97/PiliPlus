@@ -11,44 +11,63 @@ permissions:
   actions: write
 
 jobs:
-  fix-live-room-switch-cdn:
+  patch-chat-avatars:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fix switchNextCdnLine in lib/pages/live_room/view.dart
+      - name: Add user & AI avatars to chat bubbles in ai_floating_overlay.dart
         run: |
           python3 - << 'PYEOF'
           import re
           from pathlib import Path
 
-          p = Path("lib/pages/live_room/view.dart")
+          p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
           s = p.read_text(encoding='utf-8')
-          pattern = r"final item = liveController\.stream[\s\S]*?final nextIdx = \(liveController\.liveUrlIndex \+ 1\) % len;"
-          replacement = """final sList = liveController.stream;
-            if (sList.isEmpty) return null;
-            final sItem = sList[liveController.streamIndex.clamp(0, sList.length - 1)];
-            if (sItem.format.isEmpty) return null;
-            final fItem = sItem.format[liveController.formatIndex.clamp(0, sItem.format.length - 1)];
-            if (fItem.codec.isEmpty) return null;
-            final item = fItem.codec[liveController.codecIndex.clamp(0, fItem.codec.length - 1)];
-            final len = item.urlInfo.length;
-            if (len <= 1) return null;
-            final int nextIdx = (liveController.liveUrlIndex + 1) % len;"""
-          new_s, count = re.subn(pattern, replacement, s, count=1)
-          if count == 0:
-              raise RuntimeError("Pattern not found in live_room/view.dart")
-          p.write_text(new_s, encoding='utf-8')
-          print("Patched live_room/view.dart successfully")
+          if "avatarWidget" in s:
+              print("avatarWidget already present")
+          else:
+              start_pat = r"return Align\(\s*alignment:\s*isUser \? Alignment\.centerRight : Alignment\.centerLeft,\s*child: GestureDetector\("
+              start_rep = """final rawFace = Pref.userInfoCache?.face ?? '';
+                    final userFace = rawFace.startsWith('http://') ? rawFace.replaceFirst('http://', 'https://') : rawFace;
+                    final Widget avatarWidget = ClipOval(
+                      child: isUser
+                          ? (userFace.isNotEmpty
+                              ? Image.network(userFace, width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF2563EB), child: Icon(Icons.person, size: 16, color: Colors.white)))
+                              : const CircleAvatar(radius: 14, backgroundColor: Color(0xFF2563EB), child: Icon(Icons.person, size: 16, color: Colors.white)))
+                          : Image.asset('assets/images/ai_avatar/idle.webp', width: 28, height: 28, cacheWidth: 96, cacheHeight: 96, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CircleAvatar(radius: 14, backgroundColor: Color(0xFF334155), child: Icon(Icons.auto_awesome_rounded, size: 15, color: Colors.white))),
+                    );
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (!isUser) ...[avatarWidget, const SizedBox(width: 6)],
+                          Flexible(
+                            child: GestureDetector("""
+              s, c1 = re.subn(start_pat, start_rep, s, count=1)
+              if c1 == 0:
+                  raise RuntimeError("Start pattern for chat bubble Align not found")
+
+              end_pat = r"(\]\s*\)\s*,\s*\)\s*,\s*\)\s*,\s*)\);\s*\},"
+              # Match exact itemBuilder end right after GestureDetector -> Container -> Column
+              end_pat2 = r"(\}\(\),\s*\]\s*,\s*\)\s*,\s*\)\s*,\s*\)\s*,\s*)\);\s*\},"
+              end_rep = r"\1),\n                          if (isUser) ...[const SizedBox(width: 6), avatarWidget],\n                        ],\n                      ),\n                    );\n                  },"
+              s2, c2 = re.subn(end_pat2, end_rep, s, count=1)
+              if c2 == 0:
+                  raise RuntimeError("End pattern for chat bubble itemBuilder not found")
+              p.write_text(s2, encoding='utf-8')
+              print("Patched dual chat avatars successfully")
           PYEOF
 
-      - name: Commit and trigger Build #100
+      - name: Commit and trigger Build #101
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add lib/pages/live_room/view.dart
-          git diff --cached --quiet || git commit -m "Fix getOrFirst and nextIdx int type in live_room/view.dart"
+          git add lib/services/ai_companion/ai_floating_overlay.dart
+          git diff --cached --quiet || git commit -m "Add user and AI dual avatars to chat bubbles"
           git push
           gh workflow run build.yml --ref main
