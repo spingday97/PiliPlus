@@ -11,19 +11,12 @@ permissions:
   actions: write
 
 jobs:
-  apply-part1:
+  apply-part2:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Backup Git Tag
-        run: |
-          TAG="backup-pre-ai-v3-$(date -u +%Y%m%d%H%M%S)"
-          git tag "$TAG" && git push origin "$TAG"
-
-      - name: Write PetMemoryStore, WatchMemoryRecorder, and patch ai_config
+      - name: Patch context builder, floating overlay, settings, live and video pages
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
@@ -32,175 +25,461 @@ jobs:
               f = Path(p); f.parent.mkdir(parents=True, exist_ok=True)
               f.write_text(s.lstrip('\n'), encoding='utf-8')
 
-          w("lib/services/ai_companion/pet_memory_store.dart", r"""
-          import 'dart:convert';
-          import 'package:PiliPlus/utils/storage.dart';
+          # 1. ai_context_builder.dart
+          w("lib/services/ai_companion/ai_context_builder.dart", r"""
+          import 'dart:typed_data';
+          import 'package:PiliPlus/http/live.dart';
+          import 'package:PiliPlus/http/loading_state.dart';
+          import 'package:PiliPlus/models_new/live/live_follow/item.dart';
+          import 'package:PiliPlus/services/ai_companion/ai_config.dart';
+          import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';
+          import 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';
           import 'package:get/get.dart';
 
-          class PetMemoryItem {
-            final String text, category;
-            final int updatedAtMs;
-            const PetMemoryItem({required this.text, this.category = 'habit', required this.updatedAtMs});
-            Map<String, dynamic> toJson() => {'text': text, 'category': category, 'updatedAtMs': updatedAtMs};
-            factory PetMemoryItem.fromJson(Map<String, dynamic> j) => PetMemoryItem(
-              text: (j['text'] ?? '').toString(),
-              category: (j['category'] ?? 'habit').toString(),
-              updatedAtMs: (j['updatedAtMs'] as num? ?? 0).toInt(),
-            );
+          enum AiPageKind { general, live, video }
+
+          class AiActivePageContext {
+            final AiPageKind kind;
+            final String title, author;
+            final String? zone, roomId, bvid;
+            final int Function()? positionSecondsProvider, durationSecondsProvider;
+            final List<String> Function()? recentDanmakuProvider;
+            final Future<String> Function()? subtitleTextProvider;
+            final String? Function()? lowBitrateDashAudioProvider, lowBitrateDashVideoProvider;
+            final Future<Uint8List?> Function()? captureFrame;
+            final Future<void> Function()? onTripleAction;
+
+            const AiActivePageContext({
+              required this.kind, this.title = '', this.author = '', this.zone, this.roomId, this.bvid,
+              this.positionSecondsProvider, this.durationSecondsProvider, this.recentDanmakuProvider,
+              this.subtitleTextProvider, this.lowBitrateDashAudioProvider, this.lowBitrateDashVideoProvider,
+              this.captureFrame, this.onTripleAction,
+            });
           }
 
-          abstract final class PetMemoryStore {
-            static const _k = 'pili_ai_pet_memory_v1';
-            static const maxItems = 40;
-            static final RxList<PetMemoryItem> items = <PetMemoryItem>[].obs;
-            static bool _loaded = false;
+          abstract final class AiPageContextTracker {
+            static final Rxn<AiActivePageContext> current = Rxn<AiActivePageContext>();
+            static void register(AiActivePageContext ctx) => current.value = ctx;
+            static void unregister(AiPageKind kind, {String? id}) {
+              final cur = current.value;
+              if (cur == null || cur.kind != kind) return;
+              if (id != null && cur.roomId != id && cur.bvid != id) return;
+              current.value = null;
+            }
+          }
 
-            static void ensureLoaded() {
-              if (_loaded) return;
-              _loaded = true;
+          class AiContextBuilder {
+            static List<LiveFollowItem> _cachedLiveFollow = const [];
+            static DateTime? _lastFollowFetch;
+
+            static Future<List<LiveFollowItem>> _getFollowedLiveList() async {
+              final now = DateTime.now();
+              if (_lastFollowFetch != null && now.difference(_lastFollowFetch!) < const Duration(seconds: 60) && _cachedLiveFollow.isNotEmpty) {
+                return _cachedLiveFollow;
+              }
               try {
-                final raw = GStorage.setting.get(_k);
-                if (raw is String && raw.isNotEmpty) {
-                  final list = jsonDecode(raw);
-                  if (list is List) {
-                    items.assignAll(list.whereType<Map>().map((e) => PetMemoryItem.fromJson(Map<String, dynamic>.from(e))).where((e) => e.text.trim().isNotEmpty));
-                  }
+                final res = await LiveHttp.liveFollow(1);
+                if (res case Success(:final response)) {
+                  _cachedLiveFollow = (response.list ?? const <LiveFollowItem>[]).take(20).toList();
+                  _lastFollowFetch = now;
                 }
               } catch (_) {}
+              return _cachedLiveFollow;
             }
 
-            static Future<void> _save() => GStorage.setting.put(_k, jsonEncode(items.map((e) => e.toJson()).toList()));
-
-            static Future<void> addFact(String text, {String category = 'habit'}) async {
-              ensureLoaded();
-              final c = text.trim();
-              if (c.isEmpty) return;
-              items.removeWhere((e) => e.text == c);
-              items.insert(0, PetMemoryItem(text: c, category: category, updatedAtMs: DateTime.now().millisecondsSinceEpoch));
-              if (items.length > maxItems) items.removeRange(maxItems, items.length);
-              await _save();
-            }
-
-            static Future<void> recordWatch({required String author, required String title, String? zone}) async {
-              final a = author.trim(), t = title.trim();
-              if (a.isNotEmpty) {
-                await addFact('常看UP主/主播：$a（近期：《${t.length > 24 ? '${t.substring(0, 24)}…' : t}》）', category: 'up');
+            static String compressDanmakuLocal(List<String> raw) {
+              if (raw.isEmpty) return '';
+              final freq = <String, int>{}; final unique = <String>[]; final seen = <String>{};
+              for (final line in raw) {
+                final t = line.trim(); if (t.isEmpty) continue;
+                if (t.length <= 4) { freq[t] = (freq[t] ?? 0) + 1; }
+                else if (seen.add(t)) { unique.add(t); }
+                else { freq[t] = (freq[t] ?? 1) + 1; }
               }
-              if (zone != null && zone.trim().isNotEmpty) await addFact('常逛分区：${zone.trim()}', category: 'zone');
+              final sb = StringBuffer();
+              final hot = freq.entries.where((e) => e.value >= 2).toList()..sort((a, b) => b.value.compareTo(a.value));
+              if (hot.isNotEmpty) sb.writeln('高频弹幕：${hot.take(6).map((e) => '${e.key}×${e.value}').join(', ')}');
+              final tail = unique.length > 18 ? unique.sublist(unique.length - 18) : unique;
+              if (tail.isNotEmpty) sb.writeln(tail.map((e) => '- $e').join('\n'));
+              return sb.toString().trim();
             }
 
-            static String? buildReturningGreeting({required String author, String? zone}) {
-              ensureLoaded();
-              final a = author.trim();
-              if (a.isNotEmpty && items.any((e) => e.category == 'up' && e.text.contains(a))) {
-                return '哟，又来看 $a 啦！我可还记得你上次看他呢~';
-              }
-              if (zone != null && zone.trim().isNotEmpty && items.any((e) => e.category == 'zone' && e.text.contains(zone.trim()))) {
-                return '又逛回「${zone.trim()}」区啦，这期看起来很有意思！';
-              }
-              return null;
-            }
+            static Future<String> buildSystemPrompt({
+              required AiCompanionConfig config,
+              String? danmakuSummaryOverride,
+              bool includeJsonProtocol = true,
+              bool includeSubtitles = false,
+            }) async {
+              final sb = StringBuffer(config.systemPrompt.trim());
+              if (config.glossary.trim().isNotEmpty) sb.writeln('\n\n【专有名词/词表】\n${config.glossary.trim()}');
 
-            static Future<void> removeAt(int i) async { ensureLoaded(); if (i >= 0 && i < items.length) { items.removeAt(i); await _save(); } }
-            static Future<void> clear() async { ensureLoaded(); items.clear(); await _save(); }
-            static String buildMemorySummary() { ensureLoaded(); return items.take(15).map((e) => '- ${e.text}').join('\n'); }
+              sb.writeln('\n\n【零瞎编铁律】\n1. 只能陈述从真实画面、原声、字幕、时间轴或实时弹幕中明确观测到的事实。\n2. 严禁仅凭标题或简介编造具体剧情；若数据还在缓冲未就绪，如实告知用户正在解析。\n3. 点播提及情节或总结重点时附上 [MM:SS] 格式时间戳（如 [03:25]），方便用户点击跳转。');
+
+              if (includeJsonProtocol) {
+                sb.writeln('\n【严格输出格式】\n仅输出合法 JSON：{"reply":"自然口语回复","mood":"idle|laugh|shock|smug","action":"none|search_video|search_live|open_live|open_video|open_user|go_home","params":{"keyword":"","room_id":"","bvid":"","mid":""}}。严禁编造 room_id/bvid/mid。');
+              }
+
+              final mem = PetMemoryStore.buildMemorySummary();
+              if (mem.isNotEmpty) sb.writeln('\n【搭子的长期记忆（可自然玩梗）】\n$mem');
+
+              final page = AiPageContextTracker.current.value;
+              sb.writeln('\n【当前页面实时状态】');
+              if (page == null) {
+                sb.writeln('普通浏览页');
+              } else if (page.kind == AiPageKind.live) {
+                sb.writeln('直播间 | 房间号:${page.roomId ?? ""} | 主播:${page.author} | 标题:${page.title}');
+              } else {
+                final sec = page.positionSecondsProvider?.call() ?? 0;
+                final dur = page.durationSecondsProvider?.call() ?? 0;
+                sb.writeln('视频(${config.deepWatchMode ? "深度看片" : "极速模式"}) | BV:${page.bvid ?? ""} | UP:${page.author} | 标题:${page.title} | 进度:${sec ~/ 60}:${(sec % 60).toString().padLeft(2, "0")}/${dur ~/ 60}:${(dur % 60).toString().padLeft(2, "0")}');
+              }
+
+              final follows = await _getFollowedLiveList();
+              if (follows.isNotEmpty) {
+                sb.writeln('\n【正在直播的关注列表（仅可使用以下真实 room_id）】');
+                for (final f in follows) {
+                  if (f.roomid != null) sb.writeln('- ${f.uname ?? ""} | room_id=${f.roomid} | ${f.title ?? ""}');
+                }
+              }
+
+              if (page != null && page.kind == AiPageKind.video) {
+                if (includeSubtitles && page.subtitleTextProvider != null) {
+                  try {
+                    final sub = await page.subtitleTextProvider!.call();
+                    if (sub.trim().isNotEmpty) {
+                      sb.writeln('\n【视频原生字幕】\n${sub.length > 5200 ? sub.substring(0, 5200) : sub}');
+                    }
+                  } catch (_) {}
+                }
+                final tl = WatchMemoryRecorder.instance.buildVodTimelineContext();
+                if (tl.isNotEmpty) sb.writeln('\n【视频已看剧情时间轴】\n$tl');
+              } else if (page != null && page.kind == AiPageKind.live) {
+                final dm = (danmakuSummaryOverride != null && danmakuSummaryOverride.trim().isNotEmpty)
+                    ? danmakuSummaryOverride.trim()
+                    : compressDanmakuLocal(page.recentDanmakuProvider?.call() ?? const []);
+                if (dm.isNotEmpty) sb.writeln('\n【最近30秒直播弹幕】\n$dm');
+                final roll = WatchMemoryRecorder.instance.buildLiveRollingContext();
+                if (roll.isNotEmpty) sb.writeln('\n【近1分钟直播滚动记录】\n$roll');
+              }
+              return sb.toString();
+            }
           }
           """)
 
-          w("lib/services/ai_companion/watch_memory_recorder.dart", r"""
-          import 'dart:async';
-          import 'dart:typed_data';
-          import 'package:dio/dio.dart';
-
-          class WatchTimelineEntry {
-            final int positionSec;
-            final String note;
-            const WatchTimelineEntry({required this.positionSec, required this.note});
-            String get ts => '${(positionSec ~/ 60).toString().padLeft(2, '0')}:${(positionSec % 60).toString().padLeft(2, '0')}';
-          }
-
-          class WatchMemoryRecorder {
-            WatchMemoryRecorder._();
-            static final instance = WatchMemoryRecorder._();
-            static const maxMediaBytes = 20 * 1024 * 1024;
-            static final _dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 10), receiveTimeout: const Duration(seconds: 25), responseType: ResponseType.bytes));
-            static final _posRe = RegExp(r'(硬核|泪目|封神|下次一定|牛逼|神作|三连|太强了|好活)');
-
-            final List<WatchTimelineEntry> _vod = [];
-            final List<({DateTime at, String text})> _live = [];
-            Uint8List? lastSampledFrame;
-            Timer? _vodTimer, _liveTimer;
-            int _lastDm = 0;
-            DateTime? _lastBurst;
-            final Set<String> _tripled = {};
-
-            void startVod({required String bvid, required int Function() posFn, required int Function() durFn, List<String> Function()? dmFn, Future<Uint8List?> Function()? frameFn, void Function()? onSuggestTriple}) {
-              stop();
-              _vodTimer = Timer.periodic(const Duration(seconds: 9), (_) async {
-                final pos = posFn(), dur = durFn(), dm = dmFn?.call() ?? const <String>[];
-                if (frameFn != null) { try { final b = await frameFn(); if (b != null && b.isNotEmpty) lastSampledFrame = b; } catch (_) {} }
-                _vod.add(WatchTimelineEntry(positionSec: pos, note: dm.isEmpty ? '画面正常播放' : '弹幕：${dm.take(4).join(' / ')}'));
-                if (_vod.length > 30) _vod.removeAt(0);
-                if (dur > 30 && pos / dur >= 0.75 && !_tripled.contains(bvid)) {
-                  if (dm.any((e) => _posRe.hasMatch(e)) || dur >= 180) { _tripled.add(bvid); onSuggestTriple?.call(); }
-                }
-              });
-            }
-
-            void startLive({required List<String> Function() dmFn, Future<Uint8List?> Function()? frameFn, void Function(String, List<String>)? onLiveHighlight}) {
-              stop();
-              _lastDm = dmFn().length;
-              _liveTimer = Timer.periodic(const Duration(seconds: 7), (_) async {
-                final now = DateTime.now(), dm = dmFn(), delta = dm.length - _lastDm;
-                _lastDm = dm.length;
-                if (frameFn != null) { try { final b = await frameFn(); if (b != null && b.isNotEmpty) lastSampledFrame = b; } catch (_) {} }
-                final recent = dm.length > 25 ? dm.sublist(dm.length - 25) : dm;
-                _live.add((at: now, text: recent.isEmpty ? '直播采样正常' : '7秒+$delta条弹幕：${recent.take(5).join(' / ')}'));
-                _live.removeWhere((e) => now.difference(e.at) > const Duration(seconds: 60));
-                if ((_lastBurst == null || now.difference(_lastBurst!) >= const Duration(seconds: 45)) && delta >= 12 && recent.isNotEmpty) {
-                  _lastBurst = now;
-                  onLiveHighlight?.call('弹幕密度突增（7秒+$delta条）', recent);
-                }
-              });
-            }
-
-            Future<Uint8List?> fetchLowBitrateMediaBytes(String? url) async {
-              if (url == null || url.trim().isEmpty) return null;
+          # 2. Patch ai_floating_overlay.dart
+          ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          ov = ov_p.read_text(encoding='utf-8')
+          if "watch_memory_recorder.dart" not in ov:
+              ov = ov.replace(
+                  "import 'package:PiliPlus/services/ai_companion/pet_avatar_widget.dart';",
+                  "import 'package:PiliPlus/services/ai_companion/pet_avatar_widget.dart';\nimport 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';\nimport 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';",
+              )
+              ov = ov.replace(
+                  "final RxnString quickBubble = RxnString();",
+                  "final RxnString quickBubble = RxnString();\n  final RxnString quickBubbleActionLabel = RxnString();\n  Future<void> Function()? _quickBubbleAction;\n  final RxBool deepWatchMode = AiCompanionStorage.loadConfig().deepWatchMode.obs;",
+              )
+              ov = ov.replace(
+                  "quickBubble.value = text;\n    _bubbleTimer?.cancel();\n    _bubbleTimer = Timer(duration, () {\n      quickBubble.value = null;\n    });",
+                  "quickBubble.value = text;\n    quickBubbleActionLabel.value = null;\n    _quickBubbleAction = null;\n    _bubbleTimer?.cancel();\n    _bubbleTimer = Timer(duration, () {\n      quickBubble.value = null;\n      quickBubbleActionLabel.value = null;\n      _quickBubbleAction = null;\n    });",
+              )
+              ov = ov.replace(
+                  "void startDrag() {",
+                  """void suggestTripleAction(Future<void> Function() onTriple) {
+            triggerMood(PetMood.smug);
+            touchInteraction();
+            peekExpandedInFullscreen.value = true;
+            quickBubble.value = '这期含金量拉满了，要不要我帮你一键三连？';
+            quickBubbleActionLabel.value = '帮我三连';
+            _quickBubbleAction = () async {
+              quickBubble.value = null;
+              quickBubbleActionLabel.value = null;
+              _quickBubbleAction = null;
               try {
-                final r = await _dio.get<List<int>>(url, options: Options(headers: const {'Referer': 'https://www.bilibili.com', 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'}));
-                final d = r.data;
-                if (d == null || d.isEmpty) return null;
-                return Uint8List.fromList(d.length > maxMediaBytes ? d.sublist(0, maxMediaBytes) : d);
-              } catch (_) { return null; }
-            }
-
-            String buildVodTimelineContext() => _vod.map((e) => '[${e.ts}] ${e.note}').join('\n');
-            String buildLiveRollingContext() => _live.map((e) => '- ${e.text}').join('\n');
-
-            void stop() {
-              _vodTimer?.cancel(); _vodTimer = null;
-              _liveTimer?.cancel(); _liveTimer = null;
-              _vod.clear(); _live.clear(); lastSampledFrame = null; _lastDm = 0;
-            }
+                await onTriple();
+                triggerMood(PetMood.laugh);
+                showQuickBubble('搞定！已经帮你把三连安排妥妥的啦~');
+              } catch (e) {
+                SmartDialog.showToast('三连失败：$e');
+              }
+            };
+            _bubbleTimer?.cancel();
+            _bubbleTimer = Timer(const Duration(seconds: 9), () {
+              quickBubble.value = null;
+              quickBubbleActionLabel.value = null;
+              _quickBubbleAction = null;
+            });
           }
-          """)
 
-          cfg_p = Path("lib/services/ai_companion/ai_config.dart")
-          s = cfg_p.read_text(encoding='utf-8')
-          if "deepWatchMode" not in s:
-              s = s.replace("final bool disableThinking;", "final bool disableThinking;\n  final bool deepWatchMode;")
-              s = s.replace("this.disableThinking = true,", "this.disableThinking = true,\n    this.deepWatchMode = false,")
-              s = s.replace("bool? disableThinking,", "bool? disableThinking,\n    bool? deepWatchMode,")
-              s = s.replace("disableThinking: disableThinking ?? this.disableThinking,", "disableThinking: disableThinking ?? this.disableThinking,\n      deepWatchMode: deepWatchMode ?? this.deepWatchMode,")
-              s = s.replace("'disableThinking': disableThinking,", "'disableThinking': disableThinking,\n        'deepWatchMode': deepWatchMode,")
-              s = s.replace("disableThinking: json['disableThinking'] != false,", "disableThinking: json['disableThinking'] != false,\n      deepWatchMode: json['deepWatchMode'] == true,")
-              cfg_p.write_text(s, encoding='utf-8')
+          void triggerLiveBurstRoast(String reason, List<String> recentDm) {
+            triggerMood(PetMood.shock);
+            if (!expanded.value) showQuickBubble('哇！弹幕刷疯了（$reason），快看发生了什么！', duration: const Duration(seconds: 5));
+          }
+
+          void setDeepWatchMode(bool v) {
+            touchInteraction();
+            deepWatchMode.value = v;
+            AiCompanionStorage.saveConfig(AiCompanionStorage.loadConfig().copyWith(deepWatchMode: v));
+            SmartDialog.showToast(v ? '已切换：深度看片（画面+原声全解析）' : '已切换：极速模式（字幕+弹幕）');
+          }
+
+          Future<void> generateSummaryNotes() async {
+            if (busy.value) return;
+            touchInteraction();
+            final cfg = AiCompanionStorage.loadConfig();
+            if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; }
+            final page = AiPageContextTracker.current.value;
+            if (page == null || page.kind != AiPageKind.video) { SmartDialog.showToast('请在视频页使用省流笔记'); return; }
+            busy.value = true;
+            messages.add(const AiBubbleMessage(role: 'user', text: '一键生成省流课代表章节笔记'));
+            try {
+              final sys = await AiContextBuilder.buildSystemPrompt(config: cfg, includeSubtitles: true);
+              final res = await AiCompanionClient.chatCompletion(
+                config: cfg, systemPrompt: sys, history: const [],
+                userPrompt: '扮演省流课代表，严格基于字幕或时间轴输出结构化重点笔记，每条用 "[MM:SS] 核心结论" 换行排列，无字幕请如实说明严禁编造。',
+              );
+              triggerMood(PetMood.smug);
+              messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '省流笔记 · 点时间戳跳转 · 长按复制'));
+            } catch (e) {
+              messages.add(AiBubbleMessage(role: 'assistant', text: '$e'));
+            } finally { busy.value = false; }
+          }
+
+          void startDrag() {""",
+                  1,
+              )
+              # Make quickBubble clickable for triple-action button
+              ov = ov.replace(
+                  "child: IgnorePointer(\n                    child: Material(",
+                  "child: Material(",
+              )
+              ov = ov.replace(
+                  "                        child: Text(\n                          quickText,\n                          maxLines: 3,\n                          overflow: TextOverflow.ellipsis,\n                          style: const TextStyle(\n                            color: Colors.white,\n                            fontSize: 12,\n                            height: 1.35,\n                          ),\n                        ),\n                      ),\n                    ),\n                  ),",
+                  """                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(quickText, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
+                            if (ctrl.quickBubbleActionLabel.value != null && ctrl._quickBubbleAction != null) ...[
+                              const SizedBox(height: 6),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: ctrl._quickBubbleAction,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(color: const Color(0xFFFB7299), borderRadius: BorderRadius.circular(10)),
+                                  child: Text('[ ${ctrl.quickBubbleActionLabel.value} ]', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),""",
+              )
+              # Add mode toggle & 省流笔记 button in panel
+              ov = ov.replace(
+                  "const Spacer(),\n                  const Text(\n                    '自动弹幕陪看',",
+                  """const SizedBox(width: 6),
+                  Obx(() {
+                    final deep = ctrl.deepWatchMode.value;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => ctrl.setDeepWatchMode(!deep),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: deep ? const Color(0x55FB7299) : const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)),
+                        child: Text(deep ? '深度看片' : '极速模式', style: const TextStyle(color: Colors.white, fontSize: 11)),
+                      ),
+                    );
+                  }),
+                  const SizedBox(width: 6),
+                  Obx(() {
+                    final p = AiPageContextTracker.current.value;
+                    if (p?.kind != AiPageKind.video) return const SizedBox.shrink();
+                    final isLong = (p?.durationSecondsProvider?.call() ?? 0) >= 600;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)),
+                        child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)),
+                      ),
+                    );
+                  }),
+                  const Spacer(),
+                  const Text(
+                    '陪看',""",
+              )
+              # Add clickable [MM:SS] timestamp chips in chat bubbles
+              ov = ov.replace(
+                  "                              Text(\n                                m.text,\n                                style: const TextStyle(\n                                  color: Colors.white,\n                                  fontSize: 12.5,\n                                  height: 1.35,\n                                ),\n                              ),",
+                  """                              Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),
+                              if (!isUser)
+                                ...() {
+                                  final ms = RegExp(r'\\[(\\d{1,2}):(\\d{2})\\]').allMatches(m.text).toList();
+                                  if (ms.isEmpty) return const <Widget>[];
+                                  return <Widget>[
+                                    const SizedBox(height: 5),
+                                    Wrap(
+                                      spacing: 5,
+                                      runSpacing: 4,
+                                      children: ms.take(8).map((mm) {
+                                        final sec = (int.tryParse(mm.group(1) ?? '') ?? 0) * 60 + (int.tryParse(mm.group(2) ?? '') ?? 0);
+                                        return InkWell(
+                                          onTap: () { PlPlayerController.seekToIfExists(Duration(seconds: sec)); SmartDialog.showToast('已跳转 ${mm.group(0)}'); },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(color: const Color(0x4460A5FA), borderRadius: BorderRadius.circular(8)),
+                                            child: Text('⏩ ${mm.group(0)}', style: const TextStyle(color: Color(0xFFBFDBFE), fontSize: 11)),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ];
+                                }(),""",
+              )
+              ov_p.write_text(ov, encoding='utf-8')
+              print("Patched ai_floating_overlay.dart")
+
+          # 3. Patch ai_setting_page.dart (add memory management card)
+          sp = Path("lib/pages/setting/pages/ai_setting_page.dart")
+          ss = sp.read_text(encoding='utf-8')
+          if "pet_memory_store.dart" not in ss:
+              ss = ss.replace(
+                  "import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';",
+                  "import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';\nimport 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';",
+              )
+              ss = ss.replace(
+                  "          _buildSectionCard(\n            theme: theme,\n            title: 'Token 消耗统计',",
+                  """          _buildSectionCard(
+            theme: theme,
+            title: '搭子的长期记忆',
+            subtitle: '自动记住常看 UP 主与分区，支持随时查看或清空',
+            children: [
+              Obx(() {
+                PetMemoryStore.ensureLoaded();
+                final mems = PetMemoryStore.items;
+                if (mems.isEmpty) {
+                  return Text('暂无记忆记录，看几个视频就会自动记住你的偏好。', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline));
+                }
+                return Column(
+                  children: [
+                    for (int i = 0; i < mems.length; i++)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(mems[i].text, style: theme.textTheme.bodySmall),
+                        trailing: IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => PetMemoryStore.removeAt(i)),
+                      ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(onPressed: () async { await PetMemoryStore.clear(); SmartDialog.showToast('已清空搭子记忆'); }, child: const Text('清空全部记忆')),
+                    ),
+                  ],
+                );
+              }),
+            ],
+          ),
+          _buildSectionCard(
+            theme: theme,
+            title: 'Token 消耗统计',""",
+              )
+              sp.write_text(ss, encoding='utf-8')
+              print("Patched ai_setting_page.dart")
+
+          # 4. Patch live_room/view.dart
+          lp = Path("lib/pages/live_room/view.dart")
+          ls = lp.read_text(encoding='utf-8')
+          if "watch_memory_recorder.dart" not in ls:
+              ls = ls.replace(
+                  "import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';",
+                  "import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';\nimport 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';",
+              )
+              ls = ls.replace(
+                  "AiPageContextTracker.unregister(AiPageKind.live, id: liveController.roomId.toString());",
+                  "WatchMemoryRecorder.instance.stop();\n    AiPageContextTracker.unregister(AiPageKind.live, id: liveController.roomId.toString());",
+              )
+              ls = ls.replace(
+                  "_registerLiveAiContext();",
+                  """_registerLiveAiContext();
+    WatchMemoryRecorder.instance.startLive(
+      dmFn: () => AiPageContextTracker.current.value?.recentDanmakuProvider?.call() ?? const <String>[],
+      frameFn: () async => await AiPageContextTracker.current.value?.captureFrame?.call(),
+      onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm),
+    );""",
+                  1,
+              )
+              lp.write_text(ls, encoding='utf-8')
+              print("Patched live_room/view.dart")
+
+          # 5. Patch video/view.dart
+          vp = Path("lib/pages/video/view.dart")
+          vs = vp.read_text(encoding='utf-8')
+          if "watch_memory_recorder.dart" not in vs:
+              vs = vs.replace(
+                  "import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';",
+                  "import 'package:PiliPlus/services/ai_companion/ai_floating_overlay.dart';\nimport 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';\nimport 'package:PiliPlus/services/ai_companion/watch_memory_recorder.dart';",
+              )
+              vs = vs.replace(
+                  "AiPageContextTracker.unregister(AiPageKind.video);",
+                  "WatchMemoryRecorder.instance.stop();\n    AiPageContextTracker.unregister(AiPageKind.video);",
+              )
+              vs = vs.replace(
+                  "positionSecondsProvider: () =>\n            videoDetailController.plPlayerController.position.value,",
+                  """positionSecondsProvider: () => videoDetailController.plPlayerController.position.value,
+        durationSecondsProvider: () => videoDetailController.plPlayerController.duration.value.inSeconds,
+        subtitleTextProvider: () async {
+          try {
+            for (final entry in videoDetailController.vttSubtitles.values) {
+              if (entry.isData && entry.id.trim().isNotEmpty) return entry.id;
+            }
+          } catch (_) {}
+          return '';
+        },
+        lowBitrateDashAudioProvider: () {
+          try { final a = videoDetailController.data.dash?.audio; if (a != null && a.isNotEmpty) return a.last.baseUrl; } catch (_) {}
+          return null;
+        },
+        lowBitrateDashVideoProvider: () {
+          try { final v = videoDetailController.data.dash?.video; if (v != null && v.isNotEmpty) return v.last.baseUrl; } catch (_) {}
+          return null;
+        },
+        onTripleAction: () => videoDetailController.ugcIntroCtr.actionTriple(),""",
+              )
+              vs = vs.replace(
+                  "_registerVideoAiContext();",
+                  """_registerVideoAiContext();
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      _registerVideoAiContext();
+      final ctx = AiPageContextTracker.current.value;
+      if (ctx != null && ctx.kind == AiPageKind.video) {
+        final greet = PetMemoryStore.buildReturningGreeting(author: ctx.author, zone: ctx.zone);
+        if (greet != null) AiFloatingController.instance.showQuickBubble(greet);
+        PetMemoryStore.recordWatch(author: ctx.author, title: ctx.title, zone: ctx.zone);
+        WatchMemoryRecorder.instance.startVod(
+          bvid: ctx.bvid ?? '',
+          posFn: () => ctx.positionSecondsProvider?.call() ?? 0,
+          durFn: () => ctx.durationSecondsProvider?.call() ?? 0,
+          frameFn: ctx.captureFrame,
+          onSuggestTriple: ctx.onTripleAction == null ? null : () => AiFloatingController.instance.suggestTripleAction(ctx.onTripleAction!),
+        );
+      }
+    });""",
+                  1,
+              )
+              vp.write_text(vs, encoding='utf-8')
+              print("Patched video/view.dart")
           PYEOF
 
-      - name: Commit part 1
+      - name: Commit part 2 and trigger APK build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A lib/
-          git diff --cached --quiet || git commit -m "Add PetMemoryStore, WatchMemoryRecorder, and deepWatchMode config"
+          git diff --cached --quiet || git commit -m "Upgrade AI companion: VOD/Live perception, summary notes, triple-action, and memory UI"
           git push
+          gh workflow run build.yml --ref main
