@@ -47,7 +47,7 @@ class LiveController extends CommonListController
 
   @override
   void checkIsEnd(int length) {
-    if (count != null && length >= count!) {
+    if (count != null && count! >= 20 && length >= count!) {
       isEnd = true;
     }
   }

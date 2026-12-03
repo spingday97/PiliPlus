@@ -20,15 +20,24 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
+class AiBubbleAction {
+  final String label;
+  final VoidCallback onTap;
+
+  const AiBubbleAction({required this.label, required this.onTap});
+}
+
 class AiBubbleMessage {
   final String role; // 'user' | 'assistant'
   final String text;
   final String? badge;
+  final List<AiBubbleAction>? actions;
 
   const AiBubbleMessage({
     required this.role,
     required this.text,
     this.badge,
+    this.actions,
   });
 }
 
@@ -528,6 +537,89 @@ void openPanel() {
       return true;
     }
 
+    final player = PlPlayerController.instance;
+    if (player != null) {
+      if (t == '暂停' || t == '暂停播放' || t == '先暂停') {
+        messages.add(AiBubbleMessage(role: 'user', text: text));
+        await player.pause();
+        const msg = '好嘞，已帮你暂停播放~';
+        messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+        if (!expanded.value) showQuickBubble(msg);
+        return true;
+      }
+      if (t == '继续' || t == '继续播放' || t == '恢复播放' || t == '播放') {
+        messages.add(AiBubbleMessage(role: 'user', text: text));
+        await player.play();
+        const msg = '已继续播放~';
+        messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+        if (!expanded.value) showQuickBubble(msg);
+        return true;
+      }
+      if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗') {
+        messages.add(AiBubbleMessage(role: 'user', text: text));
+        player.enterPip();
+        const msg = '已开启画中画小窗~';
+        messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+        return true;
+      }
+      if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕') {
+        messages.add(AiBubbleMessage(role: 'user', text: text));
+        player.enableShowDanmakuAdaptive.value = false;
+        const msg = '已关闭弹幕~';
+        messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+        if (!expanded.value) showQuickBubble(msg);
+        return true;
+      }
+      if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕') {
+        messages.add(AiBubbleMessage(role: 'user', text: text));
+        player.enableShowDanmakuAdaptive.value = true;
+        const msg = '已打开弹幕~';
+        messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+        if (!expanded.value) showQuickBubble(msg);
+        return true;
+      }
+      if (t.contains('倍速') || t == '原速' || t == '正常速度') {
+        double? spd;
+        if (t.contains('2') || t.contains('二') || t.contains('两')) spd = 2.0;
+        else if (t.contains('1.5') || t.contains('一点五')) spd = 1.5;
+        else if (t.contains('1.25')) spd = 1.25;
+        else if (t.contains('0.5')) spd = 0.5;
+        else if (t.contains('1') || t.contains('一') || t.contains('原速') || t.contains('正常')) spd = 1.0;
+        if (spd != null) {
+          messages.add(AiBubbleMessage(role: 'user', text: text));
+          await player.setPlaybackSpeed(spd);
+          final msg = '已切换到 ${spd}x 倍速~';
+          messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+          if (!expanded.value) showQuickBubble(msg);
+          return true;
+        }
+      }
+      if (!player.isLive && (t.startsWith('快进') || t.startsWith('快退') || t.startsWith('后退'))) {
+        final isBack = t.startsWith('快退') || t.startsWith('后退');
+        final m = RegExp(r'(\d+)').firstMatch(t);
+        final sec = int.tryParse(m?.group(1) ?? '') ?? 15;
+        final target = (player.position.value + (isBack ? -sec : sec)).clamp(0, 86400);
+        messages.add(AiBubbleMessage(role: 'user', text: text));
+        await player.seekTo(Duration(seconds: target));
+        final msg = '已${isBack ? "快退" : "快进"} $sec 秒~';
+        messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+        if (!expanded.value) showQuickBubble(msg);
+        return true;
+      }
+    }
+    if (t == '一键三连' || t == '帮我三连' || t == '三连') {
+      final tripleFn = AiPageContextTracker.current.value?.onTripleAction;
+      if (tripleFn != null) {
+        messages.add(AiBubbleMessage(role: 'user', text: text));
+        await tripleFn();
+        triggerMood(PetMood.laugh);
+        const msg = '搞定！已经帮你一键三连啦~';
+        messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+        if (!expanded.value) showQuickBubble(msg);
+        return true;
+      }
+    }
+
     if (t.contains('谁在播') || t.contains('谁开播')) {
       messages.add(AiBubbleMessage(role: 'user', text: text));
       busy.value = true;
@@ -540,9 +632,20 @@ void openPanel() {
             messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询'));
             if (!expanded.value) showQuickBubble(msg);
           } else {
-            final top = list.take(5).map((e) => '• ${e.uname}：${e.title}').join('\n');
-            final msg = '当前有 ${list.length} 位关注主播开播中：\n$top';
-            messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询'));
+            final top = list.take(6).toList();
+            final actions = top
+                .map(
+                  (e) => AiBubbleAction(
+                    label: '${e.uname} · ${e.title}',
+                    onTap: () {
+                      expanded.value = false;
+                      PageUtils.toLiveRoom(e.roomid);
+                    },
+                  ),
+                )
+                .toList();
+            final msg = '当前有 ${list.length} 位关注主播开播中（点击直达）：';
+            messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询', actions: actions));
             if (!expanded.value) {
               showQuickBubble(
                 '${list.first.uname} 等 ${list.length} 人正在直播：${list.first.title}',
@@ -1230,6 +1333,35 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                                   ),
                                 ),
                               Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),
+                              if (m.actions != null && m.actions!.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: m.actions!
+                                      .map(
+                                        (act) => InkWell(
+                                          borderRadius: BorderRadius.circular(10),
+                                          onTap: act.onTap,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0x3360A5FA),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(color: const Color(0x6693C5FD)),
+                                            ),
+                                            child: Text(
+                                              act.label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(color: Colors.white, fontSize: 11.5),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              ],
                               if (!isUser)
                                 ...() { final ms = RegExp(r'\[(\d{1,2}):(\d{2})\]').allMatches(m.text).toList(); if (ms.isEmpty) return const <Widget>[]; return <Widget>[const SizedBox(height: 5), Wrap(spacing: 5, runSpacing: 4, children: ms.take(8).map((mm) { final sec = (int.tryParse(mm.group(1) ?? '') ?? 0) * 60 + (int.tryParse(mm.group(2) ?? '') ?? 0); return InkWell(onTap: () { PlPlayerController.seekToIfExists(Duration(seconds: sec)); SmartDialog.showToast('已跳转 ${mm.group(0)}'); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: const Color(0x4460A5FA), borderRadius: BorderRadius.circular(8)), child: Text('⏩ ${mm.group(0)}', style: const TextStyle(color: Color(0xFFBFDBFE), fontSize: 11)))); }).toList())]; }(),
                             ],

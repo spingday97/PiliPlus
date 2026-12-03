@@ -929,6 +929,12 @@ final m3 = LiveMedia3Player.instance;
   isBuffering.value = buffering;
   if (playing || ready) {
       final nextStatus = playing ? PlayerStatus.playing : PlayerStatus.paused;
+      if (playing) {
+          _stopWakeLockTimer();
+          WakelockPlus.enable();
+      } else {
+          WakelockPlus.disable();
+      }
       if (playerStatus != nextStatus) {
           playerStatus = nextStatus;
           for (final listener in _statusListeners) {
