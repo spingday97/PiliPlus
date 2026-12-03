@@ -15,195 +15,223 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Optimize Media3 audio focus, voice recorder, update HEAD check, and dynamic translate
+      - name: Optimize AI concurrency, voice ducking, lifecycle, cache eviction, and clean lints
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. LiveMedia3Manager.kt: AudioAttributes + handleAudioFocus + handleAudioBecomingNoisy + Origin header
-          kt_p = Path("android/app/src/main/kotlin/com/example/piliplus/LiveMedia3Manager.kt")
-          kt_t = kt_p.read_text(encoding="utf-8")
-          kt_t = kt_t.replace(
-              "import androidx.media3.common.MediaItem",
-              "import androidx.media3.common.AudioAttributes\nimport androidx.media3.common.C\nimport androidx.media3.common.MediaItem",
-              1,
-          )
-          old_ref = """        if (referer.isNotEmpty()) {
-                      httpFactory.setDefaultRequestProperties(mapOf("Referer" to referer))
-                  }"""
-          new_ref = """        val headers = mutableMapOf<String, String>()
-                  if (referer.isNotEmpty()) {
-                      headers["Referer"] = referer
-                      headers["Origin"] = referer.trimEnd('/')
-                  }
-                  if (headers.isNotEmpty()) {
-                      httpFactory.setDefaultRequestProperties(headers)
-                  }"""
-          assert old_ref in kt_t, "LiveMedia3Manager referer missing"
-          kt_t = kt_t.replace(old_ref, new_ref, 1)
-
-          old_exo = """        val exo = ExoPlayer.Builder(context)
-                      .setMediaSourceFactory(mediaSourceFactory)
-                      .setLoadControl(loadControl)
-                      .build()"""
-          new_exo = """        val audioAttrs = AudioAttributes.Builder()
-                      .setUsage(C.USAGE_MEDIA)
-                      .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                      .build()
-
-                  val exo = ExoPlayer.Builder(context)
-                      .setMediaSourceFactory(mediaSourceFactory)
-                      .setLoadControl(loadControl)
-                      .setAudioAttributes(audioAttrs, true)
-                      .setHandleAudioBecomingNoisy(true)
-                      .build()"""
-          assert old_exo in kt_t, "LiveMedia3Manager exo builder missing"
-          kt_p.write_text(kt_t.replace(old_exo, new_exo, 1), encoding="utf-8")
-
-          # 2. VoiceRecorderManager.kt: VOICE_RECOGNITION + maxDuration(30000)
-          vr_p = Path("android/app/src/main/kotlin/com/example/piliplus/VoiceRecorderManager.kt")
-          vr_t = vr_p.read_text(encoding="utf-8")
-          vr_t = vr_t.replace(
-              "mr.setAudioSource(MediaRecorder.AudioSource.MIC)",
-              "mr.setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)",
-              1,
-          )
-          vr_t = vr_t.replace(
-              "mr.setAudioEncodingBitRate(64000)",
-              "mr.setAudioEncodingBitRate(64000)\n            mr.setMaxDuration(30000)",
-              1,
-          )
-          vr_p.write_text(vr_t, encoding="utf-8")
-
-          # 3. lib/utils/update.dart: singleton _atomDio + lightweight HEAD for /releases/latest
-          upd_p = Path("lib/utils/update.dart")
-          upd_t = upd_p.read_text(encoding="utf-8")
-          old_dio = """  static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
-            final dio = Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                followRedirects: true,
-                headers: {'user-agent': BrowserUa.mob},
-              ),
-            );
-
-            String? latestTag;
-            try {
-              final latestResp = await dio.get<String>(
-                '${Constants.sourceCodeUrl}/releases/latest',
-                options: Options(responseType: ResponseType.plain),
-              );
-              final segs = latestResp.realUri.pathSegments;
-              if (segs.isNotEmpty) {
-                final candidate = segs.last.trim();
-                if (candidate.isNotEmpty && candidate != 'latest' && candidate != 'releases') {
-                  latestTag = candidate;
-                }
+          # 5. ai_client.dart: cancelPrevious parameter + clean 6 info lints
+          cli_p = Path("lib/services/ai_companion/ai_client.dart")
+          cli_t = cli_p.read_text(encoding="utf-8")
+          cli_t = cli_t.replace(
+              """  static Future<AiStructuredReply> chatCompletion({
+              required AiCompanionConfig config,
+              required String systemPrompt,
+              required List<AiTurn> history,
+              required String userPrompt,
+              bool forceJson = true,
+            }) async {
+              if (_activeChatCancelToken != null && !_activeChatCancelToken!.isCancelled) {
+                _activeChatCancelToken!.cancel('superseded');
               }
-            } catch (_) {}"""
-
-          new_dio = """  static final Dio _atomDio = Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                followRedirects: true,
-                headers: {'user-agent': BrowserUa.mob},
-              ),
-            );
-
-            static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
-            final dio = _atomDio;
-
-            String? latestTag;
-            try {
-              final latestResp = await dio.head<void>(
-                '${Constants.sourceCodeUrl}/releases/latest',
-                options: Options(
-                  followRedirects: false,
-                  validateStatus: (s) => s != null && s < 400,
-                ),
-              );
-              final loc = latestResp.headers.value('location') ?? latestResp.realUri.toString();
-              final segs = Uri.tryParse(loc)?.pathSegments ?? const <String>[];
-              if (segs.isNotEmpty) {
-                final candidate = segs.last.trim();
-                if (candidate.isNotEmpty && candidate != 'latest' && candidate != 'releases') {
-                  latestTag = candidate;
+              final cancelToken = CancelToken();
+              _activeChatCancelToken = cancelToken;""",
+              """  static Future<AiStructuredReply> chatCompletion({
+              required AiCompanionConfig config,
+              required String systemPrompt,
+              required List<AiTurn> history,
+              required String userPrompt,
+              bool forceJson = true,
+              bool cancelPrevious = true,
+            }) async {
+              CancelToken? cancelToken;
+              if (cancelPrevious) {
+                if (_activeChatCancelToken != null && !_activeChatCancelToken!.isCancelled) {
+                  _activeChatCancelToken!.cancel('superseded');
                 }
+                cancelToken = CancelToken();
+                _activeChatCancelToken = cancelToken;
+              }""",
+              1,
+          )
+          for old_s, new_s in [
+              ("'${prefix}请求超时，请稍后再试'", "'$prefix请求超时，请稍后再试'"),
+              ("'${prefix}网络连接失败，请检查网络或代理设置'", "'$prefix网络连接失败，请检查网络或代理设置'"),
+              ("'${prefix}接口地址或模型名不存在，请检查设置 [404]'", "'$prefix接口地址或模型名不存在，请检查设置 [404]'"),
+              ("'${prefix}模型服务暂时繁忙，请稍后再试 [$code]'", "'$prefix模型服务暂时繁忙，请稍后再试 [$code]'"),
+              ("'${prefix}接口请求失败 [$code]，请稍后再试'", "'$prefix接口请求失败 [$code]，请稍后再试'"),
+              ("'${prefix}请求失败，请检查配置或稍后再试'", "'$prefix请求失败，请检查配置或稍后再试'"),
+          ]:
+              cli_t = cli_t.replace(old_s, new_s)
+          cli_p.write_text(cli_t, encoding="utf-8")
+
+          # 6. avatar_theme_manager.dart: evict only theme files instead of clearing entire app imageCache
+          atm_p = Path("lib/services/ai_companion/avatar_theme_manager.dart")
+          atm_t = atm_p.read_text(encoding="utf-8")
+          old_evict = """    PaintingBinding.instance.imageCache.clear();
+              PaintingBinding.instance.imageCache.clearLiveImages();"""
+          new_evict = """    final r = cachedRootPath;
+              if (r != null && themeName.isNotEmpty) {
+                for (final k in moodKeys) {
+                  FileImage(File('$r/$themeName/$k.webp')).evict();
+                }
+              }"""
+          assert old_evict in atm_t, "avatar_theme_manager clear missing"
+          atm_t = atm_t.replace(old_evict, new_evict)
+          atm_p.write_text(atm_t, encoding="utf-8")
+
+          # 7. ai_floating_overlay.dart: voice ducking, message cap (60), configNotifier hot-path, lifecycle pause/resume, cancelPrevious: false
+          ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          ov_t = ov_p.read_text(encoding="utf-8")
+          ov_t = ov_t.replace(
+              "import 'package:PiliPlus/plugin/pl_player/controller.dart';",
+              "import 'package:PiliPlus/plugin/pl_player/controller.dart';\nimport 'package:PiliPlus/services/live_media3_player.dart';",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "  Timer? _followLiveTimer;",
+              "  Timer? _followLiveTimer;\n  double? _duckSavedVolume;",
+              1,
+          )
+          duck_helpers = """  void _duckPlayerForVoice() {
+              if (_duckSavedVolume != null) return;
+              final p = PlPlayerController.instance;
+              if (p == null) return;
+              final cur = PlPlayerController.getVolumeIfExists() ?? 1.0;
+              _duckSavedVolume = cur;
+              final target = cur > 0.15 ? 0.15 : cur;
+              if (p.useMedia3) {
+                LiveMedia3Player.instance.setVolume(target);
+              } else {
+                PlPlayerController.setVolumeIfExists(target, showIndicator: false);
               }
-            } catch (_) {}"""
+            }
 
-          assert old_dio in upd_t, "update.dart old_dio missing"
-          upd_p.write_text(upd_t.replace(old_dio, new_dio, 1), encoding="utf-8")
+            void _restorePlayerAfterVoice() {
+              final saved = _duckSavedVolume;
+              _duckSavedVolume = null;
+              if (saved == null) return;
+              final p = PlPlayerController.instance;
+              if (p == null) return;
+              if (p.useMedia3) {
+                LiveMedia3Player.instance.setVolume(saved);
+              } else {
+                PlPlayerController.setVolumeIfExists(saved, showIndicator: false);
+              }
+            }
 
-          # 4. lib/pages/dynamics/widgets/dynamic_ai_translate.dart: static RegExps, LRU cache cap, lazy emoji extraction, cancelPrevious: false
-          dt_p = Path("lib/pages/dynamics/widgets/dynamic_ai_translate.dart")
-          dt_t = dt_p.read_text(encoding="utf-8")
-          dt_t = dt_t.replace(
-              "class DynamicAiTranslateBar extends StatefulWidget {",
-              """class DynamicAiTranslateBar extends StatefulWidget {
-            static final RegExp _emojiTokenRe = RegExp(r'\\[[^\\]]+\\]');
-            static final RegExp _urlRe = RegExp(r'https?://\\S+');
-            static final RegExp _foreignRe = RegExp(r'[\\u3040-\\u30FF\\uAC00-\\uD7AF]|[A-Za-z]{4,}');
-            static final RegExp _fenceStartRe = RegExp(r'^```[a-zA-Z]*\\s*');
-            static final RegExp _fenceEndRe = RegExp(r'\\s*```$');""",
+            void _trimMessages() {
+              if (messages.length > 60) {
+                messages.removeRange(0, messages.length - 60);
+              }
+            }
+
+            void stopFollowLiveMonitor() {
+              _followLiveTimer?.cancel();
+              _followLiveTimer = null;
+            }
+
+          """
+          ov_t = ov_t.replace("  void startFollowLiveMonitor()", duck_helpers + "  void startFollowLiveMonitor()", 1)
+
+          # Hook ducking into startVoiceHold / cancelVoiceHold / stopVoiceHoldAndSend
+          ov_t = ov_t.replace(
+              "    isListening.value = true;\n    triggerMood(PetMood.idle);",
+              "    isListening.value = true;\n    _duckPlayerForVoice();\n    triggerMood(PetMood.idle);",
               1,
           )
-          dt_t = dt_t.replace(
-              """              final cleaned = text
-                            .replaceAll(RegExp(r'\\[[^\\]]+\\]'), ' ')
-                            .replaceAll(RegExp(r'https?://\\S+'), ' ');
-                        return RegExp(
-                          r'[\\u3040-\\u30FF\\uAC00-\\uD7AF]|[A-Za-z]{4,}',
-                        ).hasMatch(cleaned);""",
-              """              final cleaned = text
-                            .replaceAll(_emojiTokenRe, ' ')
-                            .replaceAll(_urlRe, ' ');
-                        return _foreignRe.hasMatch(cleaned);""",
+          ov_t = ov_t.replace(
+              "  if (!isListening.value) return;\n  isListening.value = false;\n  try {\n    await _voiceChannel.invokeMethod<void>('cancel');",
+              "  if (!isListening.value) return;\n  isListening.value = false;\n  _restorePlayerAfterVoice();\n  try {\n    await _voiceChannel.invokeMethod<void>('cancel');",
               1,
           )
-          dt_t = dt_t.replace(
-              """                    .replaceFirst(RegExp(r'^```[a-zA-Z]*\\s*'), '')
-                              .replaceFirst(RegExp(r'\\s*```$'), '')""",
-              """                    .replaceFirst(_fenceStartRe, '')
-                              .replaceFirst(_fenceEndRe, '')""",
+          ov_t = ov_t.replace(
+              "  if (!isListening.value) return;\n  isListening.value = false;\n  String? path;",
+              "  if (!isListening.value) return;\n  isListening.value = false;\n  _restorePlayerAfterVoice();\n  String? path;",
               1,
           )
-          dt_t = dt_t.replace(
-              "                _cache[_cacheKey] =\n                    DynamicAiTranslateBar.cleanTranslation(res.reply);",
-              """                if (_cache.length >= 100) {
-                            _cache.remove(_cache.keys.first);
-                          }
-                          _cache[_cacheKey] =
-                              DynamicAiTranslateBar.cleanTranslation(res.reply);""",
+
+          # Use configNotifier.value in hot paths & trim messages on sendText / summary / replies
+          ov_t = ov_t.replace("final cfg = AiCompanionStorage.loadConfig();", "final cfg = AiCompanionStorage.configNotifier.value;")
+          ov_t = ov_t.replace("final cfgForSlot = AiCompanionStorage.loadConfig();", "final cfgForSlot = AiCompanionStorage.configNotifier.value;")
+          ov_t = ov_t.replace(
+              "userPrompt: '请结合评论区热评，用简洁分点总结大家讨论的核心看点、UP主勘误或避坑提示（不要编造没有的评论）。',\n    );",
+              "userPrompt: '请结合评论区热评，用简洁分点总结大家讨论的核心看点、UP主勘误或避坑提示（不要编造没有的评论）。',\n      cancelPrevious: false,\n    );",
               1,
           )
-          dt_t = dt_t.replace(
-              "                  userPrompt: '请翻译以下动态内容：\\n$text',\n                );",
-              "                  userPrompt: '请翻译以下动态内容：\\n$text',\n                  cancelPrevious: false,\n                );",
+          ov_t = ov_t.replace(
+              "messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '热评避坑总结'));",
+              "messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '热评避坑总结'));\n    _trimMessages();",
               1,
           )
-          dt_t = dt_t.replace("              final re = RegExp(r'\\[[^\\]]+\\]');", "              final re = DynamicAiTranslateBar._emojiTokenRe;", 1)
-          dt_t = dt_t.replace(
-              "              final emojis = DynamicAiTranslateBar.extractEmojiMap(widget.item);\n",
-              "",
+          ov_t = ov_t.replace(
+              "      messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: actionNote));",
+              "      messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: actionNote));\n      _trimMessages();",
               1,
           )
-          dt_t = dt_t.replace(
-              "                              cached,\n                              emojis,",
-              "                              cached,\n                              DynamicAiTranslateBar.extractEmojiMap(widget.item),",
+
+          # Add WidgetsBindingObserver to _AiCompanionOverlayState to pause 90s follow timer in background
+          ov_t = ov_t.replace(
+              "class _AiCompanionOverlayState extends State<AiCompanionOverlay>\n    with SingleTickerProviderStateMixin {",
+              "class _AiCompanionOverlayState extends State<AiCompanionOverlay>\n    with SingleTickerProviderStateMixin, WidgetsBindingObserver {",
               1,
           )
-          dt_p.write_text(dt_t, encoding="utf-8")
-          print("Pass 1 applied cleanly!")
+          ov_t = ov_t.replace(
+              "    AiFloatingController.instance.startFollowLiveMonitor();\n  }",
+              "    WidgetsBinding.instance.addObserver(this);\n    AiFloatingController.instance.startFollowLiveMonitor();\n  }\n\n  @override\n  void didChangeAppLifecycleState(AppLifecycleState state) {\n    if (state == AppLifecycleState.resumed) {\n      AiFloatingController.instance.startFollowLiveMonitor();\n    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {\n      AiFloatingController.instance.stopFollowLiveMonitor();\n    }\n  }",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "  void dispose() {\n    _springCtrl.dispose();",
+              "  void dispose() {\n    WidgetsBinding.instance.removeObserver(this);\n    _springCtrl.dispose();",
+              1,
+          )
+          ov_p.write_text(ov_t, encoding="utf-8")
+
+          # 8. Clean remaining 5 info lints in ai_context_builder.dart, ai_intent_dispatcher.dart, watch_memory_recorder.dart
+          ctx_p = Path("lib/services/ai_companion/ai_context_builder.dart")
+          ctx_t = ctx_p.read_text(encoding="utf-8")
+          ctx_t = ctx_t.replace(
+              "sb.writeln('\\n【评论区热评节选（供避坑与勘误参考）】\\n' + reps.take(15).map((e) => '- $e').join('\\n'));",
+              "sb.writeln('\\n【评论区热评节选（供避坑与勘误参考）】\\n${reps.take(15).map((e) => '- $e').join('\\n')}');",
+              1,
+          )
+          ctx_p.write_text(ctx_t, encoding="utf-8")
+
+          disp_p = Path("lib/services/ai_companion/ai_intent_dispatcher.dart")
+          disp_t = disp_p.read_text(encoding="utf-8")
+          disp_t = disp_t.replace("return '正在开播：${names}';", "return '正在开播：$names';", 1)
+          disp_p.write_text(disp_t, encoding="utf-8")
+
+          wm_p = Path("lib/services/ai_companion/watch_memory_recorder.dart")
+          wm_t = wm_p.read_text(encoding="utf-8")
+          wm_t = wm_t.replace("_vodTimer = Timer.periodic(const Duration(seconds: 9), (_) async {", "_vodTimer = Timer.periodic(const Duration(seconds: 9), (_) {", 1)
+          wm_t = wm_t.replace("if (dm.any((e) => _posRe.hasMatch(e)) || dur >= 180) {", "if (dm.any(_posRe.hasMatch) || dur >= 180) {", 1)
+          wm_t = wm_t.replace("_liveTimer = Timer.periodic(const Duration(seconds: 7), (_) async {", "_liveTimer = Timer.periodic(const Duration(seconds: 7), (_) {", 1)
+          wm_p.write_text(wm_t, encoding="utf-8")
+
+          print("Pass 2 applied cleanly!")
           PYEOF
+      - name: Setup Flutter and run flutter analyze
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: 'stable'
+      - name: Analyze Dart code
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos lib/utils/update.dart lib/pages/dynamics/widgets/dynamic_ai_translate.dart lib/services/ai_companion/
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android/app/src/main/kotlin/com/example/piliplus/ lib/utils/update.dart lib/pages/dynamics/widgets/dynamic_ai_translate.dart
+          git add lib/services/ai_companion/
           if ! git diff --cached --quiet; then
-            git commit -m "Optimize Media3 audio focus, VoiceRecorder AEC/maxDuration, update HEAD check, and dynamic translate perf"
+            git commit -m "Optimize AI concurrency, voice ducking, background timer lifecycle, targeted cache eviction, and clean lints"
             git pull --rebase --autostash && git push
           fi
+      - name: Trigger Build APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run build.yml --ref main
