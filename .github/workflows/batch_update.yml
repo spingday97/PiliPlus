@@ -15,114 +15,234 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Add context-aware voice homophone optimization
+      - name: Harden LiveMedia3Manager and add mpv auto fallback
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. ai_context_builder.dart: add context-aware voice homophone rule (never force-replace normal verbs like 学会)
-          ctx_p = Path("lib/services/ai_companion/ai_context_builder.dart")
-          ctx_t = ctx_p.read_text(encoding="utf-8")
-          old_gl = "    if (config.glossary.trim().isNotEmpty) sb.writeln('\\n\\n【专有名词/词表】\\n${config.glossary.trim()}');"
-          new_gl = (
-              "    if (config.glossary.trim().isNotEmpty) sb.writeln('\\n\\n【专有名词/词表】\\n${config.glossary.trim()}');\n"
-              "    sb.writeln('\\n\\n【语音同音纠偏规则】\\n若用户输入来自语音识别，可能存在同音错别字。仅当语境明显在找人、看播、搜索或讨论 B 站内容时，才结合词表与关注主播名按读音纠偏；日常普通动词或正常聊天表达（如“我学会了”）务必保持原意，切勿强行改写为主播名。');"
-          )
-          assert old_gl in ctx_t, "old_gl missing"
-          ctx_p.write_text(ctx_t.replace(old_gl, new_gl, 1), encoding="utf-8")
+          # 1. Harden LiveMedia3Manager.kt
+          kt_p = Path("android/app/src/main/kotlin/com/example/piliplus/LiveMedia3Manager.kt")
+          kt_p.write_text(
+          """package com.example.piliplus
 
-          # 2. ai_floating_overlay.dart: short-command homophone tolerances + slot-only glossary mapping
-          ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
-          ov_t = ov_p.read_text(encoding="utf-8")
+          import android.content.Context
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.Surface
+          import androidx.media3.common.MediaItem
+          import androidx.media3.common.MimeTypes
+          import androidx.media3.common.PlaybackException
+          import androidx.media3.common.Player
+          import androidx.media3.common.VideoSize
+          import androidx.media3.datasource.DefaultHttpDataSource
+          import androidx.media3.exoplayer.DefaultLoadControl
+          import androidx.media3.exoplayer.ExoPlayer
+          import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+          import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+          import io.flutter.plugin.common.MethodCall
+          import io.flutter.plugin.common.MethodChannel
+          import io.flutter.view.TextureRegistry
 
-          slot_helper = """  String _resolveGlossarySlot(String name, String glossary) {
-              final trimmed = name.trim();
-              if (trimmed.isEmpty || glossary.trim().isEmpty) return trimmed;
-              for (final rawLine in glossary.split(RegExp(r'[\\r\\n]+'))) {
-                final line = rawLine.trim();
-                if (line.isEmpty) continue;
-                final parts = line.split(RegExp(r'\\s*(?:=|->|=>|:|：)\\s*'));
-                if (parts.length >= 2) {
-                  final alias = parts[0].trim();
-                  final target = parts[1].trim();
-                  if (alias.isNotEmpty && target.isNotEmpty && trimmed.toLowerCase() == alias.toLowerCase()) {
-                    return target;
+          class LiveMedia3Manager(
+              private val context: Context,
+              private val textureRegistry: TextureRegistry,
+              private val channel: MethodChannel,
+          ) : MethodChannel.MethodCallHandler {
+
+              private var player: ExoPlayer? = null
+              private var textureEntry: TextureRegistry.SurfaceTextureEntry? = null
+              private var surface: Surface? = null
+              private val mainHandler = Handler(Looper.getMainLooper())
+              private var autoRetryCount = 0
+              private val maxAutoRetries = 2
+              private var pendingRetryRunnable: Runnable? = null
+
+              override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+                  when (call.method) {
+                      "open" -> {
+                          val url = call.argument<String>("url")
+                          if (url.isNullOrEmpty()) {
+                              result.error("INVALID_URL", "Live stream URL is empty", null)
+                              return
+                          }
+                          val userAgent = call.argument<String>("userAgent")
+                              ?: "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                          val referer = call.argument<String>("referer") ?: ""
+                          val autoplay = call.argument<Boolean>("autoplay") ?: true
+                          val texId = openStream(url, userAgent, referer, autoplay)
+                          result.success(texId)
+                      }
+                      "play" -> {
+                          player?.playWhenReady = true
+                          player?.play()
+                          result.success(null)
+                      }
+                      "pause" -> {
+                          player?.playWhenReady = false
+                          player?.pause()
+                          result.success(null)
+                      }
+                      "setVolume" -> {
+                          val vol = call.argument<Double>("volume")?.toFloat() ?: 1.0f
+                          player?.volume = vol.coerceIn(0f, 1f)
+                          result.success(null)
+                      }
+                      "dispose" -> {
+                          dispose()
+                          result.success(null)
+                      }
+                      else -> result.notImplemented()
                   }
-                }
               }
-              return trimmed;
-            }
 
-            Future<bool> _tryHandleLocalCommand(String text) async {"""
+              private fun openStream(
+                  url: String,
+                  userAgent: String,
+                  referer: String,
+                  autoplay: Boolean,
+              ): Long {
+                  dispose()
+                  autoRetryCount = 0
 
-          assert "  Future<bool> _tryHandleLocalCommand(String text) async {" in ov_t, "tryHandle missing"
-          ov_t = ov_t.replace("  Future<bool> _tryHandleLocalCommand(String text) async {", slot_helper, 1)
+                  val entry = textureRegistry.createSurfaceTexture()
+                  textureEntry = entry
+                  val surf = Surface(entry.surfaceTexture())
+                  surface = surf
 
-          # Add homophone tolerances to strict short commands
-          ov_t = ov_t.replace(
-              "else if (t == '打开收藏' || t == '我的收藏' || t == '收藏夹')",
-              "else if (t == '打开收藏' || t == '我的收藏' || t == '收藏夹' || t == '打开搜藏' || t == '我的搜藏')",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "else if (t == '打开动态' || t == '关注动态' || t == '看动态')",
-              "else if (t == '打开动态' || t == '关注动态' || t == '看动态' || t == '打开动太' || t == '关注动太')",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "if (t == '暂停' || t == '暂停播放' || t == '先暂停')",
-              "if (t == '暂停' || t == '暂停播放' || t == '先暂停' || t == '战停')",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗')",
-              "if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗' || t == '开小床' || t == '打开小床' || t == '开小创')",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕')",
-              "if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕' || t == '关蛋幕' || t == '观弹幕')",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕')",
-              "if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕' || t == '开蛋幕')",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "if (t.contains('倍速') || t == '原速' || t == '正常速度')",
-              "if (t.contains('倍速') || t.contains('倍数') || t == '原速' || t == '正常速度')",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "if (t == '一键三连' || t == '帮我三连' || t == '三连')",
-              "if (t == '一键三连' || t == '帮我三连' || t == '三连' || t == '一建三连' || t == '一键散莲' || t == '帮我散莲')",
-              1,
-          )
+                  val httpFactory = DefaultHttpDataSource.Factory()
+                      .setUserAgent(userAgent)
+                      .setAllowCrossProtocolRedirects(true)
+                      .setConnectTimeoutMs(10000)
+                      .setReadTimeoutMs(12000)
 
-          # Also apply slot-only glossary mapping inside sendText when explicit open-live/open-user/search pattern matches
-          old_send_call = "    if (await _tryHandleLocalCommand(text)) return;"
-          new_send_call = """    if (await _tryHandleLocalCommand(text)) return;
-              var effectiveText = text;
-              final cfgForSlot = AiCompanionStorage.loadConfig();
-              if (cfgForSlot.glossary.trim().isNotEmpty) {
-                final slotRe = RegExp(r'^(打开|去看|去|搜一下|搜索|找一下)(.+?)(?:的)?(直播间|主页|空间|视频)?$');
-                final m = slotRe.firstMatch(text.replaceAll(RegExp(r'[\\s，。！？,.!?~～]+$'), ''));
-                if (m != null) {
-                  final rawSlot = (m.group(2) ?? '').trim();
-                  final resolved = _resolveGlossarySlot(rawSlot, cfgForSlot.glossary);
-                  if (resolved != rawSlot) {
-                    effectiveText = '${m.group(1) ?? ""}$resolved${m.group(3) ?? ""}';
+                  if (referer.isNotEmpty()) {
+                      httpFactory.setDefaultRequestProperties(mapOf("Referer" to referer))
                   }
-                }
-              }"""
 
-          assert old_send_call in ov_t, "old_send_call missing"
-          ov_t = ov_t.replace(old_send_call, new_send_call, 1)
-          ov_t = ov_t.replace("userPrompt: text,", "userPrompt: effectiveText,", 1)
+                  val loadControl = DefaultLoadControl.Builder()
+                      .setBufferDurationsMs(6000, 20000, 1200, 2500)
+                      .build()
 
-          ov_p.write_text(ov_t, encoding="utf-8")
-          print("Applied context-aware homophone optimization cleanly!")
+                  val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
+                      .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
+
+                  val exo = ExoPlayer.Builder(context)
+                      .setMediaSourceFactory(mediaSourceFactory)
+                      .setLoadControl(loadControl)
+                      .build()
+
+                  exo.setVideoSurface(surf)
+                  exo.addListener(object : Player.Listener {
+                      override fun onPlaybackStateChanged(playbackState: Int) {
+                          if (playbackState == Player.STATE_READY) {
+                              autoRetryCount = 0
+                          }
+                          notifyState(exo, playbackState)
+                      }
+
+                      override fun onIsPlayingChanged(isPlaying: Boolean) {
+                          notifyState(exo, exo.playbackState)
+                      }
+
+                      override fun onVideoSizeChanged(videoSize: VideoSize) {
+                          if (videoSize.width > 0 && videoSize.height > 0) {
+                              entry.surfaceTexture().setDefaultBufferSize(videoSize.width, videoSize.height)
+                              mainHandler.post {
+                                  channel.invokeMethod(
+                                      "onVideoSize",
+                                      mapOf("width" to videoSize.width, "height" to videoSize.height),
+                                  )
+                              }
+                          }
+                      }
+
+                      override fun onPlayerError(error: PlaybackException) {
+                          if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                              exo.seekToDefaultPosition()
+                              exo.prepare()
+                              return
+                          }
+                          if (autoRetryCount < maxAutoRetries) {
+                              autoRetryCount += 1
+                              val r = Runnable {
+                                  if (player === exo) {
+                                      exo.prepare()
+                                      exo.playWhenReady = autoplay
+                                  }
+                              }
+                              pendingRetryRunnable = r
+                              mainHandler.postDelayed(r, 800L)
+                              return
+                          }
+                          mainHandler.post {
+                              channel.invokeMethod(
+                                  "onError",
+                                  mapOf("message" to (error.localizedMessage ?: error.errorCodeName)),
+                              )
+                          }
+                      }
+                  })
+
+                  val mediaItemBuilder = MediaItem.Builder().setUri(url)
+                  if (url.contains(".m3u8", ignoreCase = true) || url.contains("hls", ignoreCase = true)) {
+                      mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+                  }
+                  exo.setMediaItem(mediaItemBuilder.build())
+                  exo.playWhenReady = autoplay
+                  exo.prepare()
+                  player = exo
+                  return entry.id()
+              }
+
+              private fun notifyState(exo: ExoPlayer, state: Int) {
+                  val buffering = state == Player.STATE_BUFFERING
+                  val playing = exo.isPlaying
+                  val ready = state == Player.STATE_READY
+                  mainHandler.post {
+                      channel.invokeMethod(
+                          "onStateChanged",
+                          mapOf("buffering" to buffering, "playing" to playing, "ready" to ready),
+                      )
+                  }
+              }
+
+              fun dispose() {
+                  pendingRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+                  pendingRetryRunnable = null
+                  player?.release()
+                  player = null
+                  surface?.release()
+                  surface = null
+                  textureEntry?.release()
+                  textureEntry = null
+              }
+          }
+          """,
+          encoding="utf-8",
+          )
+
+          # 2. Update lib/plugin/pl_player/controller.dart m3.onError to auto-fallback to mpv
+          ctrl_p = Path("lib/plugin/pl_player/controller.dart")
+          ctrl_t = ctrl_p.read_text(encoding="utf-8")
+          old_err = """m3.onError = (msg) {
+            SmartDialog.showToast('Media3 播放异常: $msg');
+          };"""
+          new_err = """m3.onError = (msg) async {
+            SmartDialog.showToast('Media3 异常，已自动切回 mpv 播放');
+            await m3.dispose();
+            media3TextureId.value = null;
+            useMedia3 = false;
+            await setDataSource(
+              dataSource,
+              isLive: true,
+              autoplay: _autoPlay,
+              isVertical: _isVertical,
+              useMedia3: false,
+            );
+          };"""
+          assert old_err in ctrl_t, "old_err missing"
+          ctrl_p.write_text(ctrl_t.replace(old_err, new_err, 1), encoding="utf-8")
+          print("Applied Media3 hardening & mpv fallback cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -132,14 +252,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/services/ai_companion/ai_context_builder.dart lib/services/ai_companion/ai_floating_overlay.dart
+          flutter analyze --no-fatal-infos lib/plugin/pl_player/controller.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/services/ai_companion/ai_context_builder.dart lib/services/ai_companion/ai_floating_overlay.dart
+          git add android/app/src/main/kotlin/com/example/piliplus/LiveMedia3Manager.kt lib/plugin/pl_player/controller.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Add context-aware voice homophone tolerance and slot glossary correction"
+            git commit -m "Harden Media3 live Source error handling and auto-fallback to mpv"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
