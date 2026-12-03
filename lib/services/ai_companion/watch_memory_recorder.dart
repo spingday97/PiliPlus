@@ -42,7 +42,7 @@ class WatchMemoryRecorder {
     void Function()? onSuggestTriple,
   }) {
     stop();
-    _vodTimer = Timer.periodic(const Duration(seconds: 9), (_) async {
+    _vodTimer = Timer.periodic(const Duration(seconds: 9), (_) {
       final pos = posFn(), dur = durFn(), dm = dmFn?.call() ?? const <String>[];
       _vod.add(
         WatchTimelineEntry(
@@ -52,7 +52,7 @@ class WatchMemoryRecorder {
       );
       if (_vod.length > 30) _vod.removeAt(0);
       if (dur > 30 && pos / dur >= 0.75 && !_tripled.contains(bvid)) {
-        if (dm.any((e) => _posRe.hasMatch(e)) || dur >= 180) {
+        if (dm.any(_posRe.hasMatch) || dur >= 180) {
           _tripled.add(bvid);
           onSuggestTriple?.call();
         }
@@ -69,7 +69,7 @@ class WatchMemoryRecorder {
   }) {
     stop();
     _lastDm = dmFn().length;
-    _liveTimer = Timer.periodic(const Duration(seconds: 7), (_) async {
+    _liveTimer = Timer.periodic(const Duration(seconds: 7), (_) {
       final now = DateTime.now(), dm = dmFn(), delta = dm.length - _lastDm;
       _lastDm = dm.length;
       if (isBufferingFn != null && isBufferingFn()) {

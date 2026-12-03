@@ -163,7 +163,7 @@ class AiIntentDispatcher {
             final list = response.list ?? const [];
             if (list.isEmpty) return '当前关注的 UP 主都没有开播哦';
             final names = list.take(6).map((e) => '${e.uname}(${e.title})').join('；');
-            return '正在开播：${names}';
+            return '正在开播：$names';
           }
         } catch (_) {}
         return '获取关注开播列表失败';

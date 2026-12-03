@@ -7,6 +7,7 @@ import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/services/ai_companion/avatar_theme_manager.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/services/live_media3_player.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/services/ai_companion/ai_client.dart';
@@ -61,6 +62,7 @@ class AiFloatingController {
   final RxBool deepWatchMode = AiCompanionStorage.loadConfig().deepWatchMode.obs;
   final RxBool usePetAvatar = AiCompanionStorage.loadConfig().usePetAvatar.obs;
   Timer? _followLiveTimer;
+  double? _duckSavedVolume;
   Set<int>? _knownLiveIds;
   final RxBool lowPowerIdle = false.obs;
   final RxBool peekExpandedInFullscreen = false.obs;
@@ -208,7 +210,7 @@ void suggestSwitchLine(Future<String?> Function() switchFn) {
 Future<void> generateReplyInsights() async {
   if (busy.value) return;
   touchInteraction();
-  final cfg = AiCompanionStorage.loadConfig();
+  final cfg = AiCompanionStorage.configNotifier.value;
   if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; }
   final page = AiPageContextTracker.current.value;
   if (page == null || page.kind != AiPageKind.video) { SmartDialog.showToast('请在视频页使用热评避坑'); return; }
@@ -219,13 +221,53 @@ Future<void> generateReplyInsights() async {
     final res = await AiCompanionClient.chatCompletion(
       config: cfg, systemPrompt: sys, history: const [],
       userPrompt: '请结合评论区热评，用简洁分点总结大家讨论的核心看点、UP主勘误或避坑提示（不要编造没有的评论）。',
+      cancelPrevious: false,
     );
     triggerMood(PetMood.smug);
     messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '热评避坑总结'));
+    _trimMessages();
   } catch (e) {
     messages.add(AiBubbleMessage(role: 'assistant', text: '$e'));
   } finally { busy.value = false; }
 }
+
+  void _duckPlayerForVoice() {
+    if (_duckSavedVolume != null) return;
+    final p = PlPlayerController.instance;
+    if (p == null) return;
+    final cur = PlPlayerController.getVolumeIfExists() ?? 1.0;
+    _duckSavedVolume = cur;
+    final target = cur > 0.15 ? 0.15 : cur;
+    if (p.useMedia3) {
+      LiveMedia3Player.instance.setVolume(target);
+    } else {
+      PlPlayerController.setVolumeIfExists(target, showIndicator: false);
+    }
+  }
+
+  void _restorePlayerAfterVoice() {
+    final saved = _duckSavedVolume;
+    _duckSavedVolume = null;
+    if (saved == null) return;
+    final p = PlPlayerController.instance;
+    if (p == null) return;
+    if (p.useMedia3) {
+      LiveMedia3Player.instance.setVolume(saved);
+    } else {
+      PlPlayerController.setVolumeIfExists(saved, showIndicator: false);
+    }
+  }
+
+  void _trimMessages() {
+    if (messages.length > 60) {
+      messages.removeRange(0, messages.length - 60);
+    }
+  }
+
+  void stopFollowLiveMonitor() {
+    _followLiveTimer?.cancel();
+    _followLiveTimer = null;
+  }
 
 void startFollowLiveMonitor() {
   _followLiveTimer?.cancel();
@@ -234,7 +276,7 @@ void startFollowLiveMonitor() {
 }
 
 Future<void> _checkFollowLiveStart() async {
-  final cfg = AiCompanionStorage.loadConfig();
+  final cfg = AiCompanionStorage.configNotifier.value;
   if (!cfg.enabled || !cfg.showFloatingBall) return;
   try {
     final res = await LiveHttp.liveFollow(1);
@@ -284,7 +326,7 @@ void setDeepWatchMode(bool v) {
 Future<void> generateSummaryNotes() async {
   if (busy.value) return;
   touchInteraction();
-  final cfg = AiCompanionStorage.loadConfig();
+  final cfg = AiCompanionStorage.configNotifier.value;
   if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; }
   final page = AiPageContextTracker.current.value;
   if (page == null || page.kind != AiPageKind.video) { SmartDialog.showToast('请在视频页使用省流笔记'); return; }
@@ -336,6 +378,7 @@ Future<void> startVoiceHold() async {
       return;
     }
     isListening.value = true;
+    _duckPlayerForVoice();
     triggerMood(PetMood.idle);
     showQuickBubble('🎤 正在聆听，松手发送指令...', duration: const Duration(seconds: 30));
   } catch (_) {
@@ -346,6 +389,7 @@ Future<void> startVoiceHold() async {
 Future<void> cancelVoiceHold() async {
   if (!isListening.value) return;
   isListening.value = false;
+  _restorePlayerAfterVoice();
   try {
     await _voiceChannel.invokeMethod<void>('cancel');
   } catch (_) {}
@@ -354,6 +398,7 @@ Future<void> cancelVoiceHold() async {
 Future<void> stopVoiceHoldAndSend() async {
   if (!isListening.value) return;
   isListening.value = false;
+  _restorePlayerAfterVoice();
   String? path;
   try {
     path = await _voiceChannel.invokeMethod<String>('stop');
@@ -362,7 +407,7 @@ Future<void> stopVoiceHoldAndSend() async {
     showQuickBubble('说话时间太短啦，再试一次~', duration: const Duration(seconds: 2));
     return;
   }
-  final cfg = AiCompanionStorage.loadConfig();
+  final cfg = AiCompanionStorage.configNotifier.value;
   if (!cfg.isReady) {
     try { File(path).deleteSync(); } catch (_) {}
     SmartDialog.showToast('请先在 AI 设置中填写 API Key');
@@ -437,7 +482,7 @@ void openPanel() {
 
   Future<void> _runAutoDanmakuTick() async {
     if (busy.value) return;
-    final cfg = AiCompanionStorage.loadConfig();
+    final cfg = AiCompanionStorage.configNotifier.value;
     if (!cfg.enabled || !cfg.isReady || !autoCompanion.value) return;
     final page = AiPageContextTracker.current.value;
     if (page == null || page.kind != AiPageKind.live) return;
@@ -715,7 +760,7 @@ void openPanel() {
     touchInteraction();
     if (await _tryHandleLocalCommand(text)) return;
     var effectiveText = text;
-    final cfgForSlot = AiCompanionStorage.loadConfig();
+    final cfgForSlot = AiCompanionStorage.configNotifier.value;
     if (cfgForSlot.glossary.trim().isNotEmpty) {
       final slotRe = RegExp(r'^(打开|去看|去|搜一下|搜索|找一下)(.+?)(?:的)?(直播间|主页|空间|视频)?$');
       final m = slotRe.firstMatch(text.replaceAll(RegExp(r'[\s，。！？,.!?~～]+$'), ''));
@@ -727,7 +772,7 @@ void openPanel() {
         }
       }
     }
-    final cfg = AiCompanionStorage.loadConfig();
+    final cfg = AiCompanionStorage.configNotifier.value;
     if (!cfg.isReady) {
       SmartDialog.showToast('请先在「设置 - AI 助手与搭子」填写 API Key');
       Get.toNamed('/aiSetting');
@@ -772,7 +817,7 @@ void openPanel() {
     if (busy.value) return;
     touchInteraction();
     peekExpandedInFullscreen.value = true;
-    final cfg = AiCompanionStorage.loadConfig();
+    final cfg = AiCompanionStorage.configNotifier.value;
     if (!cfg.isReady) {
       SmartDialog.showToast('请先在「设置 - AI 助手与搭子」填写 API Key');
       Get.toNamed('/aiSetting');
@@ -837,7 +882,7 @@ class AiCompanionOverlay extends StatefulWidget {
 }
 
 class _AiCompanionOverlayState extends State<AiCompanionOverlay>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   double get _avatarSize => AiFloatingController.instance.usePetAvatar.value ? 68.0 : 44.0;
 
   double _dx = 12;
@@ -868,11 +913,22 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
       });
     AiAvatarThemeManager.init();
     AiFloatingController.instance.syncAutoTimer();
+    WidgetsBinding.instance.addObserver(this);
     AiFloatingController.instance.startFollowLiveMonitor();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      AiFloatingController.instance.startFollowLiveMonitor();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
+      AiFloatingController.instance.stopFollowLiveMonitor();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _springCtrl.dispose();
     _inputCtrl.dispose();
     _scrollCtrl.dispose();

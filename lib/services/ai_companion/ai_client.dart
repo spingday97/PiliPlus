@@ -106,10 +106,10 @@ class AiCompanionClient {
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.sendTimeout) {
-        return AiFriendlyException('${prefix}请求超时，请稍后再试');
+        return AiFriendlyException('$prefix请求超时，请稍后再试');
       }
       if (error.type == DioExceptionType.connectionError) {
-        return AiFriendlyException('${prefix}网络连接失败，请检查网络或代理设置');
+        return AiFriendlyException('$prefix网络连接失败，请检查网络或代理设置');
       }
       final code = error.response?.statusCode;
       if (code == 429) {
@@ -123,16 +123,16 @@ class AiCompanionClient {
         return AiFriendlyException('${prefix}API Key 无效或无权访问该模型 [$code]');
       }
       if (code == 404) {
-        return AiFriendlyException('${prefix}接口地址或模型名不存在，请检查设置 [404]');
+        return AiFriendlyException('$prefix接口地址或模型名不存在，请检查设置 [404]');
       }
       if (code != null && code >= 500 && code < 600) {
-        return AiFriendlyException('${prefix}模型服务暂时繁忙，请稍后再试 [$code]');
+        return AiFriendlyException('$prefix模型服务暂时繁忙，请稍后再试 [$code]');
       }
       if (code != null) {
-        return AiFriendlyException('${prefix}接口请求失败 [$code]，请稍后再试');
+        return AiFriendlyException('$prefix接口请求失败 [$code]，请稍后再试');
       }
     }
-    return AiFriendlyException('${prefix}请求失败，请检查配置或稍后再试');
+    return AiFriendlyException('$prefix请求失败，请检查配置或稍后再试');
   }
 
   static String _stripCodeFences(String raw) {
@@ -358,12 +358,16 @@ static Future<String> testConnection(AiCompanionConfig config) async {
     required List<AiTurn> history,
     required String userPrompt,
     bool forceJson = true,
+    bool cancelPrevious = true,
   }) async {
-    if (_activeChatCancelToken != null && !_activeChatCancelToken!.isCancelled) {
-      _activeChatCancelToken!.cancel('superseded');
+    CancelToken? cancelToken;
+    if (cancelPrevious) {
+      if (_activeChatCancelToken != null && !_activeChatCancelToken!.isCancelled) {
+        _activeChatCancelToken!.cancel('superseded');
+      }
+      cancelToken = CancelToken();
+      _activeChatCancelToken = cancelToken;
     }
-    final cancelToken = CancelToken();
-    _activeChatCancelToken = cancelToken;
 
     final trimmed = history.length > config.maxHistoryTurns * 2
         ? history.sublist(history.length - config.maxHistoryTurns * 2)

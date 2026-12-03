@@ -126,7 +126,7 @@ class AiContextBuilder {
           }
         } catch (_) {}
       }
-      if (includeReplies && page.topRepliesProvider != null) { final reps = page.topRepliesProvider!.call(); if (reps.isNotEmpty) { sb.writeln('\n【评论区热评节选（供避坑与勘误参考）】\n' + reps.take(15).map((e) => '- $e').join('\n')); } }
+      if (includeReplies && page.topRepliesProvider != null) { final reps = page.topRepliesProvider!.call(); if (reps.isNotEmpty) { sb.writeln('\n【评论区热评节选（供避坑与勘误参考）】\n${reps.take(15).map((e) => '- $e').join('\n')}'); } }
       final tl = WatchMemoryRecorder.instance.buildVodTimelineContext();
       if (tl.isNotEmpty) sb.writeln('\n【视频已看剧情时间轴】\n$tl');
     } else if (page != null && page.kind == AiPageKind.live) {

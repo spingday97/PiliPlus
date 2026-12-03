@@ -76,19 +76,17 @@ class DynamicAiTranslateBar extends StatefulWidget {
     if (isDetail) return true;
     // Strip [emoji] tags and URLs before checking for foreign text
     final cleaned = text
-        .replaceAll(RegExp(r'\[[^\]]+\]'), ' ')
-        .replaceAll(RegExp(r'https?://\S+'), ' ');
-    return RegExp(
-      r'[\u3040-\u30FF\uAC00-\uD7AF]|[A-Za-z]{4,}',
-    ).hasMatch(cleaned);
+        .replaceAll(_emojiTokenRe, ' ')
+        .replaceAll(_urlRe, ' ');
+    return _foreignRe.hasMatch(cleaned);
   }
 
   static String cleanTranslation(String raw) {
     var s = raw.trim();
     if (s.startsWith('```')) {
       s = s
-          .replaceFirst(RegExp(r'^```[a-zA-Z]*\s*'), '')
-          .replaceFirst(RegExp(r'\s*```$'), '')
+          .replaceFirst(_fenceStartRe, '')
+          .replaceFirst(_fenceEndRe, '')
           .trim();
     }
     if (s.startsWith('{') && s.endsWith('}')) {
@@ -141,7 +139,9 @@ class _DynamicAiTranslateBarState extends State<DynamicAiTranslateBar> {
             '你是二次元与多语言翻译助手。请将用户提供的 B 站动态原文准确自然地翻译为简体中文，保留原样 [表情名] 占位符不要改动；如有圈内梗可极简括注。请严格输出 JSON：{"reply":"译文内容","action":"none","mood":"idle"}。',
         history: const [],
         userPrompt: '请翻译以下动态内容：\n$text',
+        cancelPrevious: false,
       );
+      if (_cache.length >= 100) _cache.remove(_cache.keys.first);
       _cache[_cacheKey] =
           DynamicAiTranslateBar.cleanTranslation(res.reply);
     } catch (e) {
@@ -160,7 +160,7 @@ class _DynamicAiTranslateBarState extends State<DynamicAiTranslateBar> {
       return [TextSpan(text: translated, style: baseStyle)];
     }
     final spans = <InlineSpan>[];
-    final re = RegExp(r'\[[^\]]+\]');
+    final re = DynamicAiTranslateBar._emojiTokenRe;
     int last = 0;
     for (final m in re.allMatches(translated)) {
       if (m.start > last) {
@@ -216,7 +216,6 @@ class _DynamicAiTranslateBarState extends State<DynamicAiTranslateBar> {
     }
     final cached = _cache[_cacheKey];
     final theme = Theme.of(context);
-    final emojis = DynamicAiTranslateBar.extractEmojiMap(widget.item);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
@@ -316,7 +315,7 @@ class _DynamicAiTranslateBarState extends State<DynamicAiTranslateBar> {
                 TextSpan(
                   children: _buildRichSpans(
                     cached,
-                    emojis,
+                    DynamicAiTranslateBar.extractEmojiMap(widget.item),
                     theme.textTheme.bodyMedium?.copyWith(height: 1.45),
                   ),
                 ),

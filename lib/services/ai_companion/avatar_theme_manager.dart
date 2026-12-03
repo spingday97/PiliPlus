@@ -140,8 +140,12 @@ abstract final class AiAvatarThemeManager {
     await AiCompanionStorage.saveConfig(
       cfg.copyWith(activeAvatarTheme: themeName),
     );
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
+    final r = cachedRootPath;
+    if (r != null && themeName.isNotEmpty) {
+      for (final k in moodKeys) {
+        FileImage(File('$r/$themeName/$k.webp')).evict();
+      }
+    }
     themeVersion.value++;
   }
 
@@ -155,8 +159,12 @@ abstract final class AiAvatarThemeManager {
     if (cfg.activeAvatarTheme == themeName) {
       await AiCompanionStorage.saveConfig(cfg.copyWith(activeAvatarTheme: ''));
     }
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
+    final r = cachedRootPath;
+    if (r != null && themeName.isNotEmpty) {
+      for (final k in moodKeys) {
+        FileImage(File('$r/$themeName/$k.webp')).evict();
+      }
+    }
     themeVersion.value++;
   }
 }
