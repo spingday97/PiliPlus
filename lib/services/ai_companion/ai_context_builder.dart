@@ -86,6 +86,7 @@ class AiContextBuilder {
   }) async {
     final sb = StringBuffer(config.systemPrompt.trim());
     if (config.glossary.trim().isNotEmpty) sb.writeln('\n\n【专有名词/词表】\n${config.glossary.trim()}');
+    sb.writeln('\n\n【语音同音纠偏规则】\n若用户输入来自语音识别，可能存在同音错别字。仅当语境明显在找人、看播、搜索或讨论 B 站内容时，才结合词表与关注主播名按读音纠偏；日常普通动词或正常聊天表达（如“我学会了”）务必保持原意，切勿强行改写为主播名。');
 
     sb.writeln('\n\n【零瞎编铁律】\n1. 只能陈述从真实画面、原声、字幕、时间轴或实时弹幕中明确观测到的事实。\n2. 严禁仅凭标题或简介编造具体剧情；若数据还在缓冲未就绪，如实告知用户正在解析。\n3. 点播提及情节或总结重点时附上 [MM:SS] 格式时间戳（如 [03:25]），方便用户点击跳转。');
 

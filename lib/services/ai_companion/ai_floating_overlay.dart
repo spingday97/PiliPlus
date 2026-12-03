@@ -488,6 +488,24 @@ void openPanel() {
         .toList();
   }
 
+  String _resolveGlossarySlot(String name, String glossary) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || glossary.trim().isEmpty) return trimmed;
+    for (final rawLine in glossary.split(RegExp(r'[\r\n]+'))) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      final parts = line.split(RegExp(r'\s*(?:=|->|=>|:|：)\s*'));
+      if (parts.length >= 2) {
+        final alias = parts[0].trim();
+        final target = parts[1].trim();
+        if (alias.isNotEmpty && target.isNotEmpty && trimmed.toLowerCase() == alias.toLowerCase()) {
+          return target;
+        }
+      }
+    }
+    return trimmed;
+  }
+
   Future<bool> _tryHandleLocalCommand(String text) async {
     final t = text.replaceAll(RegExp(r'[\s，。！？,.!?~～]+'), '');
     String? route;
@@ -498,7 +516,7 @@ void openPanel() {
     } else if (t == '打开AI设置' || t == '打开ai设置' || t == 'AI设置' || t == 'ai设置' || t == '搭子设置') {
       route = '/aiSetting';
       label = '打开 AI 设置';
-    } else if (t == '打开收藏' || t == '我的收藏' || t == '收藏夹') {
+    } else if (t == '打开收藏' || t == '我的收藏' || t == '收藏夹' || t == '打开搜藏' || t == '我的搜藏') {
       route = '/fav';
       label = '打开我的收藏';
     } else if (t == '稍后再看' || t == '打开稍后再看') {
@@ -507,7 +525,7 @@ void openPanel() {
     } else if (t == '历史记录' || t == '打开历史记录' || t == '观看历史') {
       route = '/history';
       label = '打开观看历史';
-    } else if (t == '打开动态' || t == '关注动态' || t == '看动态') {
+    } else if (t == '打开动态' || t == '关注动态' || t == '看动态' || t == '打开动太' || t == '关注动太') {
       route = '/dynamics';
       label = '打开关注动态';
     } else if (t == '打开热门' || t == '热门视频') {
@@ -539,7 +557,7 @@ void openPanel() {
 
     final player = PlPlayerController.instance;
     if (player != null) {
-      if (t == '暂停' || t == '暂停播放' || t == '先暂停') {
+      if (t == '暂停' || t == '暂停播放' || t == '先暂停' || t == '战停') {
         messages.add(AiBubbleMessage(role: 'user', text: text));
         await player.pause();
         const msg = '好嘞，已帮你暂停播放~';
@@ -555,14 +573,14 @@ void openPanel() {
         if (!expanded.value) showQuickBubble(msg);
         return true;
       }
-      if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗') {
+      if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗' || t == '开小床' || t == '打开小床' || t == '开小创') {
         messages.add(AiBubbleMessage(role: 'user', text: text));
         player.enterPip();
         const msg = '已开启画中画小窗~';
         messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
         return true;
       }
-      if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕') {
+      if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕' || t == '关蛋幕' || t == '观弹幕') {
         messages.add(AiBubbleMessage(role: 'user', text: text));
         player.enableShowDanmakuAdaptive.value = false;
         const msg = '已关闭弹幕~';
@@ -570,7 +588,7 @@ void openPanel() {
         if (!expanded.value) showQuickBubble(msg);
         return true;
       }
-      if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕') {
+      if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕' || t == '开蛋幕') {
         messages.add(AiBubbleMessage(role: 'user', text: text));
         player.enableShowDanmakuAdaptive.value = true;
         const msg = '已打开弹幕~';
@@ -578,7 +596,7 @@ void openPanel() {
         if (!expanded.value) showQuickBubble(msg);
         return true;
       }
-      if (t.contains('倍速') || t == '原速' || t == '正常速度') {
+      if (t.contains('倍速') || t.contains('倍数') || t == '原速' || t == '正常速度') {
         double? spd;
         if (t.contains('2') || t.contains('二') || t.contains('两')) spd = 2.0;
         else if (t.contains('1.5') || t.contains('一点五')) spd = 1.5;
@@ -607,7 +625,7 @@ void openPanel() {
         return true;
       }
     }
-    if (t == '一键三连' || t == '帮我三连' || t == '三连') {
+    if (t == '一键三连' || t == '帮我三连' || t == '三连' || t == '一建三连' || t == '一键散莲' || t == '帮我散莲') {
       final tripleFn = AiPageContextTracker.current.value?.onTripleAction;
       if (tripleFn != null) {
         messages.add(AiBubbleMessage(role: 'user', text: text));
@@ -696,6 +714,19 @@ void openPanel() {
     if (text.isEmpty || busy.value) return;
     touchInteraction();
     if (await _tryHandleLocalCommand(text)) return;
+    var effectiveText = text;
+    final cfgForSlot = AiCompanionStorage.loadConfig();
+    if (cfgForSlot.glossary.trim().isNotEmpty) {
+      final slotRe = RegExp(r'^(打开|去看|去|搜一下|搜索|找一下)(.+?)(?:的)?(直播间|主页|空间|视频)?$');
+      final m = slotRe.firstMatch(text.replaceAll(RegExp(r'[\s，。！？,.!?~～]+$'), ''));
+      if (m != null) {
+        final rawSlot = (m.group(2) ?? '').trim();
+        final resolved = _resolveGlossarySlot(rawSlot, cfgForSlot.glossary);
+        if (resolved != rawSlot) {
+          effectiveText = '${m.group(1) ?? ""}$resolved${m.group(3) ?? ""}';
+        }
+      }
+    }
     final cfg = AiCompanionStorage.loadConfig();
     if (!cfg.isReady) {
       SmartDialog.showToast('请先在「设置 - AI 助手与搭子」填写 API Key');
@@ -712,7 +743,7 @@ void openPanel() {
         config: cfg,
         systemPrompt: sysPrompt,
         history: history,
-        userPrompt: text,
+        userPrompt: effectiveText,
       );
       triggerMood(PetMood.fromString(res.mood));
       final actionNote = await AiIntentDispatcher.dispatch(res);
