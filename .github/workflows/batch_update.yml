@@ -15,341 +15,241 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Optimize dynamic AI translate JSON cleanup and inline emojis
+      - name: Add Media3 wakelock, live pagination fallback, voice player controls, and clickable live links
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          p = Path("lib/pages/dynamics/widgets/dynamic_ai_translate.dart")
-          p.write_text(
-          r"""import 'dart:convert';
-
-          import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
-          import 'package:PiliPlus/models/dynamics/result.dart';
-          import 'package:PiliPlus/services/ai_companion/ai_client.dart';
-          import 'package:PiliPlus/services/ai_companion/ai_config.dart';
-          import 'package:PiliPlus/utils/utils.dart';
-          import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-          import 'package:get/get.dart';
-          import 'package:material_ui/material_ui.dart';
-
-          class DynamicAiTranslateBar extends StatefulWidget {
-            final DynamicItemModel item;
-            final bool isDetail;
-
-            const DynamicAiTranslateBar({
-              super.key,
-              required this.item,
-              this.isDetail = false,
-            });
-
-            static String extractDynamicText(DynamicItemModel item) {
-              final buf = StringBuffer();
-              final mainMod = item.modules.moduleDynamic;
-              final mainDesc =
-                  mainMod?.desc?.text ?? mainMod?.major?.opus?.summary?.text ?? '';
-              if (mainDesc.trim().isNotEmpty) {
-                buf.writeln(mainDesc.trim());
-              }
-              final orig = item.orig;
-              if (orig != null) {
-                final origMod = orig.modules.moduleDynamic;
-                final origDesc =
-                    origMod?.desc?.text ?? origMod?.major?.opus?.summary?.text ?? '';
-                if (origDesc.trim().isNotEmpty) {
-                  final origAuthor = orig.modules.moduleAuthor?.name ?? '原动态';
-                  buf.writeln('[转发 $origAuthor] ${origDesc.trim()}');
-                }
-              }
-              return buf.toString().trim();
-            }
-
-            static Map<String, ({String url, double size})> extractEmojiMap(
-              DynamicItemModel item,
-            ) {
-              final map = <String, ({String url, double size})>{};
-              void collect(List<RichTextNodeItem>? nodes) {
-                if (nodes == null) return;
-                for (final n in nodes) {
-                  if (n.type == 'RICH_TEXT_NODE_TYPE_EMOJI' && n.emoji != null) {
-                    final key = (n.origText ?? n.text ?? '').trim();
-                    final url = n.emoji!.url;
-                    if (key.isNotEmpty && url != null && url.isNotEmpty) {
-                      map[key] = (url: url, size: (n.emoji!.size).toDouble());
+          # 1. Media3 WakelockPlus in lib/plugin/pl_player/controller.dart
+          ctrl_p = Path("lib/plugin/pl_player/controller.dart")
+          ctrl_t = ctrl_p.read_text(encoding="utf-8")
+          old_m3_state = """      if (playerStatus != nextStatus) {
+                    playerStatus = nextStatus;
+                    for (final listener in _statusListeners) {
+                        listener(nextStatus);
                     }
-                  }
-                }
-              }
-
-              final mainMod = item.modules.moduleDynamic;
-              collect(mainMod?.desc?.richTextNodes);
-              collect(mainMod?.major?.opus?.summary?.richTextNodes);
-              final origMod = item.orig?.modules.moduleDynamic;
-              collect(origMod?.desc?.richTextNodes);
-              collect(origMod?.major?.opus?.summary?.richTextNodes);
-              return map;
-            }
-
-            static bool shouldShowForText(String text, {bool isDetail = false}) {
-              if (text.isEmpty) return false;
-              if (isDetail) return true;
-              // Strip [emoji] tags and URLs before checking for foreign text
-              final cleaned = text
-                  .replaceAll(RegExp(r'\[[^\]]+\]'), ' ')
-                  .replaceAll(RegExp(r'https?://\S+'), ' ');
-              return RegExp(
-                r'[\u3040-\u30FF\uAC00-\uD7AF]|[A-Za-z]{4,}',
-              ).hasMatch(cleaned);
-            }
-
-            static String cleanTranslation(String raw) {
-              var s = raw.trim();
-              if (s.startsWith('```')) {
-                s = s
-                    .replaceFirst(RegExp(r'^```[a-zA-Z]*\s*'), '')
-                    .replaceFirst(RegExp(r'\s*```$'), '')
-                    .trim();
-              }
-              if (s.startsWith('{') && s.endsWith('}')) {
-                try {
-                  final decoded = jsonDecode(s);
-                  if (decoded is Map && decoded.isNotEmpty) {
-                    final v = decoded['reply'] ??
-                        decoded['翻译'] ??
-                        decoded['翻译结果'] ??
-                        decoded['translation'] ??
-                        decoded.values.first;
-                    if (v != null) {
-                      s = v.toString().trim();
-                    }
-                  }
-                } catch (_) {}
-              }
-              return s.replaceAll('\\n', '\n').trim();
-            }
-
-            @override
-            State<DynamicAiTranslateBar> createState() =>
-                _DynamicAiTranslateBarState();
-          }
-
-          class _DynamicAiTranslateBarState extends State<DynamicAiTranslateBar> {
-            static final Map<String, String> _cache = {};
-            bool _loading = false;
-            bool _expanded = true;
-
-            String get _cacheKey =>
-                (widget.item.idStr ?? widget.item.hashCode).toString();
-
-            Future<void> _translate(String text) async {
-              if (_loading) return;
-              final cfg = AiCompanionStorage.loadConfig();
-              if (!cfg.isReady) {
-                SmartDialog.showToast('请先在「设置 - AI 助手与搭子」填写 API Key');
-                Get.toNamed('/aiSetting');
-                return;
-              }
-              setState(() {
-                _loading = true;
-                _expanded = true;
-              });
-              try {
-                final res = await AiCompanionClient.chatCompletion(
-                  config: cfg,
-                  systemPrompt:
-                      '你是二次元与多语言翻译助手。请将用户提供的 B 站动态原文准确自然地翻译为简体中文，保留原样 [表情名] 占位符不要改动；如有圈内梗可极简括注。请严格输出 JSON：{"reply":"译文内容","action":"none","mood":"idle"}。',
-                  history: const [],
-                  userPrompt: '请翻译以下动态内容：\n$text',
-                );
-                _cache[_cacheKey] =
-                    DynamicAiTranslateBar.cleanTranslation(res.reply);
-              } catch (e) {
-                SmartDialog.showToast('翻译失败：$e');
-              } finally {
-                if (mounted) setState(() => _loading = false);
-              }
-            }
-
-            List<InlineSpan> _buildRichSpans(
-              String translated,
-              Map<String, ({String url, double size})> emojis,
-              TextStyle? baseStyle,
-            ) {
-              if (emojis.isEmpty) {
-                return [TextSpan(text: translated, style: baseStyle)];
-              }
-              final spans = <InlineSpan>[];
-              final re = RegExp(r'\[[^\]]+\]');
-              int last = 0;
-              for (final m in re.allMatches(translated)) {
-                if (m.start > last) {
-                  spans.add(
-                    TextSpan(
-                      text: translated.substring(last, m.start),
-                      style: baseStyle,
-                    ),
-                  );
-                }
-                final token = m.group(0)!;
-                final emoji = emojis[token];
-                if (emoji != null) {
-                  final px = (emoji.size * 20.0).clamp(18.0, 40.0);
-                  spans.add(
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 1),
-                        child: NetworkImgLayer(
-                          src: emoji.url,
-                          type: .emote,
-                          width: px,
-                          height: px,
-                        ),
-                      ),
-                    ),
-                  );
+                }"""
+          new_m3_state = """      if (playing) {
+                    _stopWakeLockTimer();
+                    WakelockPlus.enable();
                 } else {
-                  spans.add(TextSpan(text: token, style: baseStyle));
+                    WakelockPlus.disable();
                 }
-                last = m.end;
-              }
-              if (last < translated.length) {
-                spans.add(
-                  TextSpan(
-                    text: translated.substring(last),
-                    style: baseStyle,
-                  ),
-                );
-              }
-              return spans;
-            }
+                if (playerStatus != nextStatus) {
+                    playerStatus = nextStatus;
+                    for (final listener in _statusListeners) {
+                        listener(nextStatus);
+                    }
+                }"""
+          assert old_m3_state in ctrl_t, "old_m3_state missing"
+          ctrl_p.write_text(ctrl_t.replace(old_m3_state, new_m3_state, 1), encoding="utf-8")
 
-            @override
-            Widget build(BuildContext context) {
-              final text = DynamicAiTranslateBar.extractDynamicText(widget.item);
-              if (!DynamicAiTranslateBar.shouldShowForText(
-                text,
-                isDetail: widget.isDetail,
-              )) {
-                return const SizedBox.shrink();
+          # 2. LiveController checkIsEnd fallback in lib/pages/live/controller.dart
+          live_p = Path("lib/pages/live/controller.dart")
+          live_t = live_p.read_text(encoding="utf-8")
+          old_end = """  @override
+            void checkIsEnd(int length) {
+              if (count != null && length >= count!) {
+                isEnd = true;
               }
-              final cached = _cache[_cacheKey];
-              final theme = Theme.of(context);
-              final emojis = DynamicAiTranslateBar.extractEmojiMap(widget.item);
+            }"""
+          new_end = """  @override
+            void checkIsEnd(int length) {
+              if (count != null && count! >= 20 && length >= count!) {
+                isEnd = true;
+              }
+            }"""
+          assert old_end in live_t, "old_end missing"
+          live_p.write_text(live_t.replace(old_end, new_end, 1), encoding="utf-8")
 
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            if (cached != null) {
-                              setState(() => _expanded = !_expanded);
-                            } else {
-                              _translate(text);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary
-                                  .withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_loading)
-                                  SizedBox(
-                                    width: 12,
-                                    height: 12,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 1.6,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  )
-                                else
-                                  Icon(
-                                    Icons.translate_rounded,
-                                    size: 13,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _loading
-                                      ? '翻译中...'
-                                      : (cached == null
-                                          ? 'AI 翻译'
-                                          : (_expanded ? '收起译文' : '展开译文')),
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: theme.colorScheme.primary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (cached != null && _expanded) ...[
-                          const SizedBox(width: 8),
-                          InkWell(
-                            onTap: () => Utils.copyText(cached),
-                            child: Text(
-                              '复制译文',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: theme.colorScheme.outline,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (cached != null && _expanded)
-                      Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(top: 6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color:
-                                theme.colorScheme.outline.withValues(alpha: 0.16),
-                          ),
-                        ),
-                        child: SelectableText.rich(
-                          TextSpan(
-                            children: _buildRichSpans(
-                              cached,
-                              emojis,
-                              theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            }
+          # 3. AI companion player voice/text controls & clickable live-follow pills
+          ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          ov_t = ov_p.read_text(encoding="utf-8")
+
+          old_msg_cls = """class AiBubbleMessage {
+            final String role; // 'user' | 'assistant'
+            final String text;
+            final String? badge;
+
+            const AiBubbleMessage({
+              required this.role,
+              required this.text,
+              this.badge,
+            });
+          }"""
+
+          new_msg_cls = """class AiBubbleAction {
+            final String label;
+            final VoidCallback onTap;
+
+            const AiBubbleAction({required this.label, required this.onTap});
           }
-          """,
-          encoding="utf-8",
-          )
-          print("Updated dynamic_ai_translate.dart cleanly!")
+
+          class AiBubbleMessage {
+            final String role; // 'user' | 'assistant'
+            final String text;
+            final String? badge;
+            final List<AiBubbleAction>? actions;
+
+            const AiBubbleMessage({
+              required this.role,
+              required this.text,
+              this.badge,
+              this.actions,
+            });
+          }"""
+
+          assert old_msg_cls in ov_t, "old_msg_cls missing"
+          ov_t = ov_t.replace(old_msg_cls, new_msg_cls, 1)
+
+          # Upgrade 谁在播 to include clickable AiBubbleAction pills & add player voice controls
+          old_live_block = """            final top = list.take(5).map((e) => '• ${e.uname}：${e.title}').join('\\n');
+                      final msg = '当前有 ${list.length} 位关注主播开播中：\\n$top';
+                      messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询'));"""
+
+          new_live_block = """            final top = list.take(6).toList();
+                      final actions = top
+                          .map(
+                            (e) => AiBubbleAction(
+                              label: '${e.uname} · ${e.title}',
+                              onTap: () {
+                                expanded.value = false;
+                                PageUtils.toLiveRoom(e.roomid);
+                              },
+                            ),
+                          )
+                          .toList();
+                      final msg = '当前有 ${list.length} 位关注主播开播中（点击直达）：';
+                      messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询', actions: actions));"""
+
+          assert old_live_block in ov_t, "old_live_block missing"
+          ov_t = ov_t.replace(old_live_block, new_live_block, 1)
+
+          player_cmd_code = """    final player = PlPlayerController.instance;
+              if (player != null) {
+                if (t == '暂停' || t == '暂停播放' || t == '先暂停') {
+                  messages.add(AiBubbleMessage(role: 'user', text: text));
+                  await player.pause();
+                  const msg = '好嘞，已帮你暂停播放~';
+                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+                  if (!expanded.value) showQuickBubble(msg);
+                  return true;
+                }
+                if (t == '继续' || t == '继续播放' || t == '恢复播放' || t == '播放') {
+                  messages.add(AiBubbleMessage(role: 'user', text: text));
+                  await player.play();
+                  const msg = '已继续播放~';
+                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+                  if (!expanded.value) showQuickBubble(msg);
+                  return true;
+                }
+                if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗') {
+                  messages.add(AiBubbleMessage(role: 'user', text: text));
+                  player.enterPip();
+                  const msg = '已开启画中画小窗~';
+                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+                  return true;
+                }
+                if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕') {
+                  messages.add(AiBubbleMessage(role: 'user', text: text));
+                  player.enableShowDanmakuAdaptive.value = false;
+                  const msg = '已关闭弹幕~';
+                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+                  if (!expanded.value) showQuickBubble(msg);
+                  return true;
+                }
+                if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕') {
+                  messages.add(AiBubbleMessage(role: 'user', text: text));
+                  player.enableShowDanmakuAdaptive.value = true;
+                  const msg = '已打开弹幕~';
+                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+                  if (!expanded.value) showQuickBubble(msg);
+                  return true;
+                }
+                if (t.contains('倍速') || t == '原速' || t == '正常速度') {
+                  double? spd;
+                  if (t.contains('2') || t.contains('二') || t.contains('两')) spd = 2.0;
+                  else if (t.contains('1.5') || t.contains('一点五')) spd = 1.5;
+                  else if (t.contains('1.25')) spd = 1.25;
+                  else if (t.contains('0.5')) spd = 0.5;
+                  else if (t.contains('1') || t.contains('一') || t.contains('原速') || t.contains('正常')) spd = 1.0;
+                  if (spd != null) {
+                    messages.add(AiBubbleMessage(role: 'user', text: text));
+                    await player.setPlaybackSpeed(spd);
+                    final msg = '已切换到 ${spd}x 倍速~';
+                    messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+                    if (!expanded.value) showQuickBubble(msg);
+                    return true;
+                  }
+                }
+                if (!player.isLive && (t.startsWith('快进') || t.startsWith('快退') || t.startsWith('后退'))) {
+                  final isBack = t.startsWith('快退') || t.startsWith('后退');
+                  final m = RegExp(r'(\\d+)').firstMatch(t);
+                  final sec = int.tryParse(m?.group(1) ?? '') ?? 15;
+                  final target = (player.position.value + (isBack ? -sec : sec)).clamp(0, 86400);
+                  messages.add(AiBubbleMessage(role: 'user', text: text));
+                  await player.seekTo(Duration(seconds: target));
+                  final msg = '已${isBack ? "快退" : "快进"} $sec 秒~';
+                  messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+                  if (!expanded.value) showQuickBubble(msg);
+                  return true;
+                }
+              }
+              if (t == '一键三连' || t == '帮我三连' || t == '三连') {
+                final tripleFn = AiPageContextTracker.current.value?.onTripleAction;
+                if (tripleFn != null) {
+                  messages.add(AiBubbleMessage(role: 'user', text: text));
+                  await tripleFn();
+                  triggerMood(PetMood.laugh);
+                  const msg = '搞定！已经帮你一键三连啦~';
+                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
+                  if (!expanded.value) showQuickBubble(msg);
+                  return true;
+                }
+              }
+
+              if (t.contains('谁在播') || t.contains('谁开播')) {"""
+
+          ov_t = ov_t.replace("    if (t.contains('谁在播') || t.contains('谁开播')) {", player_cmd_code, 1)
+
+          # Render AiBubbleAction pills inside chat bubble
+          old_bubble_end = """                              Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),
+                                        if (!isUser)"""
+          new_bubble_end = """                              Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),
+                                        if (m.actions != null && m.actions!.isNotEmpty) ...[
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 6,
+                                            children: m.actions!
+                                                .map(
+                                                  (act) => InkWell(
+                                                    borderRadius: BorderRadius.circular(10),
+                                                    onTap: act.onTap,
+                                                    child: Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(0x3360A5FA),
+                                                        borderRadius: BorderRadius.circular(10),
+                                                        border: Border.all(color: const Color(0x6693C5FD)),
+                                                      ),
+                                                      child: Text(
+                                                        act.label,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(color: Colors.white, fontSize: 11.5),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                )
+                                                .toList(),
+                                          ),
+                                        ],
+                                        if (!isUser)"""
+          assert old_bubble_end in ov_t, "old_bubble_end missing"
+          ov_t = ov_t.replace(old_bubble_end, new_bubble_end, 1)
+          ov_p.write_text(ov_t, encoding="utf-8")
+          print("All v113 patches applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -359,14 +259,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/pages/dynamics/widgets/dynamic_ai_translate.dart lib/pages/dynamics/widgets/dynamic_panel.dart
+          flutter analyze --no-fatal-infos lib/plugin/pl_player/controller.dart lib/services/ai_companion/ai_floating_overlay.dart lib/pages/live/controller.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/pages/dynamics/widgets/dynamic_ai_translate.dart
+          git add lib/plugin/pl_player/controller.dart lib/services/ai_companion/ai_floating_overlay.dart lib/pages/live/controller.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Clean dynamic AI translate JSON output, filter emoji names, and render inline emojis"
+            git commit -m "Fix Media3 wakelock, add voice player controls, clickable live list, and live area pagination fallback"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
