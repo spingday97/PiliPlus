@@ -29,8 +29,7 @@ abstract final class Update {
       } catch (_) {}
   }
   
-  static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
-  final dio = Dio(
+  static final Dio _atomDio = Dio(
     BaseOptions(
       connectTimeout: const Duration(seconds: 12),
       receiveTimeout: const Duration(seconds: 15),
@@ -39,13 +38,20 @@ abstract final class Update {
     ),
   );
 
+  static Future<Map<String, dynamic>?> _fetchLatestFromGitHubAtom() async {
+  final dio = _atomDio;
+
   String? latestTag;
   try {
-    final latestResp = await dio.get<String>(
+    final latestResp = await dio.head<void>(
       '${Constants.sourceCodeUrl}/releases/latest',
-      options: Options(responseType: ResponseType.plain),
+      options: Options(
+        followRedirects: false,
+        validateStatus: (s) => s != null && s < 400,
+      ),
     );
-    final segs = latestResp.realUri.pathSegments;
+    final loc = latestResp.headers.value('location') ?? latestResp.realUri.toString();
+    final segs = Uri.tryParse(loc)?.pathSegments ?? const <String>[];
     if (segs.isNotEmpty) {
       final candidate = segs.last.trim();
       if (candidate.isNotEmpty && candidate != 'latest' && candidate != 'releases') {

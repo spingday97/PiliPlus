@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -90,8 +92,13 @@ class LiveMedia3Manager(
             .setConnectTimeoutMs(10000)
             .setReadTimeoutMs(12000)
 
+        val headers = mutableMapOf<String, String>()
         if (referer.isNotEmpty()) {
-            httpFactory.setDefaultRequestProperties(mapOf("Referer" to referer))
+            headers["Referer"] = referer
+            headers["Origin"] = referer.trimEnd('/')
+        }
+        if (headers.isNotEmpty()) {
+            httpFactory.setDefaultRequestProperties(headers)
         }
 
         val loadControl = DefaultLoadControl.Builder()
@@ -101,9 +108,16 @@ class LiveMedia3Manager(
         val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
 
+        val audioAttrs = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
         val exo = ExoPlayer.Builder(context)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
+            .setAudioAttributes(audioAttrs, true)
+            .setHandleAudioBecomingNoisy(true)
             .build()
 
         exo.setVideoSurface(surf)

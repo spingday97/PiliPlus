@@ -10,6 +10,11 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DynamicAiTranslateBar extends StatefulWidget {
+  static final RegExp _emojiTokenRe = RegExp(r'\[[^\]]+\]');
+  static final RegExp _urlRe = RegExp(r'https?://\S+');
+  static final RegExp _foreignRe = RegExp(r'[\u3040-\u30FF\uAC00-\uD7AF]|[A-Za-z]{4,}');
+  static final RegExp _fenceStartRe = RegExp(r'^```[a-zA-Z]*\s*');
+  static final RegExp _fenceEndRe = RegExp(r'\s*```$');
   final DynamicItemModel item;
   final bool isDetail;
 

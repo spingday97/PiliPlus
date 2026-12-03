@@ -56,11 +56,12 @@ class VoiceRecorderManager(
                 @Suppress("DEPRECATION")
                 MediaRecorder()
             }
-            mr.setAudioSource(MediaRecorder.AudioSource.MIC)
+            mr.setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
             mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             mr.setAudioSamplingRate(16000)
             mr.setAudioEncodingBitRate(64000)
+            mr.setMaxDuration(30000)
             mr.setOutputFile(file.absolutePath)
             mr.prepare()
             mr.start()
