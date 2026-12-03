@@ -15,241 +15,114 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Add Media3 wakelock, live pagination fallback, voice player controls, and clickable live links
+      - name: Add context-aware voice homophone optimization
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. Media3 WakelockPlus in lib/plugin/pl_player/controller.dart
-          ctrl_p = Path("lib/plugin/pl_player/controller.dart")
-          ctrl_t = ctrl_p.read_text(encoding="utf-8")
-          old_m3_state = """      if (playerStatus != nextStatus) {
-                    playerStatus = nextStatus;
-                    for (final listener in _statusListeners) {
-                        listener(nextStatus);
-                    }
-                }"""
-          new_m3_state = """      if (playing) {
-                    _stopWakeLockTimer();
-                    WakelockPlus.enable();
-                } else {
-                    WakelockPlus.disable();
-                }
-                if (playerStatus != nextStatus) {
-                    playerStatus = nextStatus;
-                    for (final listener in _statusListeners) {
-                        listener(nextStatus);
-                    }
-                }"""
-          assert old_m3_state in ctrl_t, "old_m3_state missing"
-          ctrl_p.write_text(ctrl_t.replace(old_m3_state, new_m3_state, 1), encoding="utf-8")
+          # 1. ai_context_builder.dart: add context-aware voice homophone rule (never force-replace normal verbs like 学会)
+          ctx_p = Path("lib/services/ai_companion/ai_context_builder.dart")
+          ctx_t = ctx_p.read_text(encoding="utf-8")
+          old_gl = "    if (config.glossary.trim().isNotEmpty) sb.writeln('\\n\\n【专有名词/词表】\\n${config.glossary.trim()}');"
+          new_gl = (
+              "    if (config.glossary.trim().isNotEmpty) sb.writeln('\\n\\n【专有名词/词表】\\n${config.glossary.trim()}');\n"
+              "    sb.writeln('\\n\\n【语音同音纠偏规则】\\n若用户输入来自语音识别，可能存在同音错别字。仅当语境明显在找人、看播、搜索或讨论 B 站内容时，才结合词表与关注主播名按读音纠偏；日常普通动词或正常聊天表达（如“我学会了”）务必保持原意，切勿强行改写为主播名。');"
+          )
+          assert old_gl in ctx_t, "old_gl missing"
+          ctx_p.write_text(ctx_t.replace(old_gl, new_gl, 1), encoding="utf-8")
 
-          # 2. LiveController checkIsEnd fallback in lib/pages/live/controller.dart
-          live_p = Path("lib/pages/live/controller.dart")
-          live_t = live_p.read_text(encoding="utf-8")
-          old_end = """  @override
-            void checkIsEnd(int length) {
-              if (count != null && length >= count!) {
-                isEnd = true;
-              }
-            }"""
-          new_end = """  @override
-            void checkIsEnd(int length) {
-              if (count != null && count! >= 20 && length >= count!) {
-                isEnd = true;
-              }
-            }"""
-          assert old_end in live_t, "old_end missing"
-          live_p.write_text(live_t.replace(old_end, new_end, 1), encoding="utf-8")
-
-          # 3. AI companion player voice/text controls & clickable live-follow pills
+          # 2. ai_floating_overlay.dart: short-command homophone tolerances + slot-only glossary mapping
           ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
           ov_t = ov_p.read_text(encoding="utf-8")
 
-          old_msg_cls = """class AiBubbleMessage {
-            final String role; // 'user' | 'assistant'
-            final String text;
-            final String? badge;
-
-            const AiBubbleMessage({
-              required this.role,
-              required this.text,
-              this.badge,
-            });
-          }"""
-
-          new_msg_cls = """class AiBubbleAction {
-            final String label;
-            final VoidCallback onTap;
-
-            const AiBubbleAction({required this.label, required this.onTap});
-          }
-
-          class AiBubbleMessage {
-            final String role; // 'user' | 'assistant'
-            final String text;
-            final String? badge;
-            final List<AiBubbleAction>? actions;
-
-            const AiBubbleMessage({
-              required this.role,
-              required this.text,
-              this.badge,
-              this.actions,
-            });
-          }"""
-
-          assert old_msg_cls in ov_t, "old_msg_cls missing"
-          ov_t = ov_t.replace(old_msg_cls, new_msg_cls, 1)
-
-          # Upgrade 谁在播 to include clickable AiBubbleAction pills & add player voice controls
-          old_live_block = """            final top = list.take(5).map((e) => '• ${e.uname}：${e.title}').join('\\n');
-                      final msg = '当前有 ${list.length} 位关注主播开播中：\\n$top';
-                      messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询'));"""
-
-          new_live_block = """            final top = list.take(6).toList();
-                      final actions = top
-                          .map(
-                            (e) => AiBubbleAction(
-                              label: '${e.uname} · ${e.title}',
-                              onTap: () {
-                                expanded.value = false;
-                                PageUtils.toLiveRoom(e.roomid);
-                              },
-                            ),
-                          )
-                          .toList();
-                      final msg = '当前有 ${list.length} 位关注主播开播中（点击直达）：';
-                      messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '开播查询', actions: actions));"""
-
-          assert old_live_block in ov_t, "old_live_block missing"
-          ov_t = ov_t.replace(old_live_block, new_live_block, 1)
-
-          player_cmd_code = """    final player = PlPlayerController.instance;
-              if (player != null) {
-                if (t == '暂停' || t == '暂停播放' || t == '先暂停') {
-                  messages.add(AiBubbleMessage(role: 'user', text: text));
-                  await player.pause();
-                  const msg = '好嘞，已帮你暂停播放~';
-                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
-                  if (!expanded.value) showQuickBubble(msg);
-                  return true;
-                }
-                if (t == '继续' || t == '继续播放' || t == '恢复播放' || t == '播放') {
-                  messages.add(AiBubbleMessage(role: 'user', text: text));
-                  await player.play();
-                  const msg = '已继续播放~';
-                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
-                  if (!expanded.value) showQuickBubble(msg);
-                  return true;
-                }
-                if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗') {
-                  messages.add(AiBubbleMessage(role: 'user', text: text));
-                  player.enterPip();
-                  const msg = '已开启画中画小窗~';
-                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
-                  return true;
-                }
-                if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕') {
-                  messages.add(AiBubbleMessage(role: 'user', text: text));
-                  player.enableShowDanmakuAdaptive.value = false;
-                  const msg = '已关闭弹幕~';
-                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
-                  if (!expanded.value) showQuickBubble(msg);
-                  return true;
-                }
-                if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕') {
-                  messages.add(AiBubbleMessage(role: 'user', text: text));
-                  player.enableShowDanmakuAdaptive.value = true;
-                  const msg = '已打开弹幕~';
-                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
-                  if (!expanded.value) showQuickBubble(msg);
-                  return true;
-                }
-                if (t.contains('倍速') || t == '原速' || t == '正常速度') {
-                  double? spd;
-                  if (t.contains('2') || t.contains('二') || t.contains('两')) spd = 2.0;
-                  else if (t.contains('1.5') || t.contains('一点五')) spd = 1.5;
-                  else if (t.contains('1.25')) spd = 1.25;
-                  else if (t.contains('0.5')) spd = 0.5;
-                  else if (t.contains('1') || t.contains('一') || t.contains('原速') || t.contains('正常')) spd = 1.0;
-                  if (spd != null) {
-                    messages.add(AiBubbleMessage(role: 'user', text: text));
-                    await player.setPlaybackSpeed(spd);
-                    final msg = '已切换到 ${spd}x 倍速~';
-                    messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
-                    if (!expanded.value) showQuickBubble(msg);
-                    return true;
+          slot_helper = """  String _resolveGlossarySlot(String name, String glossary) {
+              final trimmed = name.trim();
+              if (trimmed.isEmpty || glossary.trim().isEmpty) return trimmed;
+              for (final rawLine in glossary.split(RegExp(r'[\\r\\n]+'))) {
+                final line = rawLine.trim();
+                if (line.isEmpty) continue;
+                final parts = line.split(RegExp(r'\\s*(?:=|->|=>|:|：)\\s*'));
+                if (parts.length >= 2) {
+                  final alias = parts[0].trim();
+                  final target = parts[1].trim();
+                  if (alias.isNotEmpty && target.isNotEmpty && trimmed.toLowerCase() == alias.toLowerCase()) {
+                    return target;
                   }
                 }
-                if (!player.isLive && (t.startsWith('快进') || t.startsWith('快退') || t.startsWith('后退'))) {
-                  final isBack = t.startsWith('快退') || t.startsWith('后退');
-                  final m = RegExp(r'(\\d+)').firstMatch(t);
-                  final sec = int.tryParse(m?.group(1) ?? '') ?? 15;
-                  final target = (player.position.value + (isBack ? -sec : sec)).clamp(0, 86400);
-                  messages.add(AiBubbleMessage(role: 'user', text: text));
-                  await player.seekTo(Duration(seconds: target));
-                  final msg = '已${isBack ? "快退" : "快进"} $sec 秒~';
-                  messages.add(AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
-                  if (!expanded.value) showQuickBubble(msg);
-                  return true;
-                }
               }
-              if (t == '一键三连' || t == '帮我三连' || t == '三连') {
-                final tripleFn = AiPageContextTracker.current.value?.onTripleAction;
-                if (tripleFn != null) {
-                  messages.add(AiBubbleMessage(role: 'user', text: text));
-                  await tripleFn();
-                  triggerMood(PetMood.laugh);
-                  const msg = '搞定！已经帮你一键三连啦~';
-                  messages.add(const AiBubbleMessage(role: 'assistant', text: msg, badge: '播控直达'));
-                  if (!expanded.value) showQuickBubble(msg);
-                  return true;
+              return trimmed;
+            }
+
+            Future<bool> _tryHandleLocalCommand(String text) async {"""
+
+          assert "  Future<bool> _tryHandleLocalCommand(String text) async {" in ov_t, "tryHandle missing"
+          ov_t = ov_t.replace("  Future<bool> _tryHandleLocalCommand(String text) async {", slot_helper, 1)
+
+          # Add homophone tolerances to strict short commands
+          ov_t = ov_t.replace(
+              "else if (t == '打开收藏' || t == '我的收藏' || t == '收藏夹')",
+              "else if (t == '打开收藏' || t == '我的收藏' || t == '收藏夹' || t == '打开搜藏' || t == '我的搜藏')",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "else if (t == '打开动态' || t == '关注动态' || t == '看动态')",
+              "else if (t == '打开动态' || t == '关注动态' || t == '看动态' || t == '打开动太' || t == '关注动太')",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "if (t == '暂停' || t == '暂停播放' || t == '先暂停')",
+              "if (t == '暂停' || t == '暂停播放' || t == '先暂停' || t == '战停')",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗')",
+              "if (t == '开小窗' || t == '打开小窗' || t == '画中画' || t == '开启小窗' || t == '开小床' || t == '打开小床' || t == '开小创')",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕')",
+              "if (t == '关弹幕' || t == '关闭弹幕' || t == '隐藏弹幕' || t == '关蛋幕' || t == '观弹幕')",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕')",
+              "if (t == '开弹幕' || t == '打开弹幕' || t == '显示弹幕' || t == '开蛋幕')",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "if (t.contains('倍速') || t == '原速' || t == '正常速度')",
+              "if (t.contains('倍速') || t.contains('倍数') || t == '原速' || t == '正常速度')",
+              1,
+          )
+          ov_t = ov_t.replace(
+              "if (t == '一键三连' || t == '帮我三连' || t == '三连')",
+              "if (t == '一键三连' || t == '帮我三连' || t == '三连' || t == '一建三连' || t == '一键散莲' || t == '帮我散莲')",
+              1,
+          )
+
+          # Also apply slot-only glossary mapping inside sendText when explicit open-live/open-user/search pattern matches
+          old_send_call = "    if (await _tryHandleLocalCommand(text)) return;"
+          new_send_call = """    if (await _tryHandleLocalCommand(text)) return;
+              var effectiveText = text;
+              final cfgForSlot = AiCompanionStorage.loadConfig();
+              if (cfgForSlot.glossary.trim().isNotEmpty) {
+                final slotRe = RegExp(r'^(打开|去看|去|搜一下|搜索|找一下)(.+?)(?:的)?(直播间|主页|空间|视频)?$');
+                final m = slotRe.firstMatch(text.replaceAll(RegExp(r'[\\s，。！？,.!?~～]+$'), ''));
+                if (m != null) {
+                  final rawSlot = (m.group(2) ?? '').trim();
+                  final resolved = _resolveGlossarySlot(rawSlot, cfgForSlot.glossary);
+                  if (resolved != rawSlot) {
+                    effectiveText = '${m.group(1) ?? ""}$resolved${m.group(3) ?? ""}';
+                  }
                 }
-              }
+              }"""
 
-              if (t.contains('谁在播') || t.contains('谁开播')) {"""
+          assert old_send_call in ov_t, "old_send_call missing"
+          ov_t = ov_t.replace(old_send_call, new_send_call, 1)
+          ov_t = ov_t.replace("userPrompt: text,", "userPrompt: effectiveText,", 1)
 
-          ov_t = ov_t.replace("    if (t.contains('谁在播') || t.contains('谁开播')) {", player_cmd_code, 1)
-
-          # Render AiBubbleAction pills inside chat bubble
-          old_bubble_end = """                              Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),
-                                        if (!isUser)"""
-          new_bubble_end = """                              Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35)),
-                                        if (m.actions != null && m.actions!.isNotEmpty) ...[
-                                          const SizedBox(height: 6),
-                                          Wrap(
-                                            spacing: 6,
-                                            runSpacing: 6,
-                                            children: m.actions!
-                                                .map(
-                                                  (act) => InkWell(
-                                                    borderRadius: BorderRadius.circular(10),
-                                                    onTap: act.onTap,
-                                                    child: Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(0x3360A5FA),
-                                                        borderRadius: BorderRadius.circular(10),
-                                                        border: Border.all(color: const Color(0x6693C5FD)),
-                                                      ),
-                                                      child: Text(
-                                                        act.label,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: const TextStyle(color: Colors.white, fontSize: 11.5),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                )
-                                                .toList(),
-                                          ),
-                                        ],
-                                        if (!isUser)"""
-          assert old_bubble_end in ov_t, "old_bubble_end missing"
-          ov_t = ov_t.replace(old_bubble_end, new_bubble_end, 1)
           ov_p.write_text(ov_t, encoding="utf-8")
-          print("All v113 patches applied cleanly!")
+          print("Applied context-aware homophone optimization cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -259,14 +132,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/plugin/pl_player/controller.dart lib/services/ai_companion/ai_floating_overlay.dart lib/pages/live/controller.dart
+          flutter analyze --no-fatal-infos lib/services/ai_companion/ai_context_builder.dart lib/services/ai_companion/ai_floating_overlay.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/plugin/pl_player/controller.dart lib/services/ai_companion/ai_floating_overlay.dart lib/pages/live/controller.dart
+          git add lib/services/ai_companion/ai_context_builder.dart lib/services/ai_companion/ai_floating_overlay.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Fix Media3 wakelock, add voice player controls, clickable live list, and live area pagination fallback"
+            git commit -m "Add context-aware voice homophone tolerance and slot glossary correction"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
