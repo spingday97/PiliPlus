@@ -950,8 +950,18 @@ m3.onVideoSizeChanged = (w, h) {
   width = w;
   height = h;
 };
-m3.onError = (msg) {
-  SmartDialog.showToast('Media3 播放异常: $msg');
+m3.onError = (msg) async {
+  SmartDialog.showToast('Media3 异常，已自动切回 mpv 播放');
+  await m3.dispose();
+  media3TextureId.value = null;
+  useMedia3 = false;
+  await setDataSource(
+    dataSource,
+    isLive: true,
+    autoplay: _autoPlay,
+    isVertical: _isVertical,
+    useMedia3: false,
+  );
 };
 final texId = await m3.open(
   dataSource.videoSource,

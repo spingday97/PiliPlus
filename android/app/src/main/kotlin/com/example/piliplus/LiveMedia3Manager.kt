@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Surface
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -12,6 +13,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
@@ -26,6 +28,9 @@ class LiveMedia3Manager(
     private var textureEntry: TextureRegistry.SurfaceTextureEntry? = null
     private var surface: Surface? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var autoRetryCount = 0
+    private val maxAutoRetries = 2
+    private var pendingRetryRunnable: Runnable? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -72,6 +77,7 @@ class LiveMedia3Manager(
         autoplay: Boolean,
     ): Long {
         dispose()
+        autoRetryCount = 0
 
         val entry = textureRegistry.createSurfaceTexture()
         textureEntry = entry
@@ -92,14 +98,20 @@ class LiveMedia3Manager(
             .setBufferDurationsMs(6000, 20000, 1200, 2500)
             .build()
 
+        val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
+
         val exo = ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             .build()
 
         exo.setVideoSurface(surf)
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    autoRetryCount = 0
+                }
                 notifyState(exo, playbackState)
             }
 
@@ -120,6 +132,23 @@ class LiveMedia3Manager(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                    exo.seekToDefaultPosition()
+                    exo.prepare()
+                    return
+                }
+                if (autoRetryCount < maxAutoRetries) {
+                    autoRetryCount += 1
+                    val r = Runnable {
+                        if (player === exo) {
+                            exo.prepare()
+                            exo.playWhenReady = autoplay
+                        }
+                    }
+                    pendingRetryRunnable = r
+                    mainHandler.postDelayed(r, 800L)
+                    return
+                }
                 mainHandler.post {
                     channel.invokeMethod(
                         "onError",
@@ -129,7 +158,11 @@ class LiveMedia3Manager(
             }
         })
 
-        exo.setMediaItem(MediaItem.fromUri(url))
+        val mediaItemBuilder = MediaItem.Builder().setUri(url)
+        if (url.contains(".m3u8", ignoreCase = true) || url.contains("hls", ignoreCase = true)) {
+            mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        }
+        exo.setMediaItem(mediaItemBuilder.build())
         exo.playWhenReady = autoplay
         exo.prepare()
         player = exo
@@ -149,6 +182,8 @@ class LiveMedia3Manager(
     }
 
     fun dispose() {
+        pendingRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingRetryRunnable = null
         player?.release()
         player = null
         surface?.release()
