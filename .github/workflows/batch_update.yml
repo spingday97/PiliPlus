@@ -147,7 +147,8 @@ jobs:
             }
 
           """
-          ov_t = ov_t.replace("  void startFollowLiveMonitor()", duck_helpers + "  void startFollowLiveMonitor()", 1)
+          assert "void startFollowLiveMonitor()" in ov_t
+          ov_t = ov_t.replace("void startFollowLiveMonitor()", duck_helpers + "void startFollowLiveMonitor()", 1)
 
           # Hook ducking into startVoiceHold / cancelVoiceHold / stopVoiceHoldAndSend
           ov_t = ov_t.replace(
