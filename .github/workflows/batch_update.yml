@@ -20,7 +20,6 @@ jobs:
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. lib/http/constants.dart
           c_p = Path("lib/http/constants.dart")
           c_t = c_p.read_text(encoding="utf-8")
           old_c = "  static const String sponsorBlockBaseUrl = 'https://www.bsbsb.top';"
@@ -31,28 +30,30 @@ jobs:
           assert old_c in c_t, "constants target not found"
           c_p.write_text(c_t.replace(old_c, new_c, 1), encoding="utf-8")
 
-          # 2. lib/utils/storage_pref.dart
           s_p = Path("lib/utils/storage_pref.dart")
           s_t = s_p.read_text(encoding="utf-8")
-          old_s = """  static String get blockServer => _setting.get(
-    SettingBoxKey.blockServer,
-    defaultValue: HttpString.sponsorBlockBaseUrl,
-  );"""
-          new_s = """  static String get blockServer {
-    final val = _setting.get(
-      SettingBoxKey.blockServer,
-      defaultValue: HttpString.sponsorBlockBaseUrl,
-    );
-    if (val.contains('bsbsb.top')) {
-      _setting.put(SettingBoxKey.blockServer, HttpString.sponsorBlockBaseUrl);
-      return HttpString.sponsorBlockBaseUrl;
-    }
-    return val;
-  }"""
+          old_s = (
+              "  static String get blockServer => _setting.get(\n"
+              "    SettingBoxKey.blockServer,\n"
+              "    defaultValue: HttpString.sponsorBlockBaseUrl,\n"
+              "  );"
+          )
+          new_s = (
+              "  static String get blockServer {\n"
+              "    final val = _setting.get(\n"
+              "      SettingBoxKey.blockServer,\n"
+              "      defaultValue: HttpString.sponsorBlockBaseUrl,\n"
+              "    );\n"
+              "    if (val.contains('bsbsb.top')) {\n"
+              "      _setting.put(SettingBoxKey.blockServer, HttpString.sponsorBlockBaseUrl);\n"
+              "      return HttpString.sponsorBlockBaseUrl;\n"
+              "    }\n"
+              "    return val;\n"
+              "  }"
+          )
           assert old_s in s_t, "storage_pref target not found"
           s_p.write_text(s_t.replace(old_s, new_s, 1), encoding="utf-8")
 
-          # 3. lib/http/sponsor_block.dart
           sb_p = Path("lib/http/sponsor_block.dart")
           sb_t = sb_p.read_text(encoding="utf-8")
           sb_t = sb_t.replace(
@@ -61,22 +62,22 @@ jobs:
               1,
           )
           old_api = "  static String _api(String url) => '$blockServer/api/$url';"
-          new_api = """  static String _api(String base, String url) => '$base/api/$url';
-
-  static Future<Response> _requestWithFallback(
-    Future<Response> Function(String baseUrl) fn,
-  ) async {
-    final primary = blockServer;
-    final res = await fn(primary);
-    if (primary != HttpString.sponsorBlockMirrorUrl &&
-        (res.statusCode == null || res.statusCode == -1 || res.statusCode! >= 500)) {
-      return fn(HttpString.sponsorBlockMirrorUrl);
-    }
-    return res;
-  }"""
+          new_api = (
+              "  static String _api(String base, String url) => '$base/api/$url';\n\n"
+              "  static Future<Response> _requestWithFallback(\n"
+              "    Future<Response> Function(String baseUrl) fn,\n"
+              "  ) async {\n"
+              "    final primary = blockServer;\n"
+              "    final res = await fn(primary);\n"
+              "    if (primary != HttpString.sponsorBlockMirrorUrl &&\n"
+              "        (res.statusCode == null || res.statusCode == -1 || res.statusCode! >= 500)) {\n"
+              "      return fn(HttpString.sponsorBlockMirrorUrl);\n"
+              "    }\n"
+              "    return res;\n"
+              "  }"
+          )
           assert old_api in sb_t, "_api target not found"
           sb_t = sb_t.replace(old_api, new_api, 1)
-
           sb_t = sb_t.replace(
               "    final res = await Request().get(\n      _api(SponsorBlockApi.",
               "    final res = await _requestWithFallback(\n      (base) => Request().get(\n        _api(base, SponsorBlockApi.",
@@ -85,7 +86,6 @@ jobs:
               "    final res = await Request().post(\n      _api(SponsorBlockApi.",
               "    final res = await _requestWithFallback(\n      (base) => Request().post(\n        _api(base, SponsorBlockApi.",
           )
-          # Close the lambda paren for each Request().get/post call
           sb_t = sb_t.replace(
               "      options: options,\n    );",
               "        options: options,\n      ),\n    );",
