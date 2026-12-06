@@ -1,4 +1,4 @@
-name: Batch Update SponsorBlock
+name: Batch Update AI Overlay
 on:
   workflow_dispatch:
   push:
@@ -15,83 +15,127 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Update SponsorBlock server and add mirror fallback
+      - name: Fix AI overlay peek_bottom transition and default edge-snapped peek
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          c_p = Path("lib/http/constants.dart")
-          c_t = c_p.read_text(encoding="utf-8")
-          old_c = "  static const String sponsorBlockBaseUrl = 'https://www.bsbsb.top';"
-          new_c = (
-              "  static const String sponsorBlockBaseUrl = 'https://bsb.prts.cc';\n"
-              "  static const String sponsorBlockMirrorUrl = 'https://bsb.mugendaimewtype.com';"
-          )
-          assert old_c in c_t, "constants target not found"
-          c_p.write_text(c_t.replace(old_c, new_c, 1), encoding="utf-8")
+          p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          t = p.read_text(encoding="utf-8")
 
-          s_p = Path("lib/utils/storage_pref.dart")
-          s_t = s_p.read_text(encoding="utf-8")
-          old_s = (
-              "  static String get blockServer => _setting.get(\n"
-              "    SettingBoxKey.blockServer,\n"
-              "    defaultValue: HttpString.sponsorBlockBaseUrl,\n"
-              "  );"
-          )
-          new_s = (
-              "  static String get blockServer {\n"
-              "    final val = _setting.get(\n"
-              "      SettingBoxKey.blockServer,\n"
-              "      defaultValue: HttpString.sponsorBlockBaseUrl,\n"
-              "    );\n"
-              "    if (val.contains('bsbsb.top')) {\n"
-              "      _setting.put(SettingBoxKey.blockServer, HttpString.sponsorBlockBaseUrl);\n"
-              "      return HttpString.sponsorBlockBaseUrl;\n"
-              "    }\n"
-              "    return val;\n"
-              "  }"
-          )
-          assert old_s in s_t, "storage_pref target not found"
-          s_p.write_text(s_t.replace(old_s, new_s, 1), encoding="utf-8")
-
-          sb_p = Path("lib/http/sponsor_block.dart")
-          sb_t = sb_p.read_text(encoding="utf-8")
-          sb_t = sb_t.replace(
-              "import 'package:PiliPlus/http/init.dart';",
-              "import 'package:PiliPlus/http/constants.dart';\nimport 'package:PiliPlus/http/init.dart';",
+          t = t.replace(
+              "final targetX = snapLeft ? 4.0 : (screenWidth - _avatarSize - 4.0);",
+              "final targetX = snapLeft ? 0.0 : (screenWidth - _avatarSize).clamp(0.0, 3000.0);",
               1,
           )
-          old_api = "  static String _api(String url) => '$blockServer/api/$url';"
-          new_api = (
-              "  static String _api(String base, String url) => '$base/api/$url';\n\n"
-              "  static Future<Response> _requestWithFallback(\n"
-              "    Future<Response> Function(String baseUrl) fn,\n"
-              "  ) async {\n"
-              "    final primary = blockServer;\n"
-              "    final res = await fn(primary);\n"
-              "    if (primary != HttpString.sponsorBlockMirrorUrl &&\n"
-              "        (res.statusCode == null || res.statusCode == -1 || res.statusCode! >= 500)) {\n"
-              "      return fn(HttpString.sponsorBlockMirrorUrl);\n"
-              "    }\n"
-              "    return res;\n"
-              "  }"
+          t = t.replace(
+              "      _dx = size.width - _avatarSize - 4;\n",
+              "      _dx = (size.width - _avatarSize).clamp(0.0, 3000.0);\n",
+              1,
           )
-          assert old_api in sb_t, "_api target not found"
-          sb_t = sb_t.replace(old_api, new_api, 1)
-          sb_t = sb_t.replace(
-              "    final res = await Request().get(\n      _api(SponsorBlockApi.",
-              "    final res = await _requestWithFallback(\n      (base) => Request().get(\n        _api(base, SponsorBlockApi.",
+
+          old_fs = (
+              "          if (isFullScreenPlayer != _wasFullScreen) {\n"
+              "            final enteringFs = isFullScreenPlayer;\n"
+              "            _wasFullScreen = enteringFs;\n"
+              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+              "              if (!mounted) return;\n"
+              "              if (enteringFs) {\n"
+              "                _portraitDy = _dy;\n"
+              "                _portraitSnappedLeft = _snappedLeft;\n"
+              "                final fsMinY = size.height * 0.18;\n"
+              "                final fsMaxY = (size.height * 0.78 - _avatarSize).clamp(fsMinY, (size.height - pad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));\n"
+              "                setState(() { _dy = _dy.clamp(fsMinY, fsMaxY); });\n"
+              "                if (!isDragging && !isExpanded) _snapToEdge(size.width, 0, screenHeight: size.height, isFullScreen: isFullScreenPlayer);\n"
+              "              } else {\n"
+              "                ctrl._peekReturnTimer?.cancel();\n"
+              "                ctrl.peekExpandedInFullscreen.value = false;\n"
+              "                if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;\n"
+              "                _snappedBottom = false;\n"
+              "                final pTargetX = _portraitSnappedLeft ? 4.0 : (size.width - _avatarSize - 4.0).clamp(4.0, 3000.0);\n"
+              "                setState(() { _dx = pTargetX; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });\n"
+              "              }\n"
+              "            });\n"
+              "          }"
           )
-          sb_t = sb_t.replace(
-              "    final res = await Request().post(\n      _api(SponsorBlockApi.",
-              "    final res = await _requestWithFallback(\n      (base) => Request().post(\n        _api(base, SponsorBlockApi.",
+          new_fs = (
+              "          if (isFullScreenPlayer != _wasFullScreen) {\n"
+              "            final enteringFs = isFullScreenPlayer;\n"
+              "            _wasFullScreen = enteringFs;\n"
+              "            if (enteringFs) {\n"
+              "              _portraitDy = _dy;\n"
+              "              _portraitSnappedLeft = _snappedLeft;\n"
+              "            }\n"
+              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+              "              if (!mounted) return;\n"
+              "              _springCtrl.stop();\n"
+              "              final curSize = MediaQuery.sizeOf(context);\n"
+              "              final curPad = MediaQuery.viewPaddingOf(context);\n"
+              "              if (enteringFs) {\n"
+              "                final fsW = curSize.width > curSize.height ? curSize.width : curSize.height;\n"
+              "                final fsH = curSize.width > curSize.height ? curSize.height : curSize.width;\n"
+              "                final fsMinY = fsH * 0.18;\n"
+              "                final fsMaxY = (fsH * 0.78 - _avatarSize).clamp(fsMinY, (fsH - curPad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));\n"
+              "                setState(() { _dy = _dy.clamp(fsMinY, fsMaxY); });\n"
+              "                if (!isDragging && !isExpanded) _snapToEdge(fsW, 0, screenHeight: fsH, isFullScreen: true);\n"
+              "              } else {\n"
+              "                ctrl._peekReturnTimer?.cancel();\n"
+              "                ctrl.peekExpandedInFullscreen.value = false;\n"
+              "                if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;\n"
+              "                _snappedBottom = false;\n"
+              "                final pW = curSize.width < curSize.height ? curSize.width : curSize.height;\n"
+              "                final pH = curSize.width < curSize.height ? curSize.height : curSize.width;\n"
+              "                final pTargetX = _portraitSnappedLeft ? 0.0 : (pW - _avatarSize).clamp(0.0, 3000.0);\n"
+              "                final pMinY = curPad.top + 12.0;\n"
+              "                final pMaxY = (pH - curPad.bottom - _avatarSize - 8.0).clamp(pMinY, 3000.0);\n"
+              "                setState(() {\n"
+              "                  _dx = pTargetX;\n"
+              "                  _dy = _portraitDy.clamp(pMinY, pMaxY);\n"
+              "                  _snappedLeft = _portraitSnappedLeft;\n"
+              "                });\n"
+              "              }\n"
+              "            });\n"
+              "          }"
           )
-          sb_t = sb_t.replace(
-              "      options: options,\n    );",
-              "        options: options,\n      ),\n    );",
+          assert old_fs in t, "old_fs not found"
+          t = t.replace(old_fs, new_fs, 1)
+
+          old_pos = (
+              "          final maxY = isFullScreenPlayer\n"
+              "              ? (_snappedBottom\n"
+              "                  ? (size.height - _avatarSize).clamp(minY, 3000.0)\n"
+              "                  : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))\n"
+              "              : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);\n\n"
+              "          double renderY = _dy.clamp(minY, maxY);\n"
+              "          if (shouldPeek) {\n"
+              "            if (_snappedBottom) {"
           )
-          sb_p.write_text(sb_t, encoding="utf-8")
-          print("SponsorBlock migration applied cleanly!")
+          new_pos = (
+              "          final effectiveSnappedBottom = isFullScreenPlayer && _snappedBottom;\n"
+              "          final maxY = isFullScreenPlayer\n"
+              "              ? (effectiveSnappedBottom\n"
+              "                  ? (size.height - _avatarSize).clamp(minY, 3000.0)\n"
+              "                  : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))\n"
+              "              : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);\n\n"
+              "          double renderY = _dy.clamp(minY, maxY);\n"
+              "          if (shouldPeek) {\n"
+              "            if (effectiveSnappedBottom) {"
+          )
+          assert old_pos in t, "old_pos not found"
+          t = t.replace(old_pos, new_pos, 1)
+
+          t = t.replace(
+              "mood: shouldPeek ? (_snappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value",
+              "mood: shouldPeek ? (effectiveSnappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value",
+              1,
+          )
+          t = t.replace(
+              "flipX: shouldPeek && !_snappedBottom && _snappedLeft",
+              "flipX: shouldPeek && !effectiveSnappedBottom && _snappedLeft",
+              1,
+          )
+          p.write_text(t, encoding="utf-8")
+          print("AI overlay peek fix applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -101,14 +145,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/http/constants.dart lib/utils/storage_pref.dart lib/http/sponsor_block.dart
+          flutter analyze --no-fatal-infos lib/services/ai_companion/ai_floating_overlay.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/http/constants.dart lib/utils/storage_pref.dart lib/http/sponsor_block.dart
+          git add lib/services/ai_companion/ai_floating_overlay.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Switch SponsorBlock default server to bsb.prts.cc with mirror fallback"
+            git commit -m "Fix peek_bottom on portrait switch and default to edge-snapped peek"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
