@@ -1,4 +1,4 @@
-name: Batch Update AI Companion
+name: Batch Update SponsorBlock
 on:
   workflow_dispatch:
   push:
@@ -15,218 +15,83 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Optimize AI concurrency, voice ducking, lifecycle, cache eviction, and clean lints
+      - name: Update SponsorBlock server and add mirror fallback
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 4b. Finish dynamic_ai_translate.dart static RegExps, LRU cap, lazy emoji extraction, cancelPrevious
-          dt_p = Path("lib/pages/dynamics/widgets/dynamic_ai_translate.dart")
-          dt_t = dt_p.read_text(encoding="utf-8")
-          dt_t = dt_t.replace(".replaceAll(RegExp(r'\\[[^\\]]+\\]'), ' ')", ".replaceAll(_emojiTokenRe, ' ')", 1)
-          dt_t = dt_t.replace(".replaceAll(RegExp(r'https?://\\S+'), ' ');", ".replaceAll(_urlRe, ' ');", 1)
-          dt_t = dt_t.replace("return RegExp(\n      r'[\\u3040-\\u30FF\\uAC00-\\uD7AF]|[A-Za-z]{4,}',\n    ).hasMatch(cleaned);", "return _foreignRe.hasMatch(cleaned);", 1)
-          dt_t = dt_t.replace(".replaceFirst(RegExp(r'^```[a-zA-Z]*\\s*'), '')", ".replaceFirst(_fenceStartRe, '')", 1)
-          dt_t = dt_t.replace(".replaceFirst(RegExp(r'\\s*```$'), '')", ".replaceFirst(_fenceEndRe, '')", 1)
-          dt_t = dt_t.replace("userPrompt: '请翻译以下动态内容：\\n$text',", "userPrompt: '请翻译以下动态内容：\\n$text',\n        cancelPrevious: false,", 1)
-          dt_t = dt_t.replace("      _cache[_cacheKey] =", "      if (_cache.length >= 100) _cache.remove(_cache.keys.first);\n      _cache[_cacheKey] =", 1)
-          dt_t = dt_t.replace("final re = RegExp(r'\\[[^\\]]+\\]');", "final re = DynamicAiTranslateBar._emojiTokenRe;", 1)
-          dt_t = dt_t.replace("    final emojis = DynamicAiTranslateBar.extractEmojiMap(widget.item);\n", "", 1)
-          dt_t = dt_t.replace("                    cached,\n                    emojis,", "                    cached,\n                    DynamicAiTranslateBar.extractEmojiMap(widget.item),", 1)
-          dt_p.write_text(dt_t, encoding="utf-8")
+          # 1. lib/http/constants.dart
+          c_p = Path("lib/http/constants.dart")
+          c_t = c_p.read_text(encoding="utf-8")
+          old_c = "  static const String sponsorBlockBaseUrl = 'https://www.bsbsb.top';"
+          new_c = (
+              "  static const String sponsorBlockBaseUrl = 'https://bsb.prts.cc';\n"
+              "  static const String sponsorBlockMirrorUrl = 'https://bsb.mugendaimewtype.com';"
+          )
+          assert old_c in c_t, "constants target not found"
+          c_p.write_text(c_t.replace(old_c, new_c, 1), encoding="utf-8")
 
-          # 5. ai_client.dart: cancelPrevious parameter + clean 6 info lints
-          cli_p = Path("lib/services/ai_companion/ai_client.dart")
-          cli_t = cli_p.read_text(encoding="utf-8")
-          cli_t = cli_t.replace(
-              """  static Future<AiStructuredReply> chatCompletion({
-              required AiCompanionConfig config,
-              required String systemPrompt,
-              required List<AiTurn> history,
-              required String userPrompt,
-              bool forceJson = true,
-            }) async {
-              if (_activeChatCancelToken != null && !_activeChatCancelToken!.isCancelled) {
-                _activeChatCancelToken!.cancel('superseded');
-              }
-              final cancelToken = CancelToken();
-              _activeChatCancelToken = cancelToken;""",
-              """  static Future<AiStructuredReply> chatCompletion({
-              required AiCompanionConfig config,
-              required String systemPrompt,
-              required List<AiTurn> history,
-              required String userPrompt,
-              bool forceJson = true,
-              bool cancelPrevious = true,
-            }) async {
-              CancelToken? cancelToken;
-              if (cancelPrevious) {
-                if (_activeChatCancelToken != null && !_activeChatCancelToken!.isCancelled) {
-                  _activeChatCancelToken!.cancel('superseded');
-                }
-                cancelToken = CancelToken();
-                _activeChatCancelToken = cancelToken;
-              }""",
+          # 2. lib/utils/storage_pref.dart
+          s_p = Path("lib/utils/storage_pref.dart")
+          s_t = s_p.read_text(encoding="utf-8")
+          old_s = """  static String get blockServer => _setting.get(
+    SettingBoxKey.blockServer,
+    defaultValue: HttpString.sponsorBlockBaseUrl,
+  );"""
+          new_s = """  static String get blockServer {
+    final val = _setting.get(
+      SettingBoxKey.blockServer,
+      defaultValue: HttpString.sponsorBlockBaseUrl,
+    );
+    if (val.contains('bsbsb.top')) {
+      _setting.put(SettingBoxKey.blockServer, HttpString.sponsorBlockBaseUrl);
+      return HttpString.sponsorBlockBaseUrl;
+    }
+    return val;
+  }"""
+          assert old_s in s_t, "storage_pref target not found"
+          s_p.write_text(s_t.replace(old_s, new_s, 1), encoding="utf-8")
+
+          # 3. lib/http/sponsor_block.dart
+          sb_p = Path("lib/http/sponsor_block.dart")
+          sb_t = sb_p.read_text(encoding="utf-8")
+          sb_t = sb_t.replace(
+              "import 'package:PiliPlus/http/init.dart';",
+              "import 'package:PiliPlus/http/constants.dart';\nimport 'package:PiliPlus/http/init.dart';",
               1,
           )
-          for old_s, new_s in [
-              ("'${prefix}请求超时，请稍后再试'", "'$prefix请求超时，请稍后再试'"),
-              ("'${prefix}网络连接失败，请检查网络或代理设置'", "'$prefix网络连接失败，请检查网络或代理设置'"),
-              ("'${prefix}接口地址或模型名不存在，请检查设置 [404]'", "'$prefix接口地址或模型名不存在，请检查设置 [404]'"),
-              ("'${prefix}模型服务暂时繁忙，请稍后再试 [$code]'", "'$prefix模型服务暂时繁忙，请稍后再试 [$code]'"),
-              ("'${prefix}接口请求失败 [$code]，请稍后再试'", "'$prefix接口请求失败 [$code]，请稍后再试'"),
-              ("'${prefix}请求失败，请检查配置或稍后再试'", "'$prefix请求失败，请检查配置或稍后再试'"),
-          ]:
-              cli_t = cli_t.replace(old_s, new_s)
-          cli_p.write_text(cli_t, encoding="utf-8")
+          old_api = "  static String _api(String url) => '$blockServer/api/$url';"
+          new_api = """  static String _api(String base, String url) => '$base/api/$url';
 
-          # 6. avatar_theme_manager.dart: evict only theme files instead of clearing entire app imageCache
-          atm_p = Path("lib/services/ai_companion/avatar_theme_manager.dart")
-          atm_t = atm_p.read_text(encoding="utf-8")
-          old_evict = """    PaintingBinding.instance.imageCache.clear();
-              PaintingBinding.instance.imageCache.clearLiveImages();"""
-          new_evict = """    final r = cachedRootPath;
-              if (r != null && themeName.isNotEmpty) {
-                for (final k in moodKeys) {
-                  FileImage(File('$r/$themeName/$k.webp')).evict();
-                }
-              }"""
-          assert old_evict in atm_t, "avatar_theme_manager clear missing"
-          atm_t = atm_t.replace(old_evict, new_evict)
-          atm_p.write_text(atm_t, encoding="utf-8")
+  static Future<Response> _requestWithFallback(
+    Future<Response> Function(String baseUrl) fn,
+  ) async {
+    final primary = blockServer;
+    final res = await fn(primary);
+    if (primary != HttpString.sponsorBlockMirrorUrl &&
+        (res.statusCode == null || res.statusCode == -1 || res.statusCode! >= 500)) {
+      return fn(HttpString.sponsorBlockMirrorUrl);
+    }
+    return res;
+  }"""
+          assert old_api in sb_t, "_api target not found"
+          sb_t = sb_t.replace(old_api, new_api, 1)
 
-          # 7. ai_floating_overlay.dart: voice ducking, message cap (60), configNotifier hot-path, lifecycle pause/resume, cancelPrevious: false
-          ov_p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
-          ov_t = ov_p.read_text(encoding="utf-8")
-          ov_t = ov_t.replace(
-              "import 'package:PiliPlus/plugin/pl_player/controller.dart';",
-              "import 'package:PiliPlus/plugin/pl_player/controller.dart';\nimport 'package:PiliPlus/services/live_media3_player.dart';",
-              1,
+          sb_t = sb_t.replace(
+              "    final res = await Request().get(\n      _api(SponsorBlockApi.",
+              "    final res = await _requestWithFallback(\n      (base) => Request().get(\n        _api(base, SponsorBlockApi.",
           )
-          ov_t = ov_t.replace(
-              "  Timer? _followLiveTimer;",
-              "  Timer? _followLiveTimer;\n  double? _duckSavedVolume;",
-              1,
+          sb_t = sb_t.replace(
+              "    final res = await Request().post(\n      _api(SponsorBlockApi.",
+              "    final res = await _requestWithFallback(\n      (base) => Request().post(\n        _api(base, SponsorBlockApi.",
           )
-          duck_helpers = """  void _duckPlayerForVoice() {
-              if (_duckSavedVolume != null) return;
-              final p = PlPlayerController.instance;
-              if (p == null) return;
-              final cur = PlPlayerController.getVolumeIfExists() ?? 1.0;
-              _duckSavedVolume = cur;
-              final target = cur > 0.15 ? 0.15 : cur;
-              if (p.useMedia3) {
-                LiveMedia3Player.instance.setVolume(target);
-              } else {
-                PlPlayerController.setVolumeIfExists(target, showIndicator: false);
-              }
-            }
-
-            void _restorePlayerAfterVoice() {
-              final saved = _duckSavedVolume;
-              _duckSavedVolume = null;
-              if (saved == null) return;
-              final p = PlPlayerController.instance;
-              if (p == null) return;
-              if (p.useMedia3) {
-                LiveMedia3Player.instance.setVolume(saved);
-              } else {
-                PlPlayerController.setVolumeIfExists(saved, showIndicator: false);
-              }
-            }
-
-            void _trimMessages() {
-              if (messages.length > 60) {
-                messages.removeRange(0, messages.length - 60);
-              }
-            }
-
-            void stopFollowLiveMonitor() {
-              _followLiveTimer?.cancel();
-              _followLiveTimer = null;
-            }
-
-          """
-          assert "void startFollowLiveMonitor()" in ov_t
-          ov_t = ov_t.replace("void startFollowLiveMonitor()", duck_helpers + "void startFollowLiveMonitor()", 1)
-
-          # Hook ducking into startVoiceHold / cancelVoiceHold / stopVoiceHoldAndSend
-          ov_t = ov_t.replace(
-              "    isListening.value = true;\n    triggerMood(PetMood.idle);",
-              "    isListening.value = true;\n    _duckPlayerForVoice();\n    triggerMood(PetMood.idle);",
-              1,
+          # Close the lambda paren for each Request().get/post call
+          sb_t = sb_t.replace(
+              "      options: options,\n    );",
+              "        options: options,\n      ),\n    );",
           )
-          ov_t = ov_t.replace(
-              "  if (!isListening.value) return;\n  isListening.value = false;\n  try {\n    await _voiceChannel.invokeMethod<void>('cancel');",
-              "  if (!isListening.value) return;\n  isListening.value = false;\n  _restorePlayerAfterVoice();\n  try {\n    await _voiceChannel.invokeMethod<void>('cancel');",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "  if (!isListening.value) return;\n  isListening.value = false;\n  String? path;",
-              "  if (!isListening.value) return;\n  isListening.value = false;\n  _restorePlayerAfterVoice();\n  String? path;",
-              1,
-          )
-
-          # Use configNotifier.value in hot paths & trim messages on sendText / summary / replies
-          ov_t = ov_t.replace("final cfg = AiCompanionStorage.loadConfig();", "final cfg = AiCompanionStorage.configNotifier.value;")
-          ov_t = ov_t.replace("final cfgForSlot = AiCompanionStorage.loadConfig();", "final cfgForSlot = AiCompanionStorage.configNotifier.value;")
-          ov_t = ov_t.replace(
-              "userPrompt: '请结合评论区热评，用简洁分点总结大家讨论的核心看点、UP主勘误或避坑提示（不要编造没有的评论）。',\n    );",
-              "userPrompt: '请结合评论区热评，用简洁分点总结大家讨论的核心看点、UP主勘误或避坑提示（不要编造没有的评论）。',\n      cancelPrevious: false,\n    );",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '热评避坑总结'));",
-              "messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '热评避坑总结'));\n    _trimMessages();",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "      messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: actionNote));",
-              "      messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: actionNote));\n      _trimMessages();",
-              1,
-          )
-
-          # Add WidgetsBindingObserver to _AiCompanionOverlayState to pause 90s follow timer in background
-          ov_t = ov_t.replace(
-              "class _AiCompanionOverlayState extends State<AiCompanionOverlay>\n    with SingleTickerProviderStateMixin {",
-              "class _AiCompanionOverlayState extends State<AiCompanionOverlay>\n    with SingleTickerProviderStateMixin, WidgetsBindingObserver {",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "    AiFloatingController.instance.startFollowLiveMonitor();\n  }",
-              "    WidgetsBinding.instance.addObserver(this);\n    AiFloatingController.instance.startFollowLiveMonitor();\n  }\n\n  @override\n  void didChangeAppLifecycleState(AppLifecycleState state) {\n    if (state == AppLifecycleState.resumed) {\n      AiFloatingController.instance.startFollowLiveMonitor();\n    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {\n      AiFloatingController.instance.stopFollowLiveMonitor();\n    }\n  }",
-              1,
-          )
-          ov_t = ov_t.replace(
-              "  void dispose() {\n    _springCtrl.dispose();",
-              "  void dispose() {\n    WidgetsBinding.instance.removeObserver(this);\n    _springCtrl.dispose();",
-              1,
-          )
-          ov_p.write_text(ov_t, encoding="utf-8")
-
-          # 8. Clean remaining 5 info lints in ai_context_builder.dart, ai_intent_dispatcher.dart, watch_memory_recorder.dart
-          ctx_p = Path("lib/services/ai_companion/ai_context_builder.dart")
-          ctx_t = ctx_p.read_text(encoding="utf-8")
-          ctx_t = ctx_t.replace(
-              "sb.writeln('\\n【评论区热评节选（供避坑与勘误参考）】\\n' + reps.take(15).map((e) => '- $e').join('\\n'));",
-              "sb.writeln('\\n【评论区热评节选（供避坑与勘误参考）】\\n${reps.take(15).map((e) => '- $e').join('\\n')}');",
-              1,
-          )
-          ctx_p.write_text(ctx_t, encoding="utf-8")
-
-          disp_p = Path("lib/services/ai_companion/ai_intent_dispatcher.dart")
-          disp_t = disp_p.read_text(encoding="utf-8")
-          disp_t = disp_t.replace("return '正在开播：${names}';", "return '正在开播：$names';", 1)
-          disp_p.write_text(disp_t, encoding="utf-8")
-
-          wm_p = Path("lib/services/ai_companion/watch_memory_recorder.dart")
-          wm_t = wm_p.read_text(encoding="utf-8")
-          wm_t = wm_t.replace("_vodTimer = Timer.periodic(const Duration(seconds: 9), (_) async {", "_vodTimer = Timer.periodic(const Duration(seconds: 9), (_) {", 1)
-          wm_t = wm_t.replace("if (dm.any((e) => _posRe.hasMatch(e)) || dur >= 180) {", "if (dm.any(_posRe.hasMatch) || dur >= 180) {", 1)
-          wm_t = wm_t.replace("_liveTimer = Timer.periodic(const Duration(seconds: 7), (_) async {", "_liveTimer = Timer.periodic(const Duration(seconds: 7), (_) {", 1)
-          wm_p.write_text(wm_t, encoding="utf-8")
-
-          print("Pass 2 applied cleanly!")
+          sb_p.write_text(sb_t, encoding="utf-8")
+          print("SponsorBlock migration applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -236,14 +101,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/utils/update.dart lib/pages/dynamics/widgets/dynamic_ai_translate.dart lib/services/ai_companion/
+          flutter analyze --no-fatal-infos lib/http/constants.dart lib/utils/storage_pref.dart lib/http/sponsor_block.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/services/ai_companion/ lib/pages/dynamics/widgets/dynamic_ai_translate.dart
+          git add lib/http/constants.dart lib/utils/storage_pref.dart lib/http/sponsor_block.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Optimize AI concurrency, voice ducking, background timer lifecycle, targeted cache eviction, and clean lints"
+            git commit -m "Switch SponsorBlock default server to bsb.prts.cc with mirror fallback"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
