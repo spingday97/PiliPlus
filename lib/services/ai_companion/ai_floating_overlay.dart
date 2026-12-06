@@ -948,7 +948,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
       return;
     }
     _snappedBottom = false;
-    final targetX = snapLeft ? 4.0 : (screenWidth - _avatarSize - 4.0);
+    final targetX = snapLeft ? 0.0 : (screenWidth - _avatarSize).clamp(0.0, 3000.0);
 
     final sim = SpringSimulation(
       const SpringDescription(mass: 1.0, stiffness: 260.0, damping: 20.0),
@@ -979,7 +979,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
     final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape;
 
     if (!_initializedPos && size.width > 0) {
-      _dx = size.width - _avatarSize - 4;
+      _dx = (size.width - _avatarSize).clamp(0.0, 3000.0);
       _snappedLeft = false;
       _dy = (size.height * 0.58)
           .clamp(pad.top + 56, size.height - pad.bottom - _avatarSize - 64);
@@ -1007,22 +1007,37 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
           if (isFullScreenPlayer != _wasFullScreen) {
             final enteringFs = isFullScreenPlayer;
             _wasFullScreen = enteringFs;
+            if (enteringFs) {
+              _portraitDy = _dy;
+              _portraitSnappedLeft = _snappedLeft;
+            }
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
+              _springCtrl.stop();
+              final curSize = MediaQuery.sizeOf(context);
+              final curPad = MediaQuery.viewPaddingOf(context);
               if (enteringFs) {
-                _portraitDy = _dy;
-                _portraitSnappedLeft = _snappedLeft;
-                final fsMinY = size.height * 0.18;
-                final fsMaxY = (size.height * 0.78 - _avatarSize).clamp(fsMinY, (size.height - pad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));
+                final fsW = curSize.width > curSize.height ? curSize.width : curSize.height;
+                final fsH = curSize.width > curSize.height ? curSize.height : curSize.width;
+                final fsMinY = fsH * 0.18;
+                final fsMaxY = (fsH * 0.78 - _avatarSize).clamp(fsMinY, (fsH - curPad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));
                 setState(() { _dy = _dy.clamp(fsMinY, fsMaxY); });
-                if (!isDragging && !isExpanded) _snapToEdge(size.width, 0, screenHeight: size.height, isFullScreen: isFullScreenPlayer);
+                if (!isDragging && !isExpanded) _snapToEdge(fsW, 0, screenHeight: fsH, isFullScreen: true);
               } else {
                 ctrl._peekReturnTimer?.cancel();
                 ctrl.peekExpandedInFullscreen.value = false;
                 if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;
                 _snappedBottom = false;
-                final pTargetX = _portraitSnappedLeft ? 4.0 : (size.width - _avatarSize - 4.0).clamp(4.0, 3000.0);
-                setState(() { _dx = pTargetX; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });
+                final pW = curSize.width < curSize.height ? curSize.width : curSize.height;
+                final pH = curSize.width < curSize.height ? curSize.height : curSize.width;
+                final pTargetX = _portraitSnappedLeft ? 0.0 : (pW - _avatarSize).clamp(0.0, 3000.0);
+                final pMinY = curPad.top + 12.0;
+                final pMaxY = (pH - curPad.bottom - _avatarSize - 8.0).clamp(pMinY, 3000.0);
+                setState(() {
+                  _dx = pTargetX;
+                  _dy = _portraitDy.clamp(pMinY, pMaxY);
+                  _snappedLeft = _portraitSnappedLeft;
+                });
               }
             });
           }
@@ -1043,15 +1058,16 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
 
           final minY = isFullScreenPlayer ? (size.height * 0.18) : (pad.top + 12);
           final dragMaxY = (size.height - pad.bottom - _avatarSize - 4).clamp(minY, 3000.0);
+          final effectiveSnappedBottom = isFullScreenPlayer && _snappedBottom;
           final maxY = isFullScreenPlayer
-              ? (_snappedBottom
+              ? (effectiveSnappedBottom
                   ? (size.height - _avatarSize).clamp(minY, 3000.0)
                   : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))
               : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);
 
           double renderY = _dy.clamp(minY, maxY);
           if (shouldPeek) {
-            if (_snappedBottom) {
+            if (effectiveSnappedBottom) {
               renderX = _dx.clamp(4.0, maxVisibleX);
               renderY = (size.height - _avatarSize).clamp(0.0, 3000.0);
             } else {
@@ -1167,7 +1183,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        ctrl.usePetAvatar.value ? PetAvatarWidget(mood: shouldPeek ? (_snappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && !_snappedBottom && _snappedLeft) : Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xCC1B1F2A), shape: BoxShape.circle, border: Border.all(color: isExpanded ? const Color(0xFF60A5FA) : const Color(0x55FFFFFF), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]), child: Icon(isExpanded ? Icons.close_rounded : Icons.auto_awesome_rounded, size: 20, color: Colors.white)),
+                        ctrl.usePetAvatar.value ? PetAvatarWidget(mood: shouldPeek ? (effectiveSnappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && !effectiveSnappedBottom && _snappedLeft) : Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xCC1B1F2A), shape: BoxShape.circle, border: Border.all(color: isExpanded ? const Color(0xFF60A5FA) : const Color(0x55FFFFFF), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]), child: Icon(isExpanded ? Icons.close_rounded : Icons.auto_awesome_rounded, size: 20, color: Colors.white)),
                         if (ctrl.busy.value)
                           const Positioned(
                             right: 6,
