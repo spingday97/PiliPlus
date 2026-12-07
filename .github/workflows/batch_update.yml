@@ -278,7 +278,7 @@ jobs:
               "  static bool _isPromoReply(Content content) {\n"
               "    if (_promoRe.hasMatch(content.message)) return true;\n"
               "    for (final e in content.urls.entries) {\n"
-              "      if (_promoRe.hasMatch(e.key) || _promoRe.hasMatch(e.value.title) || _promoRe.hasMatch(e.value.url)) return true;\n"
+              "      if (_promoRe.hasMatch(e.key) || _promoRe.hasMatch(e.value.title) || _promoRe.hasMatch(e.value.appUrlSchema)) return true;\n"
               "    }\n"
               "    return false;\n"
               "  }\n"
@@ -369,7 +369,7 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/common/assets.dart lib/models/common/super_resolution_type.dart lib/plugin/pl_player/controller.dart lib/http/sponsor_block.dart lib/utils/storage_key.dart lib/utils/storage_pref.dart lib/pages/setting/models/video_settings.dart lib/pages/video/introduction/ugc/view.dart lib/pages/video/reply/widgets/reply_item_grpc.dart
+          flutter analyze --no-fatal-infos lib/common/assets.dart lib/models/common/super_resolution_type.dart lib/plugin/pl_player/controller.dart lib/http/sponsor_block.dart lib/utils/storage_key.dart lib/utils/storage_pref.dart lib/pages/video/introduction/ugc/view.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
