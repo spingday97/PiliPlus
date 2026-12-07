@@ -1,4 +1,4 @@
-name: Batch Hybrid Rcmd & Optimizations
+name: Batch App Rcmd Deep Optimize
 on:
   workflow_dispatch:
   push:
@@ -15,62 +15,96 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply hybrid rcmd and stability optimizations
+      - name: Align App rcmd headers and add persistent seen-cache + UP dispersion
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. lib/utils/parse_string.dart: accept Object? (int/num/String)
-          ps_p = Path("lib/utils/parse_string.dart")
-          ps_p.write_text(
-              "@pragma('vm:prefer-inline')\n"
-              "String? nonNullOrEmptyString(String? value) {\n"
-              "  if (value == null || value.isEmpty) return null;\n"
-              "  return value;\n"
-              "}\n\n"
-              "@pragma('vm:prefer-inline')\n"
-              "int? parseIntOrNull(Object? value) {\n"
-              "  if (value == null) return null;\n"
-              "  if (value is int) return value;\n"
-              "  if (value is num) return value.toInt();\n"
-              "  return int.tryParse(value.toString());\n"
-              "}\n",
-              encoding="utf-8",
+          # 1. lib/http/video.dart: align App rcmd UA/build/statistics/traceId/session params
+          v_p = Path("lib/http/video.dart")
+          v_t = v_p.read_text(encoding="utf-8")
+          old_app = (
+              "  static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({\n"
+              "    required int freshIdx,\n"
+              "    int? idx,\n"
+              "    bool isRefresh = true,\n"
+              "  }) async {\n"
+              "    final fp = _stableAppFp();\n"
+              "    final params = <String, Object>{\n"
+              "      'idx': idx ?? freshIdx,\n"
+              "      'pull': isRefresh ? 'true' : 'false',\n"
+              "      'column': 2,\n"
+              "      'flush': isRefresh ? 5 : 8,\n"
+              "      'autoplay_card': 11,\n"
+              "      'mobi_app': 'android',\n"
+              "      'device': 'android',\n"
+              "      'build': 8130300,\n"
+              "    };\n"
+              "    final res = await Request().get(\n"
+              "      Api.recommendListApp,\n"
+              "      queryParameters: params,\n"
+              "      options: Options(\n"
+              "        headers: {\n"
+              "          'buvid': Accounts.get(.recommend).buvid,\n"
+              "          'fp_local': fp,\n"
+              "          'fp_remote': fp,\n"
+              "          'session_id': _appSessionId,\n"
+              "          'env': 'prod',\n"
+              "          'app-key': 'android',\n"
+              "          'User-Agent': Constants.userAgent,\n"
+              "          'x-bili-trace-id': Constants.traceId,\n"
+              "        },\n"
+              "      ),\n"
+              "    );"
           )
-
-          # 2. lib/models/common/rcmd_source.dart: add hybrid option at end
-          rs_p = Path("lib/models/common/rcmd_source.dart")
-          rs_t = rs_p.read_text(encoding="utf-8")
-          if "hybrid(" not in rs_t:
-              old_rs = "  desktop('桌面端 / PC'),\n"
-              new_rs = "  desktop('桌面端 / PC'),\n  hybrid('App + Web 混合'),\n"
-              assert old_rs in rs_t, "desktop enum entry not found"
-              rs_p.write_text(rs_t.replace(old_rs, new_rs, 1), encoding="utf-8")
-
-          # 3. lib/pages/setting/models/recommend_settings.dart: subtitle & cursor reset
-          set_p = Path("lib/pages/setting/models/recommend_settings.dart")
-          set_t = set_p.read_text(encoding="utf-8")
-          old_sub = "        if (type == .desktop) {"
-          new_sub = (
-              "        if (type == .hybrid) {\n"
-              "          return const Text(\n"
-              "            '并行拉取 App 端与 Web 端推荐并 1:1 穿插去重，单边异常时自动降级',\n"
-              "          );\n"
-              "        }\n"
-              "        if (type == .desktop) {"
+          new_app = (
+              "  static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({\n"
+              "    required int freshIdx,\n"
+              "    int? idx,\n"
+              "    bool isRefresh = true,\n"
+              "    bool isColdStart = false,\n"
+              "  }) async {\n"
+              "    final fp = _stableAppFp();\n"
+              "    final traceId = '${_randomHex(32)}:${_randomHex(16)}:0:0';\n"
+              "    final params = <String, Object>{\n"
+              "      'idx': idx ?? freshIdx,\n"
+              "      'pull': isRefresh ? 'true' : 'false',\n"
+              "      'column': 2,\n"
+              "      'flush': isRefresh ? 5 : 8,\n"
+              "      'autoplay_card': 11,\n"
+              "      'mobi_app': 'android',\n"
+              "      'device': 'android',\n"
+              "      'build': 8430300,\n"
+              "      'c_locale': 'zh_CN',\n"
+              "      's_locale': 'zh_CN',\n"
+              "      'network': 'wifi',\n"
+              "      'login_event': isColdStart ? 1 : 0,\n"
+              "      if (isColdStart) 'open_event': 'cold',\n"
+              "      'statistics': Constants.statisticsApp,\n"
+              "    };\n"
+              "    final res = await Request().get(\n"
+              "      Api.recommendListApp,\n"
+              "      queryParameters: params,\n"
+              "      options: Options(\n"
+              "        headers: {\n"
+              "          'buvid': Accounts.get(.recommend).buvid,\n"
+              "          'fp_local': fp,\n"
+              "          'fp_remote': fp,\n"
+              "          'session_id': _appSessionId,\n"
+              "          'env': 'prod',\n"
+              "          'app-key': 'android64',\n"
+              "          'User-Agent': Constants.userAgentApp,\n"
+              "          'x-bili-trace-id': traceId,\n"
+              "        },\n"
+              "      ),\n"
+              "    );"
           )
-          if "type == .hybrid" not in set_t:
-              assert old_sub in set_t, "subtitleBuilder anchor not found"
-              set_t = set_t.replace(old_sub, new_sub, 1)
-          old_sw = "      ..lastRefreshAt = null\n"
-          new_sw = "      ..lastRefreshAt = null\n      ..resetCursors()\n"
-          if "..resetCursors()" not in set_t:
-              assert old_sw in set_t, "switchRcmdSource anchor not found"
-              set_t = set_t.replace(old_sw, new_sw, 1)
-          set_p.write_text(set_t, encoding="utf-8")
+          assert old_app in v_t, "rcmdVideoListApp block not found"
+          v_p.write_text(v_t.replace(old_app, new_app, 1), encoding="utf-8")
 
-          # 4. lib/pages/rcmd/controller.dart: hybrid feed + sparse-page auto top-up
+          # 2. lib/pages/rcmd/controller.dart: coldStart flag + persistent seen cache + UP dispersion
           Path("lib/pages/rcmd/controller.dart").write_text(
+              "import 'dart:collection' show LinkedHashSet;\n\n"
               "import 'package:PiliPlus/http/loading_state.dart';\n"
               "import 'package:PiliPlus/http/video.dart';\n"
               "import 'package:PiliPlus/models/common/rcmd_source.dart';\n"
@@ -79,6 +113,7 @@ jobs:
               "import 'package:PiliPlus/pages/common/common_controller.dart' show RefreshImplMixin;\n"
               "import 'package:PiliPlus/pages/common/common_list_controller.dart';\n"
               "import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';\n"
+              "import 'package:PiliPlus/utils/storage.dart';\n"
               "import 'package:PiliPlus/utils/storage_pref.dart';\n"
               "import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';\n\n"
               "class RcmdController\n"
@@ -87,6 +122,8 @@ jobs:
               "          List<BaseRcmdVideoItemModel>,\n"
               "          BaseRcmdVideoItemModel\n"
               "        > with RefreshImplMixin {\n"
+              "  static const String _seenCacheKey = 'rcmd_seen_keys_v1';\n"
+              "  static const int _maxPersistedSeen = 400;\n\n"
               "  late bool enableSaveLastData;\n"
               "  late RcmdSource rcmdSource;\n"
               "  int? lastRefreshAt;\n"
@@ -95,7 +132,8 @@ jobs:
               "  int? _appBottomIdx;\n"
               "  bool _isRefreshReq = true;\n"
               "  bool _hasLoadedOnce = false;\n"
-              "  int _emptyRetryCount = 0;\n\n"
+              "  int _emptyRetryCount = 0;\n"
+              "  final LinkedHashSet<String> _persistedSeen = LinkedHashSet<String>();\n\n"
               "  @override\n"
               "  bool get endIfNullOrEmpty => false;\n\n"
               "  void resetCursors() {\n"
@@ -104,6 +142,25 @@ jobs:
               "    _hasLoadedOnce = false;\n"
               "    _emptyRetryCount = 0;\n"
               "  }\n\n"
+              "  void _loadPersistedSeen() {\n"
+              "    final saved = GStorage.localCache.get(_seenCacheKey);\n"
+              "    if (saved is List) {\n"
+              "      for (final e in saved) {\n"
+              "        if (e is String && e.isNotEmpty) _persistedSeen.add(e);\n"
+              "      }\n"
+              "    }\n"
+              "  }\n\n"
+              "  void _recordSeen(Iterable<BaseRcmdVideoItemModel> items) {\n"
+              "    for (final item in items) {\n"
+              "      final k = _itemKey(item);\n"
+              "      _persistedSeen.remove(k);\n"
+              "      _persistedSeen.add(k);\n"
+              "    }\n"
+              "    while (_persistedSeen.length > _maxPersistedSeen) {\n"
+              "      _persistedSeen.remove(_persistedSeen.first);\n"
+              "    }\n"
+              "    GStorage.localCache.put(_seenCacheKey, _persistedSeen.toList(growable: false));\n"
+              "  }\n\n"
               "  @override\n"
               "  void onInit() {\n"
               "    super.onInit();\n"
@@ -111,6 +168,7 @@ jobs:
               "    page = 0;\n"
               "    enableSaveLastData = Pref.enableSaveLastData;\n"
               "    savedRcmdTip = Pref.savedRcmdTip;\n"
+              "    _loadPersistedSeen();\n"
               "    queryData();\n"
               "  }\n\n"
               "  String _itemKey(BaseRcmdVideoItemModel item) {\n"
@@ -130,6 +188,35 @@ jobs:
               "      }\n"
               "    }\n"
               "    return out;\n"
+              "  }\n\n"
+              "  List<BaseRcmdVideoItemModel> _filterSeenAndDisperse(\n"
+              "    List<BaseRcmdVideoItemModel> items,\n"
+              "  ) {\n"
+              "    if (items.length <= 2) return items;\n"
+              "    final unseen = <BaseRcmdVideoItemModel>[];\n"
+              "    final seenBefore = <BaseRcmdVideoItemModel>[];\n"
+              "    for (final item in items) {\n"
+              "      if (_persistedSeen.contains(_itemKey(item))) {\n"
+              "        seenBefore.add(item);\n"
+              "      } else {\n"
+              "        unseen.add(item);\n"
+              "      }\n"
+              "    }\n"
+              "    final chosen = unseen.length >= 4 ? unseen : [...unseen, ...seenBefore];\n"
+              "    final dispersed = <BaseRcmdVideoItemModel>[];\n"
+              "    final deferred = <BaseRcmdVideoItemModel>[];\n"
+              "    int? lastMid;\n"
+              "    for (final item in chosen) {\n"
+              "      final mid = item.owner.mid;\n"
+              "      if (mid != null && mid > 0 && mid == lastMid) {\n"
+              "        deferred.add(item);\n"
+              "      } else {\n"
+              "        dispersed.add(item);\n"
+              "        lastMid = mid;\n"
+              "      }\n"
+              "    }\n"
+              "    dispersed.addAll(deferred);\n"
+              "    return dispersed;\n"
               "  }\n\n"
               "  void _updateAppIdx(List<BaseRcmdVideoItemModel> items, bool isRefresh) {\n"
               "    if ((rcmdSource != RcmdSource.app && rcmdSource != RcmdSource.hybrid) ||\n"
@@ -152,19 +239,32 @@ jobs:
               "      if (_appTopIdx == null && firstIdx != null) _appTopIdx = firstIdx;\n"
               "    }\n"
               "  }\n\n"
-              "  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _safeFetch(Future<LoadingState<List<BaseRcmdVideoItemModel>>> Function() fn) async { try { return await fn(); } catch (e) { return Error(e.toString()); } }\n\n"
+              "  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _safeFetch(\n"
+              "    Future<LoadingState<List<BaseRcmdVideoItemModel>>> Function() fn,\n"
+              "  ) async {\n"
+              "    try {\n"
+              "      return await fn();\n"
+              "    } catch (e) {\n"
+              "      return Error(e.toString());\n"
+              "    }\n"
+              "  }\n\n"
               "  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _fetchHybrid() async {\n"
               "    final results = await Future.wait<LoadingState<List<BaseRcmdVideoItemModel>>>([\n"
-              "     _safeFetch(() =>  VideoHttp.rcmdVideoListApp(\n"
-              "        freshIdx: page,\n"
-              "        idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),\n"
-              "        isRefresh: _isRefreshReq,\n"
-              "      )),\n"
-              "     _safeFetch(() =>  VideoHttp.rcmdVideoList(\n"
-              "        freshIdx: page,\n"
-              "        ps: 14,\n"
-              "        isRefresh: _isRefreshReq && _hasLoadedOnce,\n"
-              "      )),\n"
+              "      _safeFetch(\n"
+              "        () => VideoHttp.rcmdVideoListApp(\n"
+              "          freshIdx: page,\n"
+              "          idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),\n"
+              "          isRefresh: _isRefreshReq,\n"
+              "          isColdStart: !_hasLoadedOnce,\n"
+              "        ),\n"
+              "      ),\n"
+              "      _safeFetch(\n"
+              "        () => VideoHttp.rcmdVideoList(\n"
+              "          freshIdx: page,\n"
+              "          ps: 14,\n"
+              "          isRefresh: _isRefreshReq && _hasLoadedOnce,\n"
+              "        ),\n"
+              "      ),\n"
               "    ]);\n"
               "    final appRes = results[0];\n"
               "    final webRes = results[1];\n"
@@ -193,6 +293,7 @@ jobs:
               "        freshIdx: page,\n"
               "        idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),\n"
               "        isRefresh: _isRefreshReq,\n"
+              "        isColdStart: !_hasLoadedOnce,\n"
               "      ),\n"
               "      RcmdSource.web => VideoHttp.rcmdVideoList(\n"
               "        freshIdx: page,\n"
@@ -236,8 +337,9 @@ jobs:
               "    }\n"
               "    if (isRefresh) {\n"
               "      final seen = <String>{};\n"
-              "      final deduped = _dedup(raw, seen: seen);\n"
+              "      final deduped = _filterSeenAndDisperse(_dedup(raw, seen: seen));\n"
               "      final freshCount = deduped.length;\n"
+              "      _recordSeen(deduped);\n"
               "      if (enableSaveLastData && loadingState.value.isSuccess) {\n"
               "        final currentList = loadingState.value.data;\n"
               "        if (currentList != null && currentList.isNotEmpty) {\n"
@@ -270,8 +372,9 @@ jobs:
               "    } else if (loadingState.value case Success(:final response)) {\n"
               "      final existing = response ?? <BaseRcmdVideoItemModel>[];\n"
               "      final seen = existing.map(_itemKey).toSet();\n"
-              "      final appended = _dedup(raw, seen: seen);\n"
+              "      final appended = _filterSeenAndDisperse(_dedup(raw, seen: seen));\n"
               "      if (appended.isNotEmpty) {\n"
+              "        _recordSeen(appended);\n"
               "        existing.addAll(appended);\n"
               "        loadingState.refresh();\n"
               "      }\n"
@@ -312,46 +415,7 @@ jobs:
               "}\n",
               encoding="utf-8",
           )
-
-          # 5. lib/http/retry_interceptor.dart: allow idempotent GET receiveTimeout retry
-          ri_p = Path("lib/http/retry_interceptor.dart")
-          ri_t = ri_p.read_text(encoding="utf-8")
-          old_ri = (
-              "        case DioExceptionType.sendTimeout:\n"
-              "        case DioExceptionType.unknown:\n"
-              "          if ((err.requestOptions.extra['_rt'] ??= 0) < _count &&"
-          )
-          new_ri = (
-              "        case DioExceptionType.sendTimeout:\n"
-              "        case DioExceptionType.receiveTimeout:\n"
-              "        case DioExceptionType.unknown:\n"
-              "          if ((err.type != DioExceptionType.receiveTimeout ||\n"
-              "                  err.requestOptions.method.toUpperCase() == 'GET') &&\n"
-              "              (err.requestOptions.extra['_rt'] ??= 0) < _count &&"
-          )
-          if "DioExceptionType.receiveTimeout" not in ri_t:
-              assert old_ri in ri_t, "retry_interceptor anchor not found"
-              ri_p.write_text(ri_t.replace(old_ri, new_ri, 1), encoding="utf-8")
-
-          # 6. lib/main.dart: cap imageCache memory on mobile for smoother 2K scrolling
-          m_p = Path("lib/main.dart")
-          m_t = m_p.read_text(encoding="utf-8")
-          old_m = "  ScaledWidgetsFlutterBinding.ensureInitialized();\n"
-          new_m = (
-              "  ScaledWidgetsFlutterBinding.ensureInitialized();\n"
-              "  if (PlatformUtils.isMobile) {\n"
-              "    PaintingBinding.instance.imageCache\n"
-              "      ..maximumSize = 250\n"
-              "      ..maximumSizeBytes = 120 << 20;\n"
-              "  }\n"
-          )
-          if "maximumSizeBytes = 120 << 20" not in m_t:
-              assert old_m in m_t, "main.dart anchor not found"
-              m_p.write_text(m_t.replace(old_m, new_m, 1), encoding="utf-8")
-
-          m_t = m_p.read_text(encoding="utf-8")
-          if "import 'package:flutter/painting.dart'" not in m_t and "import 'package:flutter/foundation.dart';" in m_t: m_p.write_text(m_t.replace("import 'package:flutter/foundation.dart';", "import 'package:flutter/foundation.dart';\nimport 'package:flutter/painting.dart' show PaintingBinding;", 1), encoding="utf-8")
-          print("All hybrid rcmd & stability optimizations applied!")
+          print("Applied App rcmd deep optimizations cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -361,15 +425,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/utils/parse_string.dart lib/models/common/rcmd_source.dart lib/pages/rcmd/controller.dart lib/http/retry_interceptor.dart
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/pages/setting/models/recommend_settings.dart lib/main.dart
+          flutter analyze --no-fatal-infos lib/http/video.dart lib/pages/rcmd/controller.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/utils/parse_string.dart lib/models/common/rcmd_source.dart lib/pages/setting/models/recommend_settings.dart lib/pages/rcmd/controller.dart lib/http/retry_interceptor.dart lib/main.dart
+          git add lib/http/video.dart lib/pages/rcmd/controller.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Add App+Web hybrid rcmd source, sparse-page top-up, GET timeout retry, and imageCache tuning"
+            git commit -m "Align App rcmd headers/params and add persistent seen-cache + UP dispersion"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
