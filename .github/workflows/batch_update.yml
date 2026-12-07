@@ -256,7 +256,7 @@ jobs:
               "  @override\n"
               "  bool handleError(String? errMsg) {\n"
               "    final hasData =\n"
-              "        loadingState.value case Success(:final response) when response != null && response.isNotEmpty;\n"
+              "        loadingState.value.isSuccess && (loadingState.value.data?.isNotEmpty ?? false);\n"
               "    if (enableSaveLastData && hasData) {\n"
               "      SmartDialog.showToast(errMsg ?? '刷新失败，已保留当前推荐');\n"
               "      return true;\n"
@@ -271,15 +271,15 @@ jobs:
           rv_p = Path("lib/pages/rcmd/view.dart")
           rv_t = rv_p.read_text(encoding="utf-8")
           old_load = (
-              "          if (index == response.length - 1) {\n"
-              "            controller.onLoadMore();\n"
-              "          }"
+              "                  if (index == response.length - 1) {\n"
+              "                    controller.onLoadMore();\n"
+              "                  }"
           )
           new_load = (
-              "          final preloadAt = response.length > 4 ? response.length - 4 : response.length - 1;\n"
-              "          if (index >= preloadAt) {\n"
-              "            controller.onLoadMore();\n"
-              "          }"
+              "                  final preloadAt = response.length > 4 ? response.length - 4 : response.length - 1;\n"
+              "                  if (index >= preloadAt) {\n"
+              "                    controller.onLoadMore();\n"
+              "                  }"
           )
           assert old_load in rv_t, "rcmd view preload target not found"
           rv_p.write_text(rv_t.replace(old_load, new_load, 1), encoding="utf-8")
