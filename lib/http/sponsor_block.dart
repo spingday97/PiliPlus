@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 
 /// https://github.com/hanydd/BilibiliSponsorBlock/wiki/API
 abstract final class SponsorBlock {
+  static final Map<String, ({DateTime time, List<SegmentItemModel> data})> _segmentCache = {};
   static String get blockServer => Pref.blockServer;
   static final options = Options(
     followRedirects: true,
@@ -70,6 +71,11 @@ abstract final class SponsorBlock {
     required String bvid,
     required int cid,
   }) async {
+    final cacheKey = '${bvid}_$cid';
+    final cached = _segmentCache[cacheKey];
+    if (cached != null && DateTime.now().difference(cached.time).inMinutes < 15) {
+      return Success(cached.data);
+    }
     final res = await _requestWithFallback(
       (base) => Request().get(
         _api(base, SponsorBlockApi.skipSegments),
@@ -83,7 +89,10 @@ abstract final class SponsorBlock {
 
     if (res.statusCode == 200) {
       if (res.data case final List list) {
-        return Success(list.map((i) => SegmentItemModel.fromJson(i)).toList());
+        final parsed = list.map((i) => SegmentItemModel.fromJson(i)).toList();
+        if (_segmentCache.length >= 50) _segmentCache.remove(_segmentCache.keys.first);
+        _segmentCache[cacheKey] = (time: DateTime.now(), data: parsed);
+        return Success(parsed);
       }
     }
     return getErrMsg(res);

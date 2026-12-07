@@ -267,7 +267,8 @@ appIconAlias = 'appIconAlias',
       saveReply = 'saveReply',
       appFont = 'appFont',
       useAndroidLiveMedia3 = 'useAndroidLiveMedia3',
-      foldDepth = 'foldDepth';
+      foldDepth = 'foldDepth',
+      hideAvNumber = 'hideAvNumber';
 }
 
 abstract final class LocalCacheKey {

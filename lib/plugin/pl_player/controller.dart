@@ -833,6 +833,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
     pp ??= _videoPlayerController!;
+    final vh = _videoPlayerController?.state.height ?? 0;
+    if (type != SuperResolutionType.disable && vh > 1080) {
+      return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
+    }
     switch (type) {
       case SuperResolutionType.disable:
         return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);

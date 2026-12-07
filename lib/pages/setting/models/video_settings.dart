@@ -37,6 +37,13 @@ List<SettingsModel> get videoSettings => [
       defaultVal: false,
     ),
   const SwitchModel(
+    title: '隐藏视频 AV 号',
+    subtitle: '视频详情页仅显示 BV 号，隐藏 av 号',
+    leading: Icon(Icons.visibility_off_outlined),
+    setKey: SettingBoxKey.hideAvNumber,
+    defaultVal: false,
+  ),
+  const SwitchModel(
     title: '免登录1080P',
     subtitle: '免登录查看1080P视频',
     leading: Icon(Icons.hd_outlined),

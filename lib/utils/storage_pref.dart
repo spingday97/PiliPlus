@@ -821,6 +821,9 @@ _setting.get(SettingBoxKey.appIconAlias, defaultValue: 'LauncherDefault');
   static bool get autoPiP =>
       _setting.get(SettingBoxKey.autoPiP, defaultValue: false);
 
+  static bool get hideAvNumber =>
+      _setting.get(SettingBoxKey.hideAvNumber, defaultValue: false);
+
   static bool get enableSponsorBlock =>
       _setting.get(SettingBoxKey.enableSponsorBlock, defaultValue: false);
 

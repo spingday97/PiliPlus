@@ -21,6 +21,7 @@ import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/reply.dart';
 import 'package:PiliPlus/http/video.dart';
+import 'package:PiliPlus/models_new/video/video_detail/data.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
@@ -444,6 +445,90 @@ class ReplyItemGrpc extends StatelessWidget {
 
   static final _voteRegExp = RegExp(r"^\{vote:\d+?\}$");
   static final _timeRegExp = RegExp(r'^(?:\d+[:：])?\d+[:：]\d+$');
+  static final _promoRe = RegExp(
+    r'(tb\.cn|u\.jd\.com|jd\.com|yangkeduo|pinduoduo|taobao\.com|tmall\.com|b23\.tv/mall|淘口令|领券|下单|好物推荐|商品链接|点击购买|小黄车|蓝链)',
+    caseSensitive: false,
+  );
+  static bool _isPromoReply(Content content) {
+    if (_promoRe.hasMatch(content.message)) return true;
+    for (final e in content.urls.entries) {
+      if (_promoRe.hasMatch(e.key) || _promoRe.hasMatch(e.value.title) || _promoRe.hasMatch(e.value.appUrlSchema)) return true;
+    }
+    return false;
+  }
+  void _showBvPreviewSheet(BuildContext context, String rawMatch) {
+    final m = RegExp(r'bv[a-z0-9]{10}', caseSensitive: false).firstMatch(rawMatch);
+    final bvid = m?.group(0);
+    if (bvid == null) {
+      UrlUtils.matchUrlPush(rawMatch, '');
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => FutureBuilder<LoadingState<VideoDetailData>>(
+        future: VideoHttp.videoIntro(bvid: bvid),
+        builder: (_, snap) {
+          final cs = Theme.of(ctx).colorScheme;
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const SizedBox(height: 150, child: Center(child: CircularProgressIndicator()));
+          }
+          final res = snap.data;
+          if (res case Success(:final response)) {
+            final d = response;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (d.pic != null)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: CachedNetworkImage(imageUrl: ImageUtils.thumbnailUrl(d.pic!), width: 120, height: 75, fit: BoxFit.cover),
+                        ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(d.title ?? bvid, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                            const SizedBox(height: 6),
+                            Text('${d.owner?.name ?? ''} · $bvid', style: TextStyle(fontSize: 12, color: cs.outline)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(onPressed: () { Navigator.pop(ctx); Utils.copyText(bvid); }, child: const Text('复制 BV')),
+                      const SizedBox(width: 8),
+                      FilledButton(onPressed: () { Navigator.pop(ctx); UrlUtils.matchUrlPush(bvid, ''); }, child: const Text('跳转播放')),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(bvid, style: const TextStyle(fontSize: 15)),
+                FilledButton(onPressed: () { Navigator.pop(ctx); UrlUtils.matchUrlPush(bvid, ''); }, child: const Text('直接打开')),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
   static bool enableWordRe = Pref.enableWordRe;
   static int? replyLengthLimit = Pref.replyLengthLimit;
 
@@ -687,6 +772,20 @@ class ReplyItemGrpc extends StatelessWidget {
                 size: .small,
                 isStack: false,
                 type: .line_primary,
+                fontSize: 9,
+                textScaleFactor: 1,
+              ),
+            ),
+            const TextSpan(text: ' '),
+          ],
+          if (replyControl.isUpTop && _isPromoReply(replyItem.content)) ...[
+            const WidgetSpan(
+              alignment: .middle,
+              child: PBadge(
+                text: '疑似推广',
+                size: .small,
+                isStack: false,
+                type: .secondary,
                 fontSize: 9,
                 textScaleFactor: 1,
               ),
@@ -1012,6 +1111,7 @@ class ReplyItemGrpc extends StatelessWidget {
     String patternStr = [
       ...specialTokens.map(RegExp.escape),
       r'(?:\d+[:：])?\d+[:：]\d+',
+      r'bv[a-zA-Z0-9]{10}',
       r'\{vote:\d+?\}',
       Constants.urlRegex.pattern,
     ].join('|');
@@ -1055,7 +1155,7 @@ class ReplyItemGrpc extends StatelessWidget {
                   r'^(av|bv)',
                   caseSensitive: false,
                 ).hasMatch(matchStr)) {
-                  UrlUtils.matchUrlPush(matchStr, '');
+                  _showBvPreviewSheet(context, matchStr);
                 } else {
                   RegExpMatch? match = RegExp(
                     r'^cv(\d+)$|/read/cv(\d+)|note-app/view\?cvid=(\d+)',
@@ -1166,9 +1266,10 @@ class ReplyItemGrpc extends StatelessWidget {
                   ? (NoDeadlineTapGestureRecognizer()
                       ..onTap = () {
                         try {
+                          final tag = getTag?.call() ?? Get.arguments?['heroTag'];
                           SmartDialog.showToast('跳转至：$matchStr');
                           Get.find<VideoDetailController>(
-                            tag: Get.arguments['heroTag'],
+                            tag: tag,
                           ).plPlayerController.seekTo(
                             Duration(
                               seconds: DurationUtils.parseDuration(matchStr),
@@ -1201,7 +1302,16 @@ class ReplyItemGrpc extends StatelessWidget {
                   },
               ),
             );
-          } else if (Constants.urlRegex.hasMatch(matchStr)) {
+          } else if (RegExp(r'^bv[a-z0-9]{10}$', caseSensitive: false).hasMatch(matchStr)) {
+          spanChildren.add(
+            TextSpan(
+              text: matchStr,
+              style: TextStyle(color: colorScheme.primary),
+              recognizer: NoDeadlineTapGestureRecognizer()
+                ..onTap = () => _showBvPreviewSheet(context, matchStr),
+            ),
+          );
+        } else if (Constants.urlRegex.hasMatch(matchStr)) {
             spanChildren.add(
               TextSpan(
                 text: matchStr,
