@@ -59,6 +59,7 @@ abstract final class VideoHttp {
     required int ps,
     required int freshIdx,
     bool desktop = false,
+    bool isRefresh = false,
   }) async {
     final Map<String, Object> params;
     if (desktop) {
@@ -68,7 +69,7 @@ abstract final class VideoHttp {
         'ps': ps,
         'fresh_idx': freshIdx,
         // 0 初次进入、3 下拉刷新、4 加载更多
-        'fresh_type': freshIdx == 0 ? 0 : 4,
+        'fresh_type': freshIdx == 0 ? (isRefresh ? 3 : 0) : 4,
         'x_num': 3,
         'y_num': 4,
         'pc_wx_install': 0,
@@ -154,13 +155,15 @@ abstract final class VideoHttp {
 
   static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({
     required int freshIdx,
+    int? idx,
+    bool isRefresh = true,
   }) async {
     final fp = _stableAppFp();
     final params = <String, Object>{
-      'idx': freshIdx,
-      'pull': freshIdx == 0 ? 'true' : 'false',
+      'idx': idx ?? freshIdx,
+      'pull': isRefresh ? 'true' : 'false',
       'column': 2,
-      'flush': freshIdx == 0 ? 5 : 8,
+      'flush': isRefresh ? 5 : 8,
       'autoplay_card': 11,
       'mobi_app': 'android',
       'device': 'android',

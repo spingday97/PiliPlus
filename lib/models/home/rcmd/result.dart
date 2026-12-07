@@ -6,6 +6,7 @@ import 'package:PiliPlus/utils/parse_string.dart';
 
 class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
   int? get id => aid;
+  int? idx;
   String? talkBack;
 
   String? cardType;
@@ -50,6 +51,7 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
         ? ThreePoint.fromJson(json['three_point_v2'])
         : null;
     desc = json['desc'];
+    idx = parseIntOrNull(json['idx']);
   }
 }
 
