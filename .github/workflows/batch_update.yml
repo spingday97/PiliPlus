@@ -70,12 +70,12 @@ jobs:
           new_sb = "            width: 44,\n            height: 44,"
           assert old_sb in hv_t, "home search button 38x38 not found"
           hv_t = hv_t.replace(old_sb, new_sb, 1)
-          old_msg = "          NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: msgBadge(_mainController)) : msgBadge(_mainController),"
+          old_msg = "NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: msgBadge(_mainController)) : msgBadge(_mainController),"
           assert old_msg in hv_t, "home msgBadge NeuStyle not found"
-          hv_t = hv_t.replace(old_msg, "          msgBadge(_mainController),")
-          old_av = "          NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: userAvatar(colorScheme: _colorScheme, mainController: _mainController)) : userAvatar(colorScheme: _colorScheme, mainController: _mainController),"
+          hv_t = hv_t.replace(old_msg,  "msgBadge(_mainController),")
+          old_av = "NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: userAvatar(colorScheme: _colorScheme, mainController: _mainController)) : userAvatar(colorScheme: _colorScheme, mainController: _mainController),"
           assert old_av in hv_t, "home userAvatar NeuStyle not found"
-          hv_t = hv_t.replace(old_av, "          userAvatar(colorScheme: _colorScheme, mainController: _mainController),", 1)
+          hv_t = hv_t.replace(old_av, "userAvatar(colorScheme: _colorScheme, mainController: _mainController),", 1)
           old_sb_r = "    final isNeu = NeuStyle.enabled; final isDark = Theme.of(context).brightness == Brightness.dark; final borderRadius = BorderRadius.all(Radius.circular(isNeu ? 20 : 25));"
           assert old_sb_r in hv_t, "home searchBar isNeu not found"
           hv_t = hv_t.replace(old_sb_r, "    const borderRadius = BorderRadius.all(Radius.circular(25));", 1)
