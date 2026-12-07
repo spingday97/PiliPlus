@@ -98,6 +98,8 @@ jobs:
               "import 'package:PiliPlus/models/home/rcmd/result.dart';\n"
               "import 'package:PiliPlus/models/model_rec_video_item.dart';\n"
               "import 'package:PiliPlus/pages/common/common_list_controller.dart';\n"
+              "import 'package:PiliPlus/pages/common/common_controller.dart' show RefreshImplMixin;\n"
+              "import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';\n"
               "import 'package:PiliPlus/utils/storage_pref.dart';\n"
               "import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';\n\n"
               "class RcmdController\n"
@@ -105,7 +107,7 @@ jobs:
               "        CommonListController<\n"
               "          List<BaseRcmdVideoItemModel>,\n"
               "          BaseRcmdVideoItemModel\n"
-              "        > {\n"
+              "        > with RefreshImplMixin {\n"
               "  late bool enableSaveLastData;\n"
               "  late RcmdSource rcmdSource;\n"
               "  int? lastRefreshAt;\n"
@@ -262,6 +264,10 @@ jobs:
               "      return true;\n"
               "    }\n"
               "    return false;\n"
+              "  }\n"
+              "  void toTopAndRefresh() {\n"
+              "    scrollController.jumpToTop();\n"
+              "    showRefresh();\n"
               "  }\n"
               "}\n",
               encoding="utf-8",
