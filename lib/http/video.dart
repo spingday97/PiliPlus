@@ -157,8 +157,10 @@ abstract final class VideoHttp {
     required int freshIdx,
     int? idx,
     bool isRefresh = true,
+    bool isColdStart = false,
   }) async {
     final fp = _stableAppFp();
+    final traceId = '${_randomHex(32)}:${_randomHex(16)}:0:0';
     final params = <String, Object>{
       'idx': idx ?? freshIdx,
       'pull': isRefresh ? 'true' : 'false',
@@ -167,7 +169,13 @@ abstract final class VideoHttp {
       'autoplay_card': 11,
       'mobi_app': 'android',
       'device': 'android',
-      'build': 8130300,
+      'build': 8430300,
+      'c_locale': 'zh_CN',
+      's_locale': 'zh_CN',
+      'network': 'wifi',
+      'login_event': isColdStart ? 1 : 0,
+      if (isColdStart) 'open_event': 'cold',
+      'statistics': Constants.statisticsApp,
     };
     final res = await Request().get(
       Api.recommendListApp,
@@ -179,9 +187,9 @@ abstract final class VideoHttp {
           'fp_remote': fp,
           'session_id': _appSessionId,
           'env': 'prod',
-          'app-key': 'android',
-          'User-Agent': Constants.userAgent,
-          'x-bili-trace-id': Constants.traceId,
+          'app-key': 'android64',
+          'User-Agent': Constants.userAgentApp,
+          'x-bili-trace-id': traceId,
         },
       ),
     );

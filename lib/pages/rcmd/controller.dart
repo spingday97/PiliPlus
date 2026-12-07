@@ -1,3 +1,5 @@
+import 'dart:collection' show LinkedHashSet;
+
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
@@ -6,6 +8,7 @@ import 'package:PiliPlus/models/model_rec_video_item.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart' show RefreshImplMixin;
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
@@ -15,6 +18,9 @@ class RcmdController
           List<BaseRcmdVideoItemModel>,
           BaseRcmdVideoItemModel
         > with RefreshImplMixin {
+  static const String _seenCacheKey = 'rcmd_seen_keys_v1';
+  static const int _maxPersistedSeen = 400;
+
   late bool enableSaveLastData;
   late RcmdSource rcmdSource;
   int? lastRefreshAt;
@@ -24,6 +30,7 @@ class RcmdController
   bool _isRefreshReq = true;
   bool _hasLoadedOnce = false;
   int _emptyRetryCount = 0;
+  final LinkedHashSet<String> _persistedSeen = LinkedHashSet<String>();
 
   @override
   bool get endIfNullOrEmpty => false;
@@ -35,6 +42,27 @@ class RcmdController
     _emptyRetryCount = 0;
   }
 
+  void _loadPersistedSeen() {
+    final saved = GStorage.localCache.get(_seenCacheKey);
+    if (saved is List) {
+      for (final e in saved) {
+        if (e is String && e.isNotEmpty) _persistedSeen.add(e);
+      }
+    }
+  }
+
+  void _recordSeen(Iterable<BaseRcmdVideoItemModel> items) {
+    for (final item in items) {
+      final k = _itemKey(item);
+      _persistedSeen.remove(k);
+      _persistedSeen.add(k);
+    }
+    while (_persistedSeen.length > _maxPersistedSeen) {
+      _persistedSeen.remove(_persistedSeen.first);
+    }
+    GStorage.localCache.put(_seenCacheKey, _persistedSeen.toList(growable: false));
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -42,6 +70,7 @@ class RcmdController
     page = 0;
     enableSaveLastData = Pref.enableSaveLastData;
     savedRcmdTip = Pref.savedRcmdTip;
+    _loadPersistedSeen();
     queryData();
   }
 
@@ -63,6 +92,36 @@ class RcmdController
       }
     }
     return out;
+  }
+
+  List<BaseRcmdVideoItemModel> _filterSeenAndDisperse(
+    List<BaseRcmdVideoItemModel> items,
+  ) {
+    if (items.length <= 2) return items;
+    final unseen = <BaseRcmdVideoItemModel>[];
+    final seenBefore = <BaseRcmdVideoItemModel>[];
+    for (final item in items) {
+      if (_persistedSeen.contains(_itemKey(item))) {
+        seenBefore.add(item);
+      } else {
+        unseen.add(item);
+      }
+    }
+    final chosen = unseen.length >= 4 ? unseen : [...unseen, ...seenBefore];
+    final dispersed = <BaseRcmdVideoItemModel>[];
+    final deferred = <BaseRcmdVideoItemModel>[];
+    int? lastMid;
+    for (final item in chosen) {
+      final mid = item.owner.mid;
+      if (mid != null && mid > 0 && mid == lastMid) {
+        deferred.add(item);
+      } else {
+        dispersed.add(item);
+        lastMid = mid;
+      }
+    }
+    dispersed.addAll(deferred);
+    return dispersed;
   }
 
   void _updateAppIdx(List<BaseRcmdVideoItemModel> items, bool isRefresh) {
@@ -87,20 +146,33 @@ class RcmdController
     }
   }
 
-  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _safeFetch(Future<LoadingState<List<BaseRcmdVideoItemModel>>> Function() fn) async { try { return await fn(); } catch (e) { return Error(e.toString()); } }
+  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _safeFetch(
+    Future<LoadingState<List<BaseRcmdVideoItemModel>>> Function() fn,
+  ) async {
+    try {
+      return await fn();
+    } catch (e) {
+      return Error(e.toString());
+    }
+  }
 
   Future<LoadingState<List<BaseRcmdVideoItemModel>>> _fetchHybrid() async {
     final results = await Future.wait<LoadingState<List<BaseRcmdVideoItemModel>>>([
-     _safeFetch(() =>  VideoHttp.rcmdVideoListApp(
-        freshIdx: page,
-        idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),
-        isRefresh: _isRefreshReq,
-      )),
-     _safeFetch(() =>  VideoHttp.rcmdVideoList(
-        freshIdx: page,
-        ps: 14,
-        isRefresh: _isRefreshReq && _hasLoadedOnce,
-      )),
+      _safeFetch(
+        () => VideoHttp.rcmdVideoListApp(
+          freshIdx: page,
+          idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),
+          isRefresh: _isRefreshReq,
+          isColdStart: !_hasLoadedOnce,
+        ),
+      ),
+      _safeFetch(
+        () => VideoHttp.rcmdVideoList(
+          freshIdx: page,
+          ps: 14,
+          isRefresh: _isRefreshReq && _hasLoadedOnce,
+        ),
+      ),
     ]);
     final appRes = results[0];
     final webRes = results[1];
@@ -130,6 +202,7 @@ class RcmdController
         freshIdx: page,
         idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),
         isRefresh: _isRefreshReq,
+        isColdStart: !_hasLoadedOnce,
       ),
       RcmdSource.web => VideoHttp.rcmdVideoList(
         freshIdx: page,
@@ -175,8 +248,9 @@ class RcmdController
     }
     if (isRefresh) {
       final seen = <String>{};
-      final deduped = _dedup(raw, seen: seen);
+      final deduped = _filterSeenAndDisperse(_dedup(raw, seen: seen));
       final freshCount = deduped.length;
+      _recordSeen(deduped);
       if (enableSaveLastData && loadingState.value.isSuccess) {
         final currentList = loadingState.value.data;
         if (currentList != null && currentList.isNotEmpty) {
@@ -209,8 +283,9 @@ class RcmdController
     } else if (loadingState.value case Success(:final response)) {
       final existing = response ?? <BaseRcmdVideoItemModel>[];
       final seen = existing.map(_itemKey).toSet();
-      final appended = _dedup(raw, seen: seen);
+      final appended = _filterSeenAndDisperse(_dedup(raw, seen: seen));
       if (appended.isNotEmpty) {
+        _recordSeen(appended);
         existing.addAll(appended);
         loadingState.refresh();
       }
