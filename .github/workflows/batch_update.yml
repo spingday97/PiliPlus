@@ -72,7 +72,20 @@ jobs:
           hv_t = hv_t.replace(old_sb, new_sb, 1)
           old_msg = "          NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: msgBadge(_mainController)) : msgBadge(_mainController),"
           assert old_msg in hv_t, "home msgBadge NeuStyle not found"
-          hv_t = hv_t.replace(old_msg, "          msgBadge(_mainController),", 1)
+          hv_t = hv_t.replace(old_msg, "          msgBadge(_mainController),")
+          old_av = "          NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: userAvatar(colorScheme: _colorScheme, mainController: _mainController)) : userAvatar(colorScheme: _colorScheme, mainController: _mainController),"
+          assert old_av in hv_t, "home userAvatar NeuStyle not found"
+          hv_t = hv_t.replace(old_av, "          userAvatar(colorScheme: _colorScheme, mainController: _mainController),", 1)
+          old_sb_r = "    final isNeu = NeuStyle.enabled; final isDark = Theme.of(context).brightness == Brightness.dark; final borderRadius = BorderRadius.all(Radius.circular(isNeu ? 20 : 25));"
+          assert old_sb_r in hv_t, "home searchBar isNeu not found"
+          hv_t = hv_t.replace(old_sb_r, "    const borderRadius = BorderRadius.all(Radius.circular(25));", 1)
+          old_sb_c = "      child: Container(decoration: isNeu ? NeuStyle.inset(isDark: isDark, radius: 20) : null,"
+          assert old_sb_c in hv_t, "home searchBar NeuStyle.inset not found"
+          hv_t = hv_t.replace(old_sb_c, "      child: SizedBox(", 1)
+          old_sb_bg = "          color: isNeu ? Colors.transparent : _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),"
+          assert old_sb_bg in hv_t, "home searchBar color not found"
+          hv_t = hv_t.replace(old_sb_bg, "          color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),", 1)
+
           hv_p.write_text(hv_t, encoding="utf-8")
 
           # 4. lib/common/widgets/floating_navigation_bar.dart: clamp width, reduce-motion support, drop iosStyleUi
@@ -231,6 +244,8 @@ jobs:
           neu_prefix = "             if (NeuStyle.enabled) ...[Container(padding: const EdgeInsets.all(12), decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 18, blur: 12, offset: 5), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]]))] else "
           assert neu_prefix in uv_t, "ugc NeuStyle branch not found"
           uv_t = uv_t.replace(neu_prefix, "             ", 1)
+          uv_t = uv_t.replace("final useModern = Pref.modernCardUi || NeuStyle.enabled;", "final useModern = Pref.modernCardUi;")
+          uv_t = uv_t.replace("height: NeuStyle.enabled ? 58 : 48,", "height: 48,")
           uv_p.write_text(uv_t, encoding="utf-8")
 
           # 6. lib/main.dart: drop deprecated iosStyleUi theme block
@@ -242,6 +257,7 @@ jobs:
           e_idx = m_t.find(end_marker)
           assert s_idx != -1 and e_idx != -1 and e_idx > s_idx, "main.dart iosStyleUi block not found"
           m_t = m_t[:s_idx] + "    if (Pref.modernCardUi || Pref.colorPreset > 0) {" + m_t[e_idx + len(end_marker):]
+          m_t = m_t.replace("(Pref.iosStyleUi || Pref.modernCardUi)", "Pref.modernCardUi")
           m_p.write_text(m_t, encoding="utf-8")
 
           print("All UI polish & NeuStyle cleanup changes applied!")
