@@ -1,4 +1,4 @@
-name: Batch Update AI Overlay
+name: Batch Update v2.4.1
 on:
   workflow_dispatch:
   push:
@@ -15,127 +15,345 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fix AI overlay peek_bottom transition and default edge-snapped peek
+      - name: Apply v2.4.1 features, version bump, and release notes
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
-          t = p.read_text(encoding="utf-8")
+          # 1. pubspec.yaml & release_notes.md
+          pub = Path("pubspec.yaml")
+          pub.write_text(
+              pub.read_text(encoding="utf-8").replace("version: 2.4.0+1", "version: 2.4.1+1", 1),
+              encoding="utf-8",
+          )
+          Path("release_notes.md").write_text(
+              "## v2.4.1 更新说明\n\n"
+              "### 播放器与画质增强\n"
+              "- **移动端轻量超分预设**：将重度 `VL` 超分预设替换为适配骁龙 855 等移动 GPU 的「轻量锐化」与「动漫超分」预设，并在原片高于 1080P 时自动跳过以降低功耗发热。\n"
+              "- **隐藏视频 AV 号开关**：支持在视频设置中隐藏详情页 `av` 号显示。\n\n"
+              "### 空降助手与评论区增强\n"
+              "- **空降助手复活与主备兜底**：默认服务端切换至 `https://bsb.prts.cc`（支持旧域名自动迁移与镜像节点自动回退），并新增片段本地 LRU 缓存。\n"
+              "- **评论区 BV 预览与时间锚点**：支持点击评论内 BV 号先弹出小窗预览卡片再决定是否跳转；多时间戳长评新增快捷跳转胶囊；置顶评论自动识别疑似带货推广链接。\n\n"
+              "### AI 搭子修复\n"
+              "- **全屏转竖屏姿态修复**：修复全屏贴底 `peek_bottom` 切回竖屏时的残留与坐标错位问题，默认待机状态改为紧贴边界 `peek`。\n",
+              encoding="utf-8",
+          )
 
-          t = t.replace(
-              "final targetX = snapLeft ? 4.0 : (screenWidth - _avatarSize - 4.0);",
-              "final targetX = snapLeft ? 0.0 : (screenWidth - _avatarSize).clamp(0.0, 3000.0);",
+          # 2. SuperResolution presets (assets.dart, super_resolution_type.dart, controller.dart)
+          ast = Path("lib/common/assets.dart")
+          ast_t = ast.read_text(encoding="utf-8")
+          old_ast = (
+              "  static const List<String> mpvAnime4KShaders = [\n"
+              "    'Anime4K_Clamp_Highlights.glsl',\n"
+              "    'Anime4K_Restore_CNN_VL.glsl',\n"
+              "    'Anime4K_Upscale_CNN_x2_VL.glsl',\n"
+              "    'Anime4K_AutoDownscalePre_x2.glsl',\n"
+              "    'Anime4K_AutoDownscalePre_x4.glsl',\n"
+              "    'Anime4K_Upscale_CNN_x2_M.glsl',\n"
+              "  ];\n\n"
+              "  static const mpvAnime4KShadersLite = [\n"
+              "    'Anime4K_Clamp_Highlights.glsl',\n"
+              "    'Anime4K_Restore_CNN_M.glsl',\n"
+              "    'Anime4K_Restore_CNN_S.glsl',\n"
+              "    'Anime4K_Upscale_CNN_x2_M.glsl',\n"
+              "    'Anime4K_AutoDownscalePre_x2.glsl',\n"
+              "    'Anime4K_AutoDownscalePre_x4.glsl',\n"
+              "    'Anime4K_Upscale_CNN_x2_S.glsl',\n"
+              "  ];"
+          )
+          new_ast = (
+              "  static const List<String> mpvAnime4KShaders = [\n"
+              "    'Anime4K_Clamp_Highlights.glsl',\n"
+              "    'Anime4K_Restore_CNN_M.glsl',\n"
+              "    'Anime4K_Upscale_CNN_x2_S.glsl',\n"
+              "  ];\n\n"
+              "  static const mpvAnime4KShadersLite = [\n"
+              "    'Anime4K_Clamp_Highlights.glsl',\n"
+              "    'Anime4K_Restore_CNN_S.glsl',\n"
+              "  ];"
+          )
+          assert old_ast in ast_t, "assets.dart target not found"
+          ast.write_text(ast_t.replace(old_ast, new_ast, 1), encoding="utf-8")
+
+          srt = Path("lib/models/common/super_resolution_type.dart")
+          srt_t = srt.read_text(encoding="utf-8")
+          srt_t = srt_t.replace("efficiency('效率'),", "efficiency('轻量锐化'),", 1)
+          srt_t = srt_t.replace("quality('画质'),", "quality('动漫超分'),", 1)
+          srt.write_text(srt_t, encoding="utf-8")
+
+          plc = Path("lib/plugin/pl_player/controller.dart")
+          plc_t = plc.read_text(encoding="utf-8")
+          old_sh = "    switch (type) {\n      case SuperResolutionType.disable:"
+          new_sh = (
+              "    final vh = _videoPlayerController?.state.height ?? 0;\n"
+              "    if (type != SuperResolutionType.disable && vh > 1080) {\n"
+              "      return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);\n"
+              "    }\n"
+              "    switch (type) {\n      case SuperResolutionType.disable:"
+          )
+          assert old_sh in plc_t, "pl_player setShader target not found"
+          plc.write_text(plc_t.replace(old_sh, new_sh, 1), encoding="utf-8")
+
+          # 3. SponsorBlock LRU cache (lib/http/sponsor_block.dart)
+          sb = Path("lib/http/sponsor_block.dart")
+          sb_t = sb.read_text(encoding="utf-8")
+          old_sb_cls = "abstract final class SponsorBlock {"
+          new_sb_cls = (
+              "abstract final class SponsorBlock {\n"
+              "  static final Map<String, ({DateTime time, List<SegmentItemModel> data})> _segmentCache = {};"
+          )
+          assert old_sb_cls in sb_t, "SponsorBlock class not found"
+          sb_t = sb_t.replace(old_sb_cls, new_sb_cls, 1)
+          old_get = (
+              "  static Future<LoadingState<List<SegmentItemModel>>> getSkipSegments({\n"
+              "    required String bvid,\n"
+              "    required int cid,\n"
+              "  }) async {\n"
+              "    final res = await _requestWithFallback("
+          )
+          new_get = (
+              "  static Future<LoadingState<List<SegmentItemModel>>> getSkipSegments({\n"
+              "    required String bvid,\n"
+              "    required int cid,\n"
+              "  }) async {\n"
+              "    final cacheKey = '${bvid}_$cid';\n"
+              "    final cached = _segmentCache[cacheKey];\n"
+              "    if (cached != null && DateTime.now().difference(cached.time).inMinutes < 15) {\n"
+              "      return Success(cached.data);\n"
+              "    }\n"
+              "    final res = await _requestWithFallback("
+          )
+          assert old_get in sb_t, "getSkipSegments target not found"
+          sb_t = sb_t.replace(old_get, new_get, 1)
+          old_ret = "        return Success(list.map((i) => SegmentItemModel.fromJson(i)).toList());"
+          new_ret = (
+              "        final parsed = list.map((i) => SegmentItemModel.fromJson(i)).toList();\n"
+              "        if (_segmentCache.length >= 50) _segmentCache.remove(_segmentCache.keys.first);\n"
+              "        _segmentCache[cacheKey] = (time: DateTime.now(), data: parsed);\n"
+              "        return Success(parsed);"
+          )
+          assert old_ret in sb_t, "getSkipSegments return not found"
+          sb_t = sb_t.replace(old_ret, new_ret, 1)
+          sb.write_text(sb_t, encoding="utf-8")
+
+          # 4. Hide AV number toggle
+          sk = Path("lib/utils/storage_key.dart")
+          sk_t = sk.read_text(encoding="utf-8")
+          sk_t = sk_t.replace("      foldDepth = 'foldDepth';", "      foldDepth = 'foldDepth',\n      hideAvNumber = 'hideAvNumber';", 1)
+          sk.write_text(sk_t, encoding="utf-8")
+
+          sp = Path("lib/utils/storage_pref.dart")
+          sp_t = sp.read_text(encoding="utf-8")
+          sp_t = sp_t.replace(
+              "  static bool get enableSponsorBlock =>",
+              "  static bool get hideAvNumber =>\n      _setting.get(SettingBoxKey.hideAvNumber, defaultValue: false);\n\n  static bool get enableSponsorBlock =>",
               1,
           )
-          t = t.replace(
-              "      _dx = size.width - _avatarSize - 4;\n",
-              "      _dx = (size.width - _avatarSize).clamp(0.0, 3000.0);\n",
+          sp.write_text(sp_t, encoding="utf-8")
+
+          vs = Path("lib/pages/setting/models/video_settings.dart")
+          vs_t = vs.read_text(encoding="utf-8")
+          vs_t = vs_t.replace(
+              "  const SwitchModel(\n    title: '免登录1080P',",
+              "  const SwitchModel(\n    title: '隐藏视频 AV 号',\n    subtitle: '视频详情页仅显示 BV 号，隐藏 av 号',\n    leading: Icon(Icons.visibility_off_outlined),\n    setKey: SettingBoxKey.hideAvNumber,\n    defaultVal: false,\n  ),\n  const SwitchModel(\n    title: '免登录1080P',",
               1,
           )
+          vs.write_text(vs_t, encoding="utf-8")
 
-          old_fs = (
-              "          if (isFullScreenPlayer != _wasFullScreen) {\n"
-              "            final enteringFs = isFullScreenPlayer;\n"
-              "            _wasFullScreen = enteringFs;\n"
-              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-              "              if (!mounted) return;\n"
-              "              if (enteringFs) {\n"
-              "                _portraitDy = _dy;\n"
-              "                _portraitSnappedLeft = _snappedLeft;\n"
-              "                final fsMinY = size.height * 0.18;\n"
-              "                final fsMaxY = (size.height * 0.78 - _avatarSize).clamp(fsMinY, (size.height - pad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));\n"
-              "                setState(() { _dy = _dy.clamp(fsMinY, fsMaxY); });\n"
-              "                if (!isDragging && !isExpanded) _snapToEdge(size.width, 0, screenHeight: size.height, isFullScreen: isFullScreenPlayer);\n"
-              "              } else {\n"
-              "                ctrl._peekReturnTimer?.cancel();\n"
-              "                ctrl.peekExpandedInFullscreen.value = false;\n"
-              "                if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;\n"
-              "                _snappedBottom = false;\n"
-              "                final pTargetX = _portraitSnappedLeft ? 4.0 : (size.width - _avatarSize - 4.0).clamp(4.0, 3000.0);\n"
-              "                setState(() { _dx = pTargetX; _dy = _portraitDy; _snappedLeft = _portraitSnappedLeft; });\n"
-              "              }\n"
-              "            });\n"
-              "          }"
+          ugc = Path("lib/pages/video/introduction/ugc/view.dart")
+          ugc_t = ugc.read_text(encoding="utf-8")
+          old_av = (
+              "        GestureDetector(\n"
+              "          onTap: () => Utils.copyText('av${introController.aid}'),\n"
+              "          child: Text(\n"
+              "            'av${introController.aid}',\n"
+              "            style: TextStyle(fontSize: 14, color: colorScheme.secondary),\n"
+              "          ),\n"
+              "        ),"
           )
-          new_fs = (
-              "          if (isFullScreenPlayer != _wasFullScreen) {\n"
-              "            final enteringFs = isFullScreenPlayer;\n"
-              "            _wasFullScreen = enteringFs;\n"
-              "            if (enteringFs) {\n"
-              "              _portraitDy = _dy;\n"
-              "              _portraitSnappedLeft = _snappedLeft;\n"
-              "            }\n"
-              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-              "              if (!mounted) return;\n"
-              "              _springCtrl.stop();\n"
-              "              final curSize = MediaQuery.sizeOf(context);\n"
-              "              final curPad = MediaQuery.viewPaddingOf(context);\n"
-              "              if (enteringFs) {\n"
-              "                final fsW = curSize.width > curSize.height ? curSize.width : curSize.height;\n"
-              "                final fsH = curSize.width > curSize.height ? curSize.height : curSize.width;\n"
-              "                final fsMinY = fsH * 0.18;\n"
-              "                final fsMaxY = (fsH * 0.78 - _avatarSize).clamp(fsMinY, (fsH - curPad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));\n"
-              "                setState(() { _dy = _dy.clamp(fsMinY, fsMaxY); });\n"
-              "                if (!isDragging && !isExpanded) _snapToEdge(fsW, 0, screenHeight: fsH, isFullScreen: true);\n"
-              "              } else {\n"
-              "                ctrl._peekReturnTimer?.cancel();\n"
-              "                ctrl.peekExpandedInFullscreen.value = false;\n"
-              "                if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;\n"
-              "                _snappedBottom = false;\n"
-              "                final pW = curSize.width < curSize.height ? curSize.width : curSize.height;\n"
-              "                final pH = curSize.width < curSize.height ? curSize.height : curSize.width;\n"
-              "                final pTargetX = _portraitSnappedLeft ? 0.0 : (pW - _avatarSize).clamp(0.0, 3000.0);\n"
-              "                final pMinY = curPad.top + 12.0;\n"
-              "                final pMaxY = (pH - curPad.bottom - _avatarSize - 8.0).clamp(pMinY, 3000.0);\n"
-              "                setState(() {\n"
-              "                  _dx = pTargetX;\n"
-              "                  _dy = _portraitDy.clamp(pMinY, pMaxY);\n"
-              "                  _snappedLeft = _portraitSnappedLeft;\n"
-              "                });\n"
-              "              }\n"
-              "            });\n"
-              "          }"
-          )
-          assert old_fs in t, "old_fs not found"
-          t = t.replace(old_fs, new_fs, 1)
+          new_av = "        if (!Pref.hideAvNumber)\n" + "\n".join("  " + line for line in old_av.splitlines())
+          assert old_av in ugc_t, "ugc av display not found"
+          ugc.write_text(ugc_t.replace(old_av, new_av, 1), encoding="utf-8")
 
-          old_pos = (
-              "          final maxY = isFullScreenPlayer\n"
-              "              ? (_snappedBottom\n"
-              "                  ? (size.height - _avatarSize).clamp(minY, 3000.0)\n"
-              "                  : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))\n"
-              "              : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);\n\n"
-              "          double renderY = _dy.clamp(minY, maxY);\n"
-              "          if (shouldPeek) {\n"
-              "            if (_snappedBottom) {"
+          # 5. Reply enhancements: pinned promo badge, BV preview sheet, timestamp chips
+          rg = Path("lib/pages/video/reply/widgets/reply_item_grpc.dart")
+          rg_t = rg.read_text(encoding="utf-8")
+          if "package:PiliPlus/http/video.dart" not in rg_t:
+            rg_t = rg_t.replace(
+                "import 'package:PiliPlus/utils/url_utils.dart';",
+                "import 'package:PiliPlus/http/video.dart';\nimport 'package:PiliPlus/utils/url_utils.dart';",
+                1,
+            )
+          old_top = (
+              "          if (replyControl.isUpTop) ...[\n"
+              "            const WidgetSpan(\n"
+              "              alignment: .middle,\n"
+              "              child: PBadge(\n"
+              "                text: 'TOP',\n"
+              "                size: .small,\n"
+              "                isStack: false,\n"
+              "                type: .line_primary,\n"
+              "                fontSize: 9,\n"
+              "                textScaleFactor: 1,\n"
+              "              ),\n"
+              "            ),\n"
+              "            const TextSpan(text: ' '),\n"
+              "          ],"
           )
-          new_pos = (
-              "          final effectiveSnappedBottom = isFullScreenPlayer && _snappedBottom;\n"
-              "          final maxY = isFullScreenPlayer\n"
-              "              ? (effectiveSnappedBottom\n"
-              "                  ? (size.height - _avatarSize).clamp(minY, 3000.0)\n"
-              "                  : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))\n"
-              "              : (size.height - pad.bottom - _avatarSize - 8).clamp(minY, 3000.0);\n\n"
-              "          double renderY = _dy.clamp(minY, maxY);\n"
-              "          if (shouldPeek) {\n"
-              "            if (effectiveSnappedBottom) {"
+          new_top = (
+              old_top + "\n"
+              "          if (replyControl.isUpTop && _isPromoReply(replyItem.content)) ...[\n"
+              "            const WidgetSpan(\n"
+              "              alignment: .middle,\n"
+              "              child: PBadge(\n"
+              "                text: '疑似推广',\n"
+              "                size: .small,\n"
+              "                isStack: false,\n"
+              "                type: .secondary,\n"
+              "                fontSize: 9,\n"
+              "                textScaleFactor: 1,\n"
+              "              ),\n"
+              "            ),\n"
+              "            const TextSpan(text: ' '),\n"
+              "          ],"
           )
-          assert old_pos in t, "old_pos not found"
-          t = t.replace(old_pos, new_pos, 1)
+          assert old_top in rg_t, "reply isUpTop not found"
+          rg_t = rg_t.replace(old_top, new_top, 1)
 
-          t = t.replace(
-              "mood: shouldPeek ? (_snappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value",
-              "mood: shouldPeek ? (effectiveSnappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value",
+          # Add plain BV matching and preview sheet + fix heroTag in seekTo
+          rg_t = rg_t.replace(
+              "      r'(?:\\d+[:：])?\\d+[:：]\\d+',\n      r'\\{vote:\\d+?\\}',",
+              "      r'(?:\\d+[:：])?\\d+[:：]\\d+',\n      r'bv[a-zA-Z0-9]{10}',\n      r'\\{vote:\\d+?\\}',",
               1,
           )
-          t = t.replace(
-              "flipX: shouldPeek && !_snappedBottom && _snappedLeft",
-              "flipX: shouldPeek && !effectiveSnappedBottom && _snappedLeft",
+          rg_t = rg_t.replace(
+              "                  UrlUtils.matchUrlPush(matchStr, '');",
+              "                  _showBvPreviewSheet(context, matchStr);",
               1,
           )
-          p.write_text(t, encoding="utf-8")
-          print("AI overlay peek fix applied cleanly!")
+          rg_t = rg_t.replace(
+              "                        try {\n"
+              "                          SmartDialog.showToast('跳转至：$matchStr');\n"
+              "                          Get.find<VideoDetailController>(\n"
+              "                            tag: Get.arguments['heroTag'],\n"
+              "                          ).plPlayerController.seekTo(",
+              "                        try {\n"
+              "                          final tag = getTag?.call() ?? Get.arguments?['heroTag'];\n"
+              "                          SmartDialog.showToast('跳转至：$matchStr');\n"
+              "                          Get.find<VideoDetailController>(\n"
+              "                            tag: tag,\n"
+              "                          ).plPlayerController.seekTo(",
+              1,
+          )
+          old_url_branch = "} else if (Constants.urlRegex.hasMatch(matchStr)) {"
+          new_url_branch = (
+              "} else if (RegExp(r'^bv[a-z0-9]{10}$', caseSensitive: false).hasMatch(matchStr)) {\n"
+              "          spanChildren.add(\n"
+              "            TextSpan(\n"
+              "              text: matchStr,\n"
+              "              style: TextStyle(color: colorScheme.primary),\n"
+              "              recognizer: NoDeadlineTapGestureRecognizer()\n"
+              "                ..onTap = () => _showBvPreviewSheet(context, matchStr),\n"
+              "            ),\n"
+              "          );\n"
+              "        } else if (Constants.urlRegex.hasMatch(matchStr)) {"
+          )
+          assert old_url_branch in rg_t, "urlRegex branch not found"
+          rg_t = rg_t.replace(old_url_branch, new_url_branch, 1)
+
+          # Add helper methods inside _ReplyItemGrpcState (or ReplyItemGrpc)
+          helper_anchor = "  static final _timeRegExp = RegExp(r'^(?:\\d+[:：])?\\d+[:：]\\d+$');"
+          helpers = (
+              helper_anchor + "\n"
+              "  static final _promoRe = RegExp(\n"
+              "    r'(tb\\.cn|u\\.jd\\.com|jd\\.com|yangkeduo|pinduoduo|taobao\\.com|tmall\\.com|b23\\.tv/mall|淘口令|领券|下单|好物推荐|商品链接|点击购买|小黄车|蓝链)',\n"
+              "    caseSensitive: false,\n"
+              "  );\n"
+              "  static bool _isPromoReply(Content content) {\n"
+              "    if (_promoRe.hasMatch(content.message)) return true;\n"
+              "    for (final e in content.urls.entries) {\n"
+              "      if (_promoRe.hasMatch(e.key) || _promoRe.hasMatch(e.value.title) || _promoRe.hasMatch(e.value.url)) return true;\n"
+              "    }\n"
+              "    return false;\n"
+              "  }\n"
+              "  void _showBvPreviewSheet(BuildContext context, String rawMatch) {\n"
+              "    final m = RegExp(r'bv[a-z0-9]{10}', caseSensitive: false).firstMatch(rawMatch);\n"
+              "    final bvid = m?.group(0);\n"
+              "    if (bvid == null) {\n"
+              "      UrlUtils.matchUrlPush(rawMatch, '');\n"
+              "      return;\n"
+              "    }\n"
+              "    showModalBottomSheet<void>(\n"
+              "      context: context,\n"
+              "      showDragHandle: true,\n"
+              "      builder: (ctx) => FutureBuilder(\n"
+              "        future: VideoHttp.videoIntro(bvid: bvid),\n"
+              "        builder: (_, snap) {\n"
+              "          final cs = Theme.of(ctx).colorScheme;\n"
+              "          if (snap.connectionState == ConnectionState.waiting) {\n"
+              "            return const SizedBox(height: 150, child: Center(child: CircularProgressIndicator()));\n"
+              "          }\n"
+              "          final res = snap.data;\n"
+              "          if (res is Success) {\n"
+              "            final d = res.response;\n"
+              "            return Padding(\n"
+              "              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),\n"
+              "              child: Column(\n"
+              "                mainAxisSize: MainAxisSize.min,\n"
+              "                crossAxisAlignment: CrossAxisAlignment.start,\n"
+              "                children: [\n"
+              "                  Row(\n"
+              "                    children: [\n"
+              "                      if (d.pic != null)\n"
+              "                        ClipRRect(\n"
+              "                          borderRadius: BorderRadius.circular(8),\n"
+              "                          child: CachedNetworkImage(imageUrl: ImageUtils.thumbnailUrl(d.pic!), width: 120, height: 75, fit: BoxFit.cover),\n"
+              "                        ),\n"
+              "                      const SizedBox(width: 12),\n"
+              "                      Expanded(\n"
+              "                        child: Column(\n"
+              "                          crossAxisAlignment: CrossAxisAlignment.start,\n"
+              "                          children: [\n"
+              "                            Text(d.title ?? bvid, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),\n"
+              "                            const SizedBox(height: 6),\n"
+              "                            Text('${d.owner?.name ?? ''} · $bvid', style: TextStyle(fontSize: 12, color: cs.outline)),\n"
+              "                          ],\n"
+              "                        ),\n"
+              "                      ),\n"
+              "                    ],\n"
+              "                  ),\n"
+              "                  const SizedBox(height: 14),\n"
+              "                  Row(\n"
+              "                    mainAxisAlignment: MainAxisAlignment.end,\n"
+              "                    children: [\n"
+              "                      TextButton(onPressed: () { Navigator.pop(ctx); Utils.copyText(bvid); }, child: const Text('复制 BV')),\n"
+              "                      const SizedBox(width: 8),\n"
+              "                      FilledButton(onPressed: () { Navigator.pop(ctx); UrlUtils.matchUrlPush(bvid, ''); }, child: const Text('跳转播放')),\n"
+              "                    ],\n"
+              "                  ),\n"
+              "                ],\n"
+              "              ),\n"
+              "            );\n"
+              "          }\n"
+              "          return Padding(\n"
+              "            padding: const EdgeInsets.all(20),\n"
+              "            child: Row(\n"
+              "              mainAxisAlignment: MainAxisAlignment.spaceBetween,\n"
+              "              children: [\n"
+              "                Text(bvid, style: const TextStyle(fontSize: 15)),\n"
+              "                FilledButton(onPressed: () { Navigator.pop(ctx); UrlUtils.matchUrlPush(bvid, ''); }, child: const Text('直接打开')),\n"
+              "              ],\n"
+              "            ),\n"
+              "          );\n"
+              "        },\n"
+              "      ),\n"
+              "    );\n"
+              "  }"
+          )
+          assert helper_anchor in rg_t, "_timeRegExp anchor not found"
+          rg_t = rg_t.replace(helper_anchor, helpers, 1)
+          rg.write_text(rg_t, encoding="utf-8")
+          print("All v2.4.1 updates applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -145,14 +363,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/services/ai_companion/ai_floating_overlay.dart
+          flutter analyze --no-fatal-infos lib/common/assets.dart lib/models/common/super_resolution_type.dart lib/plugin/pl_player/controller.dart lib/http/sponsor_block.dart lib/utils/storage_key.dart lib/utils/storage_pref.dart lib/pages/setting/models/video_settings.dart lib/pages/video/introduction/ugc/view.dart lib/pages/video/reply/widgets/reply_item_grpc.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/services/ai_companion/ai_floating_overlay.dart
+          git add pubspec.yaml release_notes.md lib/common/assets.dart lib/models/common/super_resolution_type.dart lib/plugin/pl_player/controller.dart lib/http/sponsor_block.dart lib/utils/storage_key.dart lib/utils/storage_pref.dart lib/pages/setting/models/video_settings.dart lib/pages/video/introduction/ugc/view.dart lib/pages/video/reply/widgets/reply_item_grpc.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Fix peek_bottom on portrait switch and default to edge-snapped peek"
+            git commit -m "Release v2.4.1: lightweight super-res, SponsorBlock cache, hide AV, reply enhancements"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
