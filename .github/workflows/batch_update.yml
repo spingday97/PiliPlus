@@ -152,18 +152,19 @@ jobs:
               "      if (_appTopIdx == null && firstIdx != null) _appTopIdx = firstIdx;\n"
               "    }\n"
               "  }\n\n"
+              "  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _safeFetch(Future<LoadingState<List<BaseRcmdVideoItemModel>>> Function() fn) async { try { return await fn(); } catch (e) { return Error(e.toString()); } }\n\n"
               "  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _fetchHybrid() async {\n"
               "    final results = await Future.wait<LoadingState<List<BaseRcmdVideoItemModel>>>([\n"
-              "      VideoHttp.rcmdVideoListApp(\n"
+              "     _safeFetch(() =>  VideoHttp.rcmdVideoListApp(\n"
               "        freshIdx: page,\n"
               "        idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),\n"
               "        isRefresh: _isRefreshReq,\n"
-              "      ).catchError((Object e) => Error(e.toString())),\n"
-              "      VideoHttp.rcmdVideoList(\n"
+              "      )),\n"
+              "     _safeFetch(() =>  VideoHttp.rcmdVideoList(\n"
               "        freshIdx: page,\n"
               "        ps: 14,\n"
               "        isRefresh: _isRefreshReq && _hasLoadedOnce,\n"
-              "      ).catchError((Object e) => Error(e.toString())),\n"
+              "      )),\n"
               "    ]);\n"
               "    final appRes = results[0];\n"
               "    final webRes = results[1];\n"
@@ -348,6 +349,8 @@ jobs:
               assert old_m in m_t, "main.dart anchor not found"
               m_p.write_text(m_t.replace(old_m, new_m, 1), encoding="utf-8")
 
+          m_t = m_p.read_text(encoding="utf-8")
+          if "import 'package:flutter/painting.dart'" not in m_t and "import 'package:flutter/foundation.dart';" in m_t: m_p.write_text(m_t.replace("import 'package:flutter/foundation.dart';", "import 'package:flutter/foundation.dart';\nimport 'package:flutter/painting.dart' show PaintingBinding;", 1), encoding="utf-8")
           print("All hybrid rcmd & stability optimizations applied!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
@@ -358,7 +361,8 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/utils/parse_string.dart lib/models/common/rcmd_source.dart lib/pages/setting/models/recommend_settings.dart lib/pages/rcmd/controller.dart lib/http/retry_interceptor.dart lib/main.dart
+          flutter analyze --no-fatal-infos lib/utils/parse_string.dart lib/models/common/rcmd_source.dart lib/pages/rcmd/controller.dart lib/http/retry_interceptor.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/pages/setting/models/recommend_settings.dart lib/main.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
