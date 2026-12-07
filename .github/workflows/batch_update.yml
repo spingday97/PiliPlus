@@ -273,8 +273,8 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/common/style.dart lib/common/widgets/video_card/video_card_v.dart lib/pages/home/view.dart lib/common/widgets/floating_navigation_bar.dart
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/pages/video/introduction/ugc/view.dart lib/main.dart
+          flutter analyze --no-fatal-infos lib/common/style.dart lib/common/widgets/video_card/video_card_v.dart lib/pages/home/view.dart 
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/pages/video/introduction/ugc/view.dart lib/main.dart lib/common/widgets/floating_navigation_bar.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
