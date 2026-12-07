@@ -29,6 +29,25 @@ abstract final class Update {
       } catch (_) {}
   }
   
+  static const List<String> _githubMirrors = [
+    '',
+    'https://gh-proxy.com/',
+    'https://ghfast.top/',
+  ];
+
+  static Future<String?> _getWithMirrors(String targetUrl) async {
+    for (final prefix in _githubMirrors) {
+      try {
+        final reqUrl = prefix.isEmpty ? targetUrl : '$prefix$targetUrl';
+        final resp = await _atomDio.get<String>(reqUrl);
+        if (resp.statusCode == 200 && (resp.data?.isNotEmpty ?? false)) {
+          return resp.data;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
   static final Dio _atomDio = Dio(
     BaseOptions(
       connectTimeout: const Duration(seconds: 12),
@@ -60,10 +79,9 @@ abstract final class Update {
     }
   } catch (_) {}
 
-  final atomResp = await dio.get<String>(
+  final xml = await _getWithMirrors(
     '${Constants.sourceCodeUrl}/releases.atom',
-  );
-  final xml = atomResp.data ?? '';
+  ) ?? '';
   final entryMatches = RegExp(r'<entry>([\s\S]*?)</entry>').allMatches(xml);
 
   String? chosenEntry;
@@ -114,10 +132,9 @@ abstract final class Update {
 
   final assets = <Map<String, String>>[];
   try {
-    final assetsResp = await dio.get<String>(
+    final html = await _getWithMirrors(
       '${Constants.sourceCodeUrl}/releases/expanded_assets/$tagName',
-    );
-    final html = assetsResp.data ?? '';
+    ) ?? '';
     final hrefRe = RegExp(r'href="([^"]*?/releases/download/[^"]+)"');
     for (final m in hrefRe.allMatches(html)) {
       final rawHref = m.group(1)!;
@@ -241,26 +258,46 @@ static Future<void> checkUpdate([bool isAuto = true]) async {
                 totalBytes = 0;
                 downloadedPath = null;
               });
-              try {
-                await Dio(
-                  BaseOptions(
-                    followRedirects: true,
-                    connectTimeout: const Duration(seconds: 15),
-                    receiveTimeout: const Duration(minutes: 10),
-                  ),
-                ).download(
-                  url,
-                  savePath,
-                  cancelToken: cancelToken,
-                  onReceiveProgress: (received, total) {
-                    if (cancelToken?.isCancelled == true) return;
-                    setState(() {
-                      receivedBytes = received;
-                      totalBytes = total;
-                      progress = total > 0 ? received / total : 0;
-                    });
-                  },
-                );
+              var downloaded = false;
+              var cancelled = false;
+              for (final prefix in _githubMirrors) {
+                final dlUrl = prefix.isEmpty ? url : '$prefix$url';
+                try {
+                  if (file.existsSync()) file.deleteSync();
+                  await Dio(
+                    BaseOptions(
+                      followRedirects: true,
+                      connectTimeout: const Duration(seconds: 12),
+                      receiveTimeout: const Duration(minutes: 10),
+                    ),
+                  ).download(
+                    dlUrl,
+                    savePath,
+                    cancelToken: cancelToken,
+                    onReceiveProgress: (received, total) {
+                      if (cancelToken?.isCancelled == true) return;
+                      setState(() {
+                        receivedBytes = received;
+                        totalBytes = total;
+                        progress = total > 0 ? received / total : 0;
+                      });
+                    },
+                  );
+                  downloaded = true;
+                  break;
+                } on DioException catch (e) {
+                  if (CancelToken.isCancel(e)) {
+                    cancelled = true;
+                    break;
+                  }
+                } catch (_) {}
+              }
+              if (cancelled) {
+                setState(() {
+                  isDownloading = false;
+                  progress = 0;
+                });
+              } else if (downloaded) {
                 setState(() {
                   isDownloading = false;
                   downloadDone = true;
@@ -268,17 +305,7 @@ static Future<void> checkUpdate([bool isAuto = true]) async {
                   downloadedPath = savePath;
                 });
                 await installDownloaded();
-              } on DioException catch (e) {
-                if (CancelToken.isCancel(e)) {
-                  setState(() {
-                    isDownloading = false;
-                    progress = 0;
-                  });
-                } else {
-                  setState(() => isDownloading = false);
-                  SmartDialog.showToast('下载失败，可改用浏览器下载');
-                }
-              } catch (_) {
+              } else {
                 setState(() => isDownloading = false);
                 SmartDialog.showToast('下载失败，可改用浏览器下载');
               }
