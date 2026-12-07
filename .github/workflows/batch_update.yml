@@ -251,6 +251,9 @@ jobs:
         with:
           flutter-version: '3.47.9'
           channel: 'stable'
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 android
       - name: Analyze Dart code
         run: |
           flutter pub get
