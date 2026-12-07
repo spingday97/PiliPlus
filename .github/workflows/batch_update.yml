@@ -20,7 +20,6 @@ jobs:
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. lib/models/home/rcmd/result.dart: handle int or String idx
           r_p = Path("lib/models/home/rcmd/result.dart")
           r_t = r_p.read_text(encoding="utf-8")
           old_idx = "    idx = parseIntOrNull(json['idx']);"
@@ -28,89 +27,24 @@ jobs:
           assert old_idx in r_t, "idx line not found"
           r_p.write_text(r_t.replace(old_idx, new_idx, 1), encoding="utf-8")
 
-          # 2. lib/pages/common/common_list_controller.dart: try/catch/finally guard for isLoading
           c_p = Path("lib/pages/common/common_list_controller.dart")
           c_t = c_p.read_text(encoding="utf-8")
-          old_q = """  @override
-  Future<void> queryData([bool isRefresh = true]) async {
-    if (isLoading || (!isRefresh && isEnd)) return;
-    isLoading = true;
-    final LoadingState<R> res = await customGetData();
-    if (res case Success(:final response)) {
-      if (!customHandleResponse(isRefresh, res)) {
-        final dataList = getDataList(response);
-        if (dataList == null || dataList.isEmpty) {
-          if (endIfNullOrEmpty) isEnd = true;
-          if (isRefresh) {
-            loadingState.value = Success(dataList);
-          } else if (hasFooter) {
-            loadingState.refresh();
-          }
-          isLoading = false;
-          return;
-        }
-        handleListResponse(dataList);
-        if (isRefresh) {
-          checkIsEnd(dataList.length);
-          loadingState.value = Success(dataList);
-        } else if (loadingState.value case Success(:final response)) {
-          response!.addAll(dataList);
-          checkIsEnd(response.length);
-          loadingState.refresh();
-        }
-      }
-      page++;
-    } else {
-      if (isRefresh && !handleError(res is Error ? res.errMsg : null)) {
-        loadingState.value = res as Error;
-      }
-    }
-    isLoading = false;
-  }"""
-          new_q = """  @override
-  Future<void> queryData([bool isRefresh = true]) async {
-    if (isLoading || (!isRefresh && isEnd)) return;
-    isLoading = true;
-    try {
-      final LoadingState<R> res = await customGetData();
-      if (res case Success(:final response)) {
-        if (!customHandleResponse(isRefresh, res)) {
-          final dataList = getDataList(response);
-          if (dataList == null || dataList.isEmpty) {
-            if (endIfNullOrEmpty) isEnd = true;
-            if (isRefresh) {
-              loadingState.value = Success(dataList);
-            } else if (hasFooter) {
-              loadingState.refresh();
-            }
-            return;
-          }
-          handleListResponse(dataList);
-          if (isRefresh) {
-            checkIsEnd(dataList.length);
-            loadingState.value = Success(dataList);
-          } else if (loadingState.value case Success(:final response)) {
-            response!.addAll(dataList);
-            checkIsEnd(response.length);
-            loadingState.refresh();
-          }
-        }
-        page++;
-      } else {
-        if (isRefresh && !handleError(res is Error ? res.errMsg : null)) {
-          loadingState.value = res as Error;
-        }
-      }
-    } catch (e) {
-      if (isRefresh && !handleError(e.toString())) {
-        loadingState.value = Error(e.toString());
-      }
-    } finally {
-      isLoading = false;
-    }
-    }"""
-          assert old_q in c_t, "queryData block not found"
-          c_p.write_text(c_t.replace(old_q, new_q, 1), encoding="utf-8")
+          old_s = "    isLoading = true;\n    final LoadingState<R> res = await customGetData();"
+          new_s = "    isLoading = true;\n    try {\n    final LoadingState<R> res = await customGetData();"
+          old_e = "    isLoading = false;\n  }"
+          new_e = (
+              "    } catch (e) {\n"
+              "      if (isRefresh && !handleError(e.toString())) {\n"
+              "        loadingState.value = Error(e.toString());\n"
+              "      }\n"
+              "    } finally {\n"
+              "      isLoading = false;\n"
+              "    }\n"
+              "  }"
+          )
+          assert old_s in c_t and old_e in c_t, "queryData anchors not found"
+          c_t = c_t.replace(old_s, new_s, 1).replace(old_e, new_e, 1)
+          c_p.write_text(c_t, encoding="utf-8")
           print("Applied App rcmd idx & isLoading fixes!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
