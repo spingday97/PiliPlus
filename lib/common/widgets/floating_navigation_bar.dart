@@ -74,13 +74,17 @@ class FloatingNavigationBar extends StatelessWidget {
         defaults.labelBehavior!;
 
     final padding = MediaQuery.viewPaddingOf(context);
-    final totalWidth = destinations.length * _kIndicatorWidth;
+    final maxWidth = MediaQuery.sizeOf(context).width - 24 - padding.horizontal;
+    final rawWidth = destinations.length * _kIndicatorWidth;
+    final totalWidth = maxWidth > 0 && rawWidth > maxWidth ? maxWidth : rawWidth;
     final innerWidth = totalWidth - 2 * _kIndicatorPaddingInt;
     final itemWidth = innerWidth / destinations.length;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final effectiveDuration = reduceMotion ? Duration.zero : animationDuration;
     final effectiveIndicatorColor =
         indicatorColor ??
-        (Pref.iosStyleUi ? colors.primary.withValues(alpha: 0.12) : navigationBarTheme.indicatorColor ??
-        defaults.indicatorColor)!;
+        navigationBarTheme.indicatorColor ??
+        defaults.indicatorColor!;
 
     final baseBg = ElevationOverlay.applySurfaceTint(
       backgroundColor ??
@@ -92,7 +96,8 @@ class FloatingNavigationBar extends StatelessWidget {
       elevation ?? navigationBarTheme.elevation ?? defaults.elevation!,
     );
 
-    final isModern = Pref.modernCardUi && !Pref.iosStyleUi; final navHeight = isModern ? 56.0 : _kNavigationHeight; return Padding(
+    final isModern = Pref.modernCardUi;
+    return Padding(
       padding: .fromLTRB(
         padding.left,
         0,
@@ -100,11 +105,13 @@ class FloatingNavigationBar extends StatelessWidget {
         bottomPadding + padding.bottom,
       ),
       child: SizedBox(
-        height: (Pref.modernCardUi && !Pref.iosStyleUi) ? 52.0 : _kNavigationHeight,
+        height: isModern ? 54.0 : _kNavigationHeight,
         width: totalWidth,
         child: DecoratedBox(
           decoration: ShapeDecoration(
-            color: Pref.iosStyleUi ? (colors.isDark ? const Color(0xFF1C1C1E).withValues(alpha: 0.90) : Colors.white.withValues(alpha: 0.90)) : (Pref.modernCardUi && !Pref.iosStyleUi) ? (colors.isDark ? const Color(0xFF1C1C1E) : Colors.white) : baseBg.withValues(alpha: 0.94),
+            color: isModern
+                ? (colors.isDark ? const Color(0xFF242936) : Colors.white)
+                : baseBg.withValues(alpha: 0.94),
             shadows: [
               BoxShadow(
                 color: colors.isDark
@@ -115,7 +122,14 @@ class FloatingNavigationBar extends StatelessWidget {
               ),
             ],
             shape: RoundedSuperellipseBorder(
-              side: Pref.iosStyleUi ? BorderSide(color: colors.isDark ? Colors.white.withValues(alpha: 0.14) : Colors.black.withValues(alpha: 0.08), width: 0.6) : (Pref.modernCardUi && !Pref.iosStyleUi) ? BorderSide(color: colors.isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08), width: 0.8) : defaults.borderSide,
+              side: isModern
+                  ? BorderSide(
+                      color: colors.isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : Colors.black.withValues(alpha: 0.08),
+                      width: 0.8,
+                    )
+                  : defaults.borderSide,
               borderRadius: _kBorderRadius,
             ),
           ),
@@ -124,14 +138,30 @@ class FloatingNavigationBar extends StatelessWidget {
             child: Stack(
               children: [
                 AnimatedPositioned(
-                  duration: animationDuration,
-                  curve: Curves.easeOutBack,
+                  duration: effectiveDuration,
+                  curve: reduceMotion ? Curves.linear : Curves.easeOutBack,
                   left: selectedIndex * itemWidth,
                   top: 0,
                   bottom: 0,
                   width: itemWidth,
                   child: DecoratedBox(
-                    decoration: ShapeDecoration(shape: indicatorShape ?? _kNavigationShape, color: (Pref.modernCardUi && !Pref.iosStyleUi) ? Colors.transparent : effectiveIndicatorColor), child: (Pref.modernCardUi && !Pref.iosStyleUi) ? Align(alignment: Alignment.bottomCenter, child: Container(width: 16, height: 3, decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(1.5)))) : null,
+                    decoration: ShapeDecoration(
+                      shape: indicatorShape ?? _kNavigationShape,
+                      color: isModern ? Colors.transparent : effectiveIndicatorColor,
+                    ),
+                    child: isModern
+                        ? Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
+                              width: 16,
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                borderRadius: BorderRadius.circular(1.5),
+                              ),
+                            ),
+                          )
+                        : null,
                   ),
                 ),
                 Row(
@@ -140,7 +170,7 @@ class FloatingNavigationBar extends StatelessWidget {
                     for (int i = 0; i < destinations.length; i++)
                       Expanded(
                         child: _SelectableAnimatedBuilder(
-                          duration: animationDuration,
+                          duration: effectiveDuration,
                           isSelected: i == selectedIndex,
                           builder: (context, animation) {
                             return _NavigationDestinationInfo(

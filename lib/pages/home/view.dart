@@ -8,7 +8,6 @@ import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
-import 'package:PiliPlus/utils/neu_style.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -42,10 +41,10 @@ class _HomePageState extends CommonPageState<HomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isModern = Pref.modernCardUi; final isIos = Pref.iosStyleUi;
+    final isModern = Pref.modernCardUi;
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
-      tabBar = isIos ? Container(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), padding: const EdgeInsets.all(3), decoration: NeuStyle.inset(isDark: Theme.of(context).brightness == Brightness.dark, radius: 14), child: TabBar(controller: _homeController.tabController, tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(), isScrollable: true, dividerColor: Colors.transparent, dividerHeight: 0, splashBorderRadius: Style.mdRadius, tabAlignment: TabAlignment.center, indicatorSize: TabBarIndicatorSize.tab, indicator: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 10, blur: 6, offset: 2), labelColor: _colorScheme.onSurface, unselectedLabelColor: _colorScheme.outline, onTap: (_) { feedBack(); if (!_homeController.tabController.indexIsChanging) { _homeController.animateToTop(); } })) : Padding(
+      tabBar = Padding(
         padding: const EdgeInsets.only(top: 4),
         child: SizedBox(
           height: 42,
@@ -120,8 +119,8 @@ unselectedLabelColor: isModern ? _colorScheme.onSurfaceVariant : null,
           ),
           const Spacer(),
           Container(
-            width: 38,
-            height: 38,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: _colorScheme.surface,
               shape: BoxShape.circle,
@@ -146,7 +145,7 @@ unselectedLabelColor: isModern ? _colorScheme.onSurfaceVariant : null,
             ),
           ),
           const SizedBox(width: 6),
-          NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: msgBadge(_mainController)) : msgBadge(_mainController),
+          msgBadge(_mainController),
           const SizedBox(width: 8),
           userAvatar(
             colorScheme: _colorScheme,
@@ -158,9 +157,9 @@ unselectedLabelColor: isModern ? _colorScheme.onSurfaceVariant : null,
       children: [
         searchBar(),
         const SizedBox(width: 4),
-        NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: msgBadge(_mainController)) : msgBadge(_mainController),
+        msgBadge(_mainController),
         const SizedBox(width: 8),
-        NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 20, blur: 8, offset: 3), child: userAvatar(colorScheme: _colorScheme, mainController: _mainController)) : userAvatar(colorScheme: _colorScheme, mainController: _mainController),
+        userAvatar(colorScheme: _colorScheme, mainController: _mainController),
       ],
     );
     if (_homeController.hideTopBar) {
@@ -204,13 +203,13 @@ unselectedLabelColor: isModern ? _colorScheme.onSurfaceVariant : null,
   }
 
   Widget searchBar() {
-    final isNeu = NeuStyle.enabled; final isDark = Theme.of(context).brightness == Brightness.dark; final borderRadius = BorderRadius.all(Radius.circular(isNeu ? 20 : 25));
+    const borderRadius = BorderRadius.all(Radius.circular(25));
     return Expanded(
-      child: Container(decoration: isNeu ? NeuStyle.inset(isDark: isDark, radius: 20) : null,
+      child: SizedBox(
         height: 44,
         child: Material(
           borderRadius: borderRadius,
-          color: isNeu ? Colors.transparent : _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
+          color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
           child: InkWell(
             borderRadius: borderRadius,
             splashColor: _colorScheme.primaryContainer.withValues(

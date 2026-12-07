@@ -307,36 +307,7 @@ class MyApp extends StatelessWidget {
       colorScheme: darkScheme,
       isDynamic: dynamicColor,
     );
-    if (Pref.iosStyleUi) {
-      light = light.copyWith(
-        splashFactory: NoSplash.splashFactory, highlightColor: const Color(0x0D000000),
-        colorScheme: light.colorScheme.copyWith(primary: Pref.colorPreset == 0 ? const Color(0xFF007AFF) : null, surface: const Color(0xFFE4EAF1), surfaceContainerLowest: const Color(0xFFE4EAF1), surfaceContainerLow: const Color(0xFFE4EAF1), surfaceContainer: const Color(0xFFD8E0EA)),
-    scaffoldBackgroundColor: const Color(0xFFE4EAF1), listTileTheme: const ListTileThemeData(tileColor: Colors.transparent),
-       cardTheme: CardThemeData(
-          color: const Color(0xFFE4EAF1),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-             
-          ),
-        ), 
-        appBarTheme: light.appBarTheme.copyWith(scrolledUnderElevation: 0, surfaceTintColor: Colors.transparent, centerTitle: true, backgroundColor: const Color(0xFFE4EAF1)),
-        dividerTheme: const DividerThemeData(color: Color(0x1A000000), thickness: 0.5, space: 0.5),
-      );
-      dark = dark.copyWith(
-      splashFactory: NoSplash.splashFactory, highlightColor: const Color(0x14FFFFFF), colorScheme: dark.colorScheme.copyWith(primary: Pref.colorPreset == 0 ? const Color(0xFF0A84FF) : null, surface: const Color(0xFF1D2129), surfaceContainerLowest: const Color(0xFF1D2129), surfaceContainerLow: const Color(0xFF1D2129), surfaceContainer: const Color(0xFF151820)), scaffoldBackgroundColor: const Color(0xFF1D2129), listTileTheme: const ListTileThemeData(tileColor: Colors.transparent),
-        cardTheme: CardThemeData(
-          color: const Color(0xFF1D2129),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-             
-          ),
-        ), 
-        appBarTheme: dark.appBarTheme.copyWith(scrolledUnderElevation: 0, surfaceTintColor: Colors.transparent, centerTitle: true, backgroundColor: const Color(0xFF1D2129)),
-        dividerTheme: const DividerThemeData(color: Color(0x1FFFFFFF), thickness: 0.5, space: 0.5),
-      );
-    } else if (Pref.modernCardUi || Pref.colorPreset > 0) {
+    if (Pref.modernCardUi || Pref.colorPreset > 0) {
       light = light.copyWith(
         scaffoldBackgroundColor: switch (Pref.colorPreset) { 2 => const Color(0xFFFAF6F7), 3 => const Color(0xFFF4F7F5), 5 => const Color(0xFFF6F5FC), 6 => const Color(0xFFFAF7F2), 7 => const Color(0xFFF4F7FA), 8 => const Color(0xFFFAF5F6), 0 => const Color(0xFFF6F7FA), _ => const Color(0xFFF6F7FA) },
         cardTheme: CardThemeData(
@@ -383,7 +354,7 @@ class MyApp extends StatelessWidget {
       supportedLocales: const [Locale("zh", "CN"), Locale("en", "US")],
       initialRoute: '/',
       getPages: Routes.getPages,
-      defaultTransition: (Pref.iosStyleUi || Pref.modernCardUi) && Pref.pageTransition == Transition.native ? Transition.cupertino : Pref.pageTransition,
+      defaultTransition: Pref.modernCardUi && Pref.pageTransition == Transition.native ? Transition.cupertino : Pref.pageTransition,
       builder: FlutterSmartDialog.init(
         toastBuilder: CustomToast.new,
         loadingBuilder: LoadingWidget.new,

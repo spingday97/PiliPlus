@@ -13,7 +13,6 @@ import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/dimension_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
-import 'package:PiliPlus/utils/neu_style.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -130,13 +129,13 @@ class VideoCardV extends StatelessWidget {
             ),
        );
           return Stack(clipBehavior: Clip.none, children: [
-            NeuStyle.enabled ? Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 18, blur: 10, offset: 4), clipBehavior: Clip.antiAlias, child: Padding(padding: const EdgeInsets.all(6), child: inkWell)) : Card(child: inkWell),
+            Card(child: inkWell),
         if (videoItem.goto == 'av')
           Positioned(
-            right: -5,
-            bottom: -2,
-            width: 29,
-            height: 29,
+            right: -6,
+            bottom: -4,
+            width: 40,
+            height: 40,
             child: VideoPopupMenu(
               iconSize: 17,
               videoItem: videoItem,
@@ -173,7 +172,7 @@ class VideoCardV extends StatelessWidget {
                     isStack: false,
                     size: .small,
                     type: .line_primary,
-                    fontSize: 9,
+                    fontSize: 11,
                   ),
                 if (videoItem.rcmdReason != null)
                   PBadge(
@@ -188,7 +187,7 @@ class VideoCardV extends StatelessWidget {
                     isStack: false,
                     size: .small,
                     type: .line_primary,
-                    fontSize: 9,
+                    fontSize: 11,
                   ),
                 if (videoItem.isFollowed)
                   const PBadge(
@@ -207,7 +206,7 @@ class VideoCardV extends StatelessWidget {
                     style: TextStyle(
                       height: 1.5,
                       fontSize: theme.textTheme.labelMedium!.fontSize,
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -244,7 +243,7 @@ class VideoCardV extends StatelessWidget {
             TextSpan(
               style: TextStyle(
                 fontSize: theme.textTheme.labelSmall!.fontSize,
-                color: theme.colorScheme.outline.withValues(alpha: 0.8),
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.88),
               ),
               text: DateFormatUtils.dateFormat(
                 videoItem.pubdate,
