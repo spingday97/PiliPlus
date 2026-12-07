@@ -1,4 +1,4 @@
-name: Batch Fix App Rcmd
+name: Batch Hybrid Rcmd & Optimizations
 on:
   workflow_dispatch:
   push:
@@ -15,37 +15,340 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fix App rcmd idx parsing and isLoading guard
+      - name: Apply hybrid rcmd and stability optimizations
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          r_p = Path("lib/models/home/rcmd/result.dart")
-          r_t = r_p.read_text(encoding="utf-8")
-          old_idx = "    idx = parseIntOrNull(json['idx']);"
-          new_idx = "    idx = json['idx'] is int ? json['idx'] as int : parseIntOrNull(json['idx']?.toString());"
-          assert old_idx in r_t, "idx line not found"
-          r_p.write_text(r_t.replace(old_idx, new_idx, 1), encoding="utf-8")
-
-          c_p = Path("lib/pages/common/common_list_controller.dart")
-          c_t = c_p.read_text(encoding="utf-8")
-          old_s = "    isLoading = true;\n    final LoadingState<R> res = await customGetData();"
-          new_s = "    isLoading = true;\n    try {\n    final LoadingState<R> res = await customGetData();"
-          old_e = "    isLoading = false;\n  }"
-          new_e = (
-              "    } catch (e) {\n"
-              "      if (isRefresh && !handleError(e.toString())) {\n"
-              "        loadingState.value = Error(e.toString());\n"
-              "      }\n"
-              "    } finally {\n"
-              "      isLoading = false;\n"
-              "    }\n"
-              "  }"
+          # 1. lib/utils/parse_string.dart: accept Object? (int/num/String)
+          ps_p = Path("lib/utils/parse_string.dart")
+          ps_p.write_text(
+              "@pragma('vm:prefer-inline')\n"
+              "String? nonNullOrEmptyString(String? value) {\n"
+              "  if (value == null || value.isEmpty) return null;\n"
+              "  return value;\n"
+              "}\n\n"
+              "@pragma('vm:prefer-inline')\n"
+              "int? parseIntOrNull(Object? value) {\n"
+              "  if (value == null) return null;\n"
+              "  if (value is int) return value;\n"
+              "  if (value is num) return value.toInt();\n"
+              "  return int.tryParse(value.toString());\n"
+              "}\n",
+              encoding="utf-8",
           )
-          assert old_s in c_t and old_e in c_t, "queryData anchors not found"
-          c_t = c_t.replace(old_s, new_s, 1).replace(old_e, new_e, 1)
-          c_p.write_text(c_t, encoding="utf-8")
-          print("Applied App rcmd idx & isLoading fixes!")
+
+          # 2. lib/models/common/rcmd_source.dart: add hybrid option at end
+          rs_p = Path("lib/models/common/rcmd_source.dart")
+          rs_t = rs_p.read_text(encoding="utf-8")
+          if "hybrid(" not in rs_t:
+              old_rs = "  desktop('桌面端 / PC'),\n"
+              new_rs = "  desktop('桌面端 / PC'),\n  hybrid('App + Web 混合'),\n"
+              assert old_rs in rs_t, "desktop enum entry not found"
+              rs_p.write_text(rs_t.replace(old_rs, new_rs, 1), encoding="utf-8")
+
+          # 3. lib/pages/setting/models/recommend_settings.dart: subtitle & cursor reset
+          set_p = Path("lib/pages/setting/models/recommend_settings.dart")
+          set_t = set_p.read_text(encoding="utf-8")
+          old_sub = "        if (type == .desktop) {"
+          new_sub = (
+              "        if (type == .hybrid) {\n"
+              "          return const Text(\n"
+              "            '并行拉取 App 端与 Web 端推荐并 1:1 穿插去重，单边异常时自动降级',\n"
+              "          );\n"
+              "        }\n"
+              "        if (type == .desktop) {"
+          )
+          if "type == .hybrid" not in set_t:
+              assert old_sub in set_t, "subtitleBuilder anchor not found"
+              set_t = set_t.replace(old_sub, new_sub, 1)
+          old_sw = "      ..lastRefreshAt = null\n"
+          new_sw = "      ..lastRefreshAt = null\n      ..resetCursors()\n"
+          if "..resetCursors()" not in set_t:
+              assert old_sw in set_t, "switchRcmdSource anchor not found"
+              set_t = set_t.replace(old_sw, new_sw, 1)
+          set_p.write_text(set_t, encoding="utf-8")
+
+          # 4. lib/pages/rcmd/controller.dart: hybrid feed + sparse-page auto top-up
+          Path("lib/pages/rcmd/controller.dart").write_text(
+              "import 'package:PiliPlus/http/loading_state.dart';\n"
+              "import 'package:PiliPlus/http/video.dart';\n"
+              "import 'package:PiliPlus/models/common/rcmd_source.dart';\n"
+              "import 'package:PiliPlus/models/home/rcmd/result.dart';\n"
+              "import 'package:PiliPlus/models/model_rec_video_item.dart';\n"
+              "import 'package:PiliPlus/pages/common/common_controller.dart' show RefreshImplMixin;\n"
+              "import 'package:PiliPlus/pages/common/common_list_controller.dart';\n"
+              "import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';\n"
+              "import 'package:PiliPlus/utils/storage_pref.dart';\n"
+              "import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';\n\n"
+              "class RcmdController\n"
+              "    extends\n"
+              "        CommonListController<\n"
+              "          List<BaseRcmdVideoItemModel>,\n"
+              "          BaseRcmdVideoItemModel\n"
+              "        > with RefreshImplMixin {\n"
+              "  late bool enableSaveLastData;\n"
+              "  late RcmdSource rcmdSource;\n"
+              "  int? lastRefreshAt;\n"
+              "  late bool savedRcmdTip;\n"
+              "  int? _appTopIdx;\n"
+              "  int? _appBottomIdx;\n"
+              "  bool _isRefreshReq = true;\n"
+              "  bool _hasLoadedOnce = false;\n"
+              "  int _emptyRetryCount = 0;\n\n"
+              "  @override\n"
+              "  bool get endIfNullOrEmpty => false;\n\n"
+              "  void resetCursors() {\n"
+              "    _appTopIdx = null;\n"
+              "    _appBottomIdx = null;\n"
+              "    _hasLoadedOnce = false;\n"
+              "    _emptyRetryCount = 0;\n"
+              "  }\n\n"
+              "  @override\n"
+              "  void onInit() {\n"
+              "    super.onInit();\n"
+              "    rcmdSource = Pref.rcmdSource;\n"
+              "    page = 0;\n"
+              "    enableSaveLastData = Pref.enableSaveLastData;\n"
+              "    savedRcmdTip = Pref.savedRcmdTip;\n"
+              "    queryData();\n"
+              "  }\n\n"
+              "  String _itemKey(BaseRcmdVideoItemModel item) {\n"
+              "    if (item.aid != null && item.aid! > 0) return 'a_${item.aid}';\n"
+              "    if (item.bvid != null && item.bvid!.isNotEmpty) return 'b_${item.bvid}';\n"
+              "    return 't_${item.title}_${item.owner.mid}';\n"
+              "  }\n\n"
+              "  List<BaseRcmdVideoItemModel> _dedup(\n"
+              "    List<BaseRcmdVideoItemModel> items, {\n"
+              "    Set<String>? seen,\n"
+              "  }) {\n"
+              "    final keys = seen ?? <String>{};\n"
+              "    final out = <BaseRcmdVideoItemModel>[];\n"
+              "    for (final item in items) {\n"
+              "      if (keys.add(_itemKey(item))) {\n"
+              "        out.add(item);\n"
+              "      }\n"
+              "    }\n"
+              "    return out;\n"
+              "  }\n\n"
+              "  void _updateAppIdx(List<BaseRcmdVideoItemModel> items, bool isRefresh) {\n"
+              "    if ((rcmdSource != RcmdSource.app && rcmdSource != RcmdSource.hybrid) ||\n"
+              "        items.isEmpty) {\n"
+              "      return;\n"
+              "    }\n"
+              "    int? firstIdx;\n"
+              "    int? lastIdx;\n"
+              "    for (final item in items) {\n"
+              "      if (item is RcmdVideoItemAppModel && item.idx != null && item.idx! > 0) {\n"
+              "        firstIdx ??= item.idx;\n"
+              "        lastIdx = item.idx;\n"
+              "      }\n"
+              "    }\n"
+              "    if (isRefresh) {\n"
+              "      if (firstIdx != null) _appTopIdx = firstIdx;\n"
+              "      if (_appBottomIdx == null && lastIdx != null) _appBottomIdx = lastIdx;\n"
+              "    } else {\n"
+              "      if (lastIdx != null) _appBottomIdx = lastIdx;\n"
+              "      if (_appTopIdx == null && firstIdx != null) _appTopIdx = firstIdx;\n"
+              "    }\n"
+              "  }\n\n"
+              "  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _fetchHybrid() async {\n"
+              "    final results = await Future.wait<LoadingState<List<BaseRcmdVideoItemModel>>>([\n"
+              "      VideoHttp.rcmdVideoListApp(\n"
+              "        freshIdx: page,\n"
+              "        idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),\n"
+              "        isRefresh: _isRefreshReq,\n"
+              "      ).catchError((Object e) => Error(e.toString())),\n"
+              "      VideoHttp.rcmdVideoList(\n"
+              "        freshIdx: page,\n"
+              "        ps: 14,\n"
+              "        isRefresh: _isRefreshReq && _hasLoadedOnce,\n"
+              "      ).catchError((Object e) => Error(e.toString())),\n"
+              "    ]);\n"
+              "    final appRes = results[0];\n"
+              "    final webRes = results[1];\n"
+              "    final appList = appRes is Success<List<BaseRcmdVideoItemModel>> ? appRes.response : const <BaseRcmdVideoItemModel>[];\n"
+              "    final webList = webRes is Success<List<BaseRcmdVideoItemModel>> ? webRes.response : const <BaseRcmdVideoItemModel>[];\n"
+              "    if (appRes is! Success && webRes is! Success) {\n"
+              "      return appRes;\n"
+              "    }\n"
+              "    final merged = <BaseRcmdVideoItemModel>[];\n"
+              "    final seen = <String>{};\n"
+              "    final maxLen = appList.length > webList.length ? appList.length : webList.length;\n"
+              "    for (int i = 0; i < maxLen; i++) {\n"
+              "      if (i < appList.length && seen.add(_itemKey(appList[i]))) {\n"
+              "        merged.add(appList[i]);\n"
+              "      }\n"
+              "      if (i < webList.length && seen.add(_itemKey(webList[i]))) {\n"
+              "        merged.add(webList[i]);\n"
+              "      }\n"
+              "    }\n"
+              "    return Success(merged);\n"
+              "  }\n\n"
+              "  @override\n"
+              "  Future<LoadingState<List<BaseRcmdVideoItemModel>>> customGetData() {\n"
+              "    return switch (rcmdSource) {\n"
+              "      RcmdSource.app => VideoHttp.rcmdVideoListApp(\n"
+              "        freshIdx: page,\n"
+              "        idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),\n"
+              "        isRefresh: _isRefreshReq,\n"
+              "      ),\n"
+              "      RcmdSource.web => VideoHttp.rcmdVideoList(\n"
+              "        freshIdx: page,\n"
+              "        ps: 20,\n"
+              "        isRefresh: _isRefreshReq && _hasLoadedOnce,\n"
+              "      ),\n"
+              "      RcmdSource.desktop => VideoHttp.rcmdVideoList(\n"
+              "        freshIdx: page,\n"
+              "        ps: 30,\n"
+              "        desktop: true,\n"
+              "        isRefresh: _isRefreshReq && _hasLoadedOnce,\n"
+              "      ),\n"
+              "      RcmdSource.hybrid => _fetchHybrid(),\n"
+              "    };\n"
+              "  }\n\n"
+              "  @override\n"
+              "  Future<void> queryData([bool isRefresh = true]) async {\n"
+              "    _isRefreshReq = isRefresh;\n"
+              "    await super.queryData(isRefresh);\n"
+              "    if (loadingState.value case Success(:final response) when response != null && response.isNotEmpty) {\n"
+              "      _hasLoadedOnce = true;\n"
+              "    }\n"
+              "  }\n\n"
+              "  @override\n"
+              "  bool customHandleResponse(\n"
+              "    bool isRefresh,\n"
+              "    Success<List<BaseRcmdVideoItemModel>> response,\n"
+              "  ) {\n"
+              "    final raw = response.response;\n"
+              "    _updateAppIdx(raw, isRefresh);\n"
+              "    if (raw.isEmpty) {\n"
+              "      if (_emptyRetryCount < 2) {\n"
+              "        _emptyRetryCount++;\n"
+              "        Future.microtask(() {\n"
+              "          if (!isClosed) queryData(isRefresh);\n"
+              "        });\n"
+              "        return true;\n"
+              "      }\n"
+              "      _emptyRetryCount = 0;\n"
+              "      return false;\n"
+              "    }\n"
+              "    if (isRefresh) {\n"
+              "      final seen = <String>{};\n"
+              "      final deduped = _dedup(raw, seen: seen);\n"
+              "      final freshCount = deduped.length;\n"
+              "      if (enableSaveLastData && loadingState.value.isSuccess) {\n"
+              "        final currentList = loadingState.value.data;\n"
+              "        if (currentList != null && currentList.isNotEmpty) {\n"
+              "          final kept = <BaseRcmdVideoItemModel>[];\n"
+              "          for (final old in currentList) {\n"
+              "            if (seen.add(_itemKey(old))) {\n"
+              "              kept.add(old);\n"
+              "            }\n"
+              "          }\n"
+              "          if (savedRcmdTip) {\n"
+              "            lastRefreshAt = deduped.length;\n"
+              "          }\n"
+              "          if (kept.length > 200) {\n"
+              "            deduped.addAll(kept.take(50));\n"
+              "          } else {\n"
+              "            deduped.addAll(kept);\n"
+              "          }\n"
+              "        }\n"
+              "      }\n"
+              "      loadingState.value = Success(deduped);\n"
+              "      if (freshCount < 6 && _emptyRetryCount < 1) {\n"
+              "        _emptyRetryCount++;\n"
+              "        Future.microtask(() {\n"
+              "          if (!isClosed) queryData(false);\n"
+              "        });\n"
+              "      } else {\n"
+              "        _emptyRetryCount = 0;\n"
+              "      }\n"
+              "      return true;\n"
+              "    } else if (loadingState.value case Success(:final response)) {\n"
+              "      final existing = response ?? <BaseRcmdVideoItemModel>[];\n"
+              "      final seen = existing.map(_itemKey).toSet();\n"
+              "      final appended = _dedup(raw, seen: seen);\n"
+              "      if (appended.isNotEmpty) {\n"
+              "        existing.addAll(appended);\n"
+              "        loadingState.refresh();\n"
+              "      }\n"
+              "      if (appended.length < 6 && _emptyRetryCount < 1) {\n"
+              "        _emptyRetryCount++;\n"
+              "        Future.microtask(() {\n"
+              "          if (!isClosed) queryData(false);\n"
+              "        });\n"
+              "      } else {\n"
+              "        _emptyRetryCount = 0;\n"
+              "      }\n"
+              "      return true;\n"
+              "    }\n"
+              "    _emptyRetryCount = 0;\n"
+              "    return false;\n"
+              "  }\n\n"
+              "  @override\n"
+              "  Future<void> onRefresh() {\n"
+              "    page = 0;\n"
+              "    isEnd = false;\n"
+              "    _emptyRetryCount = 0;\n"
+              "    return queryData();\n"
+              "  }\n\n"
+              "  @override\n"
+              "  bool handleError(String? errMsg) {\n"
+              "    final hasData =\n"
+              "        loadingState.value.isSuccess && (loadingState.value.data?.isNotEmpty ?? false);\n"
+              "    if (enableSaveLastData && hasData) {\n"
+              "      SmartDialog.showToast(errMsg ?? '刷新失败，已保留当前推荐');\n"
+              "      return true;\n"
+              "    }\n"
+              "    return false;\n"
+              "  }\n"
+              "  void toTopAndRefresh() {\n"
+              "    scrollController.jumpToTop();\n"
+              "    showRefresh();\n"
+              "  }\n"
+              "}\n",
+              encoding="utf-8",
+          )
+
+          # 5. lib/http/retry_interceptor.dart: allow idempotent GET receiveTimeout retry
+          ri_p = Path("lib/http/retry_interceptor.dart")
+          ri_t = ri_p.read_text(encoding="utf-8")
+          old_ri = (
+              "        case DioExceptionType.sendTimeout:\n"
+              "        case DioExceptionType.unknown:\n"
+              "          if ((err.requestOptions.extra['_rt'] ??= 0) < _count &&"
+          )
+          new_ri = (
+              "        case DioExceptionType.sendTimeout:\n"
+              "        case DioExceptionType.receiveTimeout:\n"
+              "        case DioExceptionType.unknown:\n"
+              "          if ((err.type != DioExceptionType.receiveTimeout ||\n"
+              "                  err.requestOptions.method.toUpperCase() == 'GET') &&\n"
+              "              (err.requestOptions.extra['_rt'] ??= 0) < _count &&"
+          )
+          if "DioExceptionType.receiveTimeout" not in ri_t:
+              assert old_ri in ri_t, "retry_interceptor anchor not found"
+              ri_p.write_text(ri_t.replace(old_ri, new_ri, 1), encoding="utf-8")
+
+          # 6. lib/main.dart: cap imageCache memory on mobile for smoother 2K scrolling
+          m_p = Path("lib/main.dart")
+          m_t = m_p.read_text(encoding="utf-8")
+          old_m = "  ScaledWidgetsFlutterBinding.ensureInitialized();\n"
+          new_m = (
+              "  ScaledWidgetsFlutterBinding.ensureInitialized();\n"
+              "  if (PlatformUtils.isMobile) {\n"
+              "    PaintingBinding.instance.imageCache\n"
+              "      ..maximumSize = 250\n"
+              "      ..maximumSizeBytes = 120 << 20;\n"
+              "  }\n"
+          )
+          if "maximumSizeBytes = 120 << 20" not in m_t:
+              assert old_m in m_t, "main.dart anchor not found"
+              m_p.write_text(m_t.replace(old_m, new_m, 1), encoding="utf-8")
+
+          print("All hybrid rcmd & stability optimizations applied!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -55,14 +358,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/models/home/rcmd/result.dart lib/pages/common/common_list_controller.dart
+          flutter analyze --no-fatal-infos lib/utils/parse_string.dart lib/models/common/rcmd_source.dart lib/pages/setting/models/recommend_settings.dart lib/pages/rcmd/controller.dart lib/http/retry_interceptor.dart lib/main.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/models/home/rcmd/result.dart lib/pages/common/common_list_controller.dart
+          git add lib/utils/parse_string.dart lib/models/common/rcmd_source.dart lib/pages/setting/models/recommend_settings.dart lib/pages/rcmd/controller.dart lib/http/retry_interceptor.dart lib/main.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Fix App rcmd idx int parsing and guard CommonListController isLoading"
+            git commit -m "Add App+Web hybrid rcmd source, sparse-page top-up, GET timeout retry, and imageCache tuning"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
