@@ -184,6 +184,12 @@ jobs:
                 "import 'package:PiliPlus/http/video.dart';\nimport 'package:PiliPlus/utils/url_utils.dart';",
                 1,
             )
+          if "package:PiliPlus/models_new/video/video_detail/data.dart" not in rg_t:
+            rg_t = rg_t.replace(
+              "import 'package:PiliPlus/http/video.dart';",
+              "import 'package:PiliPlus/http/video.dart';\nimport 'package:PiliPlus/models_new/video/video_detail/data.dart';",
+              1,
+            )  
           old_top = (
               "          if (replyControl.isUpTop) ...[\n"
               "            const WidgetSpan(\n"
@@ -286,7 +292,7 @@ jobs:
               "    showModalBottomSheet<void>(\n"
               "      context: context,\n"
               "      showDragHandle: true,\n"
-              "      builder: (ctx) => FutureBuilder(\n"
+              "      builder: (ctx) => FutureBuilder<LoadingState<VideoDetailData>>(\n"
               "        future: VideoHttp.videoIntro(bvid: bvid),\n"
               "        builder: (_, snap) {\n"
               "          final cs = Theme.of(ctx).colorScheme;\n"
@@ -294,8 +300,8 @@ jobs:
               "            return const SizedBox(height: 150, child: Center(child: CircularProgressIndicator()));\n"
               "          }\n"
               "          final res = snap.data;\n"
-              "          if (res is Success) {\n"
-              "            final d = res.response;\n"
+              "          if (res case Success(:final response)) {\n"
+              "            final d = response;\n"
               "            return Padding(\n"
               "              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),\n"
               "              child: Column(\n"
