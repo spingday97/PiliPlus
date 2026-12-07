@@ -1,4 +1,4 @@
-name: Batch Update Mirror Fallback
+name: Batch Update Home Rcmd
 on:
   workflow_dispatch:
   push:
@@ -15,167 +15,275 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Add GitHub mirror fallback to lib/utils/update.dart
+      - name: Optimize home recommendation feed
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          p = Path("lib/utils/update.dart")
-          t = p.read_text(encoding="utf-8")
+          # 1. lib/models/home/rcmd/result.dart: parse idx cursor
+          r_p = Path("lib/models/home/rcmd/result.dart")
+          r_t = r_p.read_text(encoding="utf-8")
+          if "int? idx;" not in r_t:
+              r_t = r_t.replace(
+                  "  int? get id => aid;\n",
+                  "  int? get id => aid;\n  int? idx;\n",
+                  1,
+              )
+              r_t = r_t.replace(
+                  "    desc = json['desc'];\n",
+                  "    desc = json['desc'];\n    idx = parseIntOrNull(json['idx']);\n",
+                  1,
+              )
+              r_p.write_text(r_t, encoding="utf-8")
 
-          old_dio = "  static final Dio _atomDio = Dio("
-          new_dio = (
-              "  static const List<String> _githubMirrors = [\n"
-              "    '',\n"
-              "    'https://gh-proxy.com/',\n"
-              "    'https://ghfast.top/',\n"
-              "  ];\n\n"
-              "  static Future<String?> _getWithMirrors(String targetUrl) async {\n"
-              "    for (final prefix in _githubMirrors) {\n"
-              "      try {\n"
-              "        final reqUrl = prefix.isEmpty ? targetUrl : '$prefix$targetUrl';\n"
-              "        final resp = await _atomDio.get<String>(reqUrl);\n"
-              "        if (resp.statusCode == 200 && (resp.data?.isNotEmpty ?? false)) {\n"
-              "          return resp.data;\n"
-              "        }\n"
-              "      } catch (_) {}\n"
-              "    }\n"
-              "    return null;\n"
+          # 2. lib/http/video.dart: desktop fresh_type (0/3/4) + app real idx cursor
+          v_p = Path("lib/http/video.dart")
+          v_t = v_p.read_text(encoding="utf-8")
+          old_web_sig = (
+              "  static Future<LoadingState<List<RcmdVideoItemModel>>> rcmdVideoList({\n"
+              "    required int ps,\n"
+              "    required int freshIdx,\n"
+              "    bool desktop = false,\n"
+              "  }) async {"
+          )
+          new_web_sig = (
+              "  static Future<LoadingState<List<RcmdVideoItemModel>>> rcmdVideoList({\n"
+              "    required int ps,\n"
+              "    required int freshIdx,\n"
+              "    bool desktop = false,\n"
+              "    bool isRefresh = false,\n"
+              "  }) async {"
+          )
+          assert old_web_sig in v_t, "rcmdVideoList sig not found"
+          v_t = v_t.replace(old_web_sig, new_web_sig, 1)
+          v_t = v_t.replace(
+              "        'fresh_type': freshIdx == 0 ? 0 : 4,",
+              "        'fresh_type': freshIdx == 0 ? (isRefresh ? 3 : 0) : 4,",
+              1,
+          )
+
+          old_app_sig = (
+              "  static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({\n"
+              "    required int freshIdx,\n"
+              "  }) async {\n"
+              "    final fp = _stableAppFp();\n"
+              "    final params = <String, Object>{\n"
+              "      'idx': freshIdx,\n"
+              "      'pull': freshIdx == 0 ? 'true' : 'false',\n"
+              "      'column': 2,\n"
+              "      'flush': freshIdx == 0 ? 5 : 8,"
+          )
+          new_app_sig = (
+              "  static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({\n"
+              "    required int freshIdx,\n"
+              "    int? idx,\n"
+              "    bool isRefresh = true,\n"
+              "  }) async {\n"
+              "    final fp = _stableAppFp();\n"
+              "    final params = <String, Object>{\n"
+              "      'idx': idx ?? freshIdx,\n"
+              "      'pull': isRefresh ? 'true' : 'false',\n"
+              "      'column': 2,\n"
+              "      'flush': isRefresh ? 5 : 8,"
+          )
+          assert old_app_sig in v_t, "rcmdVideoListApp sig not found"
+          v_t = v_t.replace(old_app_sig, new_app_sig, 1)
+          v_p.write_text(v_t, encoding="utf-8")
+
+          # 3. lib/pages/rcmd/controller.dart: real cursor, dedup, error fix, empty-page auto retry
+          Path("lib/pages/rcmd/controller.dart").write_text(
+              "import 'package:PiliPlus/http/loading_state.dart';\n"
+              "import 'package:PiliPlus/http/video.dart';\n"
+              "import 'package:PiliPlus/models/common/rcmd_source.dart';\n"
+              "import 'package:PiliPlus/models/home/rcmd/result.dart';\n"
+              "import 'package:PiliPlus/models/model_rec_video_item.dart';\n"
+              "import 'package:PiliPlus/pages/common/common_list_controller.dart';\n"
+              "import 'package:PiliPlus/utils/storage_pref.dart';\n"
+              "import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';\n\n"
+              "class RcmdController\n"
+              "    extends\n"
+              "        CommonListController<\n"
+              "          List<BaseRcmdVideoItemModel>,\n"
+              "          BaseRcmdVideoItemModel\n"
+              "        > {\n"
+              "  late bool enableSaveLastData;\n"
+              "  late RcmdSource rcmdSource;\n"
+              "  int? lastRefreshAt;\n"
+              "  late bool savedRcmdTip;\n"
+              "  int? _appTopIdx;\n"
+              "  int? _appBottomIdx;\n"
+              "  bool _isRefreshReq = true;\n"
+              "  bool _hasLoadedOnce = false;\n"
+              "  int _emptyRetryCount = 0;\n\n"
+              "  @override\n"
+              "  bool get endIfNullOrEmpty => false;\n\n"
+              "  @override\n"
+              "  void onInit() {\n"
+              "    super.onInit();\n"
+              "    rcmdSource = Pref.rcmdSource;\n"
+              "    page = 0;\n"
+              "    enableSaveLastData = Pref.enableSaveLastData;\n"
+              "    savedRcmdTip = Pref.savedRcmdTip;\n"
+              "    queryData();\n"
               "  }\n\n"
-              "  static final Dio _atomDio = Dio("
+              "  String _itemKey(BaseRcmdVideoItemModel item) {\n"
+              "    if (item.aid != null && item.aid! > 0) return 'a_${item.aid}';\n"
+              "    if (item.bvid != null && item.bvid!.isNotEmpty) return 'b_${item.bvid}';\n"
+              "    return 't_${item.title}_${item.owner.mid}';\n"
+              "  }\n\n"
+              "  List<BaseRcmdVideoItemModel> _dedup(\n"
+              "    List<BaseRcmdVideoItemModel> items, {\n"
+              "    Set<String>? seen,\n"
+              "  }) {\n"
+              "    final keys = seen ?? <String>{};\n"
+              "    final out = <BaseRcmdVideoItemModel>[];\n"
+              "    for (final item in items) {\n"
+              "      if (keys.add(_itemKey(item))) {\n"
+              "        out.add(item);\n"
+              "      }\n"
+              "    }\n"
+              "    return out;\n"
+              "  }\n\n"
+              "  void _updateAppIdx(List<BaseRcmdVideoItemModel> items, bool isRefresh) {\n"
+              "    if (rcmdSource != RcmdSource.app || items.isEmpty) return;\n"
+              "    int? firstIdx;\n"
+              "    int? lastIdx;\n"
+              "    for (final item in items) {\n"
+              "      if (item is RcmdVideoItemAppModel && item.idx != null && item.idx! > 0) {\n"
+              "        firstIdx ??= item.idx;\n"
+              "        lastIdx = item.idx;\n"
+              "      }\n"
+              "    }\n"
+              "    if (isRefresh) {\n"
+              "      if (firstIdx != null) _appTopIdx = firstIdx;\n"
+              "      if (_appBottomIdx == null && lastIdx != null) _appBottomIdx = lastIdx;\n"
+              "    } else {\n"
+              "      if (lastIdx != null) _appBottomIdx = lastIdx;\n"
+              "      if (_appTopIdx == null && firstIdx != null) _appTopIdx = firstIdx;\n"
+              "    }\n"
+              "  }\n\n"
+              "  @override\n"
+              "  Future<LoadingState<List<BaseRcmdVideoItemModel>>> customGetData() {\n"
+              "    return switch (rcmdSource) {\n"
+              "      RcmdSource.app => VideoHttp.rcmdVideoListApp(\n"
+              "        freshIdx: page,\n"
+              "        idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),\n"
+              "        isRefresh: _isRefreshReq,\n"
+              "      ),\n"
+              "      RcmdSource.web => VideoHttp.rcmdVideoList(\n"
+              "        freshIdx: page,\n"
+              "        ps: 20,\n"
+              "        isRefresh: _isRefreshReq && _hasLoadedOnce,\n"
+              "      ),\n"
+              "      RcmdSource.desktop => VideoHttp.rcmdVideoList(\n"
+              "        freshIdx: page,\n"
+              "        ps: 30,\n"
+              "        desktop: true,\n"
+              "        isRefresh: _isRefreshReq && _hasLoadedOnce,\n"
+              "      ),\n"
+              "    };\n"
+              "  }\n\n"
+              "  @override\n"
+              "  Future<void> queryData([bool isRefresh = true]) async {\n"
+              "    _isRefreshReq = isRefresh;\n"
+              "    await super.queryData(isRefresh);\n"
+              "    if (loadingState.value case Success(:final response) when response != null && response.isNotEmpty) {\n"
+              "      _hasLoadedOnce = true;\n"
+              "    }\n"
+              "  }\n\n"
+              "  @override\n"
+              "  bool customHandleResponse(\n"
+              "    bool isRefresh,\n"
+              "    Success<List<BaseRcmdVideoItemModel>> response,\n"
+              "  ) {\n"
+              "    final raw = response.response;\n"
+              "    _updateAppIdx(raw, isRefresh);\n"
+              "    if (raw.isEmpty) {\n"
+              "      if (_emptyRetryCount < 2) {\n"
+              "        _emptyRetryCount++;\n"
+              "        Future.microtask(() {\n"
+              "          if (!isClosed) queryData(isRefresh);\n"
+              "        });\n"
+              "        return true;\n"
+              "      }\n"
+              "      _emptyRetryCount = 0;\n"
+              "      return false;\n"
+              "    }\n"
+              "    _emptyRetryCount = 0;\n"
+              "    if (isRefresh) {\n"
+              "      final seen = <String>{};\n"
+              "      final deduped = _dedup(raw, seen: seen);\n"
+              "      if (enableSaveLastData && loadingState.value.isSuccess) {\n"
+              "        final currentList = loadingState.value.data;\n"
+              "        if (currentList != null && currentList.isNotEmpty) {\n"
+              "          final kept = <BaseRcmdVideoItemModel>[];\n"
+              "          for (final old in currentList) {\n"
+              "            if (seen.add(_itemKey(old))) {\n"
+              "              kept.add(old);\n"
+              "            }\n"
+              "          }\n"
+              "          if (savedRcmdTip) {\n"
+              "            lastRefreshAt = deduped.length;\n"
+              "          }\n"
+              "          if (kept.length > 200) {\n"
+              "            deduped.addAll(kept.take(50));\n"
+              "          } else {\n"
+              "            deduped.addAll(kept);\n"
+              "          }\n"
+              "        }\n"
+              "      }\n"
+              "      loadingState.value = Success(deduped);\n"
+              "      return true;\n"
+              "    } else if (loadingState.value case Success(:final response)) {\n"
+              "      final existing = response ?? <BaseRcmdVideoItemModel>[];\n"
+              "      final seen = existing.map(_itemKey).toSet();\n"
+              "      final appended = _dedup(raw, seen: seen);\n"
+              "      if (appended.isNotEmpty) {\n"
+              "        existing.addAll(appended);\n"
+              "        loadingState.refresh();\n"
+              "      }\n"
+              "      return true;\n"
+              "    }\n"
+              "    return false;\n"
+              "  }\n\n"
+              "  @override\n"
+              "  Future<void> onRefresh() {\n"
+              "    page = 0;\n"
+              "    isEnd = false;\n"
+              "    _emptyRetryCount = 0;\n"
+              "    return queryData();\n"
+              "  }\n\n"
+              "  @override\n"
+              "  bool handleError(String? errMsg) {\n"
+              "    final hasData =\n"
+              "        loadingState.value case Success(:final response) when response != null && response.isNotEmpty;\n"
+              "    if (enableSaveLastData && hasData) {\n"
+              "      SmartDialog.showToast(errMsg ?? '刷新失败，已保留当前推荐');\n"
+              "      return true;\n"
+              "    }\n"
+              "    return false;\n"
+              "  }\n"
+              "}\n",
+              encoding="utf-8",
           )
-          assert old_dio in t, "_atomDio not found"
-          t = t.replace(old_dio, new_dio, 1)
 
-          old_atom = (
-              "  final atomResp = await dio.get<String>(\n"
-              "    '${Constants.sourceCodeUrl}/releases.atom',\n"
-              "  );\n"
-              "  final xml = atomResp.data ?? '';"
+          # 4. lib/pages/rcmd/view.dart: preload 4 cards earlier
+          rv_p = Path("lib/pages/rcmd/view.dart")
+          rv_t = rv_p.read_text(encoding="utf-8")
+          old_load = (
+              "          if (index == response.length - 1) {\n"
+              "            controller.onLoadMore();\n"
+              "          }"
           )
-          new_atom = (
-              "  final xml = await _getWithMirrors(\n"
-              "    '${Constants.sourceCodeUrl}/releases.atom',\n"
-              "  ) ?? '';"
+          new_load = (
+              "          final preloadAt = response.length > 4 ? response.length - 4 : response.length - 1;\n"
+              "          if (index >= preloadAt) {\n"
+              "            controller.onLoadMore();\n"
+              "          }"
           )
-          assert old_atom in t, "releases.atom fetch not found"
-          t = t.replace(old_atom, new_atom, 1)
-
-          old_assets = (
-              "    final assetsResp = await dio.get<String>(\n"
-              "      '${Constants.sourceCodeUrl}/releases/expanded_assets/$tagName',\n"
-              "    );\n"
-              "    final html = assetsResp.data ?? '';"
-          )
-          new_assets = (
-              "    final html = await _getWithMirrors(\n"
-              "      '${Constants.sourceCodeUrl}/releases/expanded_assets/$tagName',\n"
-              "    ) ?? '';"
-          )
-          assert old_assets in t, "expanded_assets fetch not found"
-          t = t.replace(old_assets, new_assets, 1)
-
-          old_dl = (
-              "              try {\n"
-              "                await Dio(\n"
-              "                  BaseOptions(\n"
-              "                    followRedirects: true,\n"
-              "                    connectTimeout: const Duration(seconds: 15),\n"
-              "                    receiveTimeout: const Duration(minutes: 10),\n"
-              "                  ),\n"
-              "                ).download(\n"
-              "                  url,\n"
-              "                  savePath,\n"
-              "                  cancelToken: cancelToken,\n"
-              "                  onReceiveProgress: (received, total) {\n"
-              "                    if (cancelToken?.isCancelled == true) return;\n"
-              "                    setState(() {\n"
-              "                      receivedBytes = received;\n"
-              "                      totalBytes = total;\n"
-              "                      progress = total > 0 ? received / total : 0;\n"
-              "                    });\n"
-              "                  },\n"
-              "                );\n"
-              "                setState(() {\n"
-              "                  isDownloading = false;\n"
-              "                  downloadDone = true;\n"
-              "                  progress = 1;\n"
-              "                  downloadedPath = savePath;\n"
-              "                });\n"
-              "                await installDownloaded();\n"
-              "              } on DioException catch (e) {\n"
-              "                if (CancelToken.isCancel(e)) {\n"
-              "                  setState(() {\n"
-              "                    isDownloading = false;\n"
-              "                    progress = 0;\n"
-              "                  });\n"
-              "                } else {\n"
-              "                  setState(() => isDownloading = false);\n"
-              "                  SmartDialog.showToast('下载失败，可改用浏览器下载');\n"
-              "                }\n"
-              "              } catch (_) {\n"
-              "                setState(() => isDownloading = false);\n"
-              "                SmartDialog.showToast('下载失败，可改用浏览器下载');\n"
-              "              }"
-          )
-          new_dl = (
-              "              var downloaded = false;\n"
-              "              var cancelled = false;\n"
-              "              for (final prefix in _githubMirrors) {\n"
-              "                final dlUrl = prefix.isEmpty ? url : '$prefix$url';\n"
-              "                try {\n"
-              "                  if (file.existsSync()) file.deleteSync();\n"
-              "                  await Dio(\n"
-              "                    BaseOptions(\n"
-              "                      followRedirects: true,\n"
-              "                      connectTimeout: const Duration(seconds: 12),\n"
-              "                      receiveTimeout: const Duration(minutes: 10),\n"
-              "                    ),\n"
-              "                  ).download(\n"
-              "                    dlUrl,\n"
-              "                    savePath,\n"
-              "                    cancelToken: cancelToken,\n"
-              "                    onReceiveProgress: (received, total) {\n"
-              "                      if (cancelToken?.isCancelled == true) return;\n"
-              "                      setState(() {\n"
-              "                        receivedBytes = received;\n"
-              "                        totalBytes = total;\n"
-              "                        progress = total > 0 ? received / total : 0;\n"
-              "                      });\n"
-              "                    },\n"
-              "                  );\n"
-              "                  downloaded = true;\n"
-              "                  break;\n"
-              "                } on DioException catch (e) {\n"
-              "                  if (CancelToken.isCancel(e)) {\n"
-              "                    cancelled = true;\n"
-              "                    break;\n"
-              "                  }\n"
-              "                } catch (_) {}\n"
-              "              }\n"
-              "              if (cancelled) {\n"
-              "                setState(() {\n"
-              "                  isDownloading = false;\n"
-              "                  progress = 0;\n"
-              "                });\n"
-              "              } else if (downloaded) {\n"
-              "                setState(() {\n"
-              "                  isDownloading = false;\n"
-              "                  downloadDone = true;\n"
-              "                  progress = 1;\n"
-              "                  downloadedPath = savePath;\n"
-              "                });\n"
-              "                await installDownloaded();\n"
-              "              } else {\n"
-              "                setState(() => isDownloading = false);\n"
-              "                SmartDialog.showToast('下载失败，可改用浏览器下载');\n"
-              "              }"
-          )
-          assert old_dl in t, "download block not found"
-          t = t.replace(old_dl, new_dl, 1)
-
-          p.write_text(t, encoding="utf-8")
-          print("Mirror fallback added cleanly to update.dart!")
+          assert old_load in rv_t, "rcmd view preload target not found"
+          rv_p.write_text(rv_t.replace(old_load, new_load, 1), encoding="utf-8")
+          print("All home rcmd optimizations applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -185,14 +293,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/utils/update.dart
+          flutter analyze --no-fatal-infos lib/models/home/rcmd/result.dart lib/http/video.dart lib/pages/rcmd/controller.dart lib/pages/rcmd/view.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/utils/update.dart
+          git add lib/models/home/rcmd/result.dart lib/http/video.dart lib/pages/rcmd/controller.dart lib/pages/rcmd/view.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Add GitHub mirror fallback for update check and APK download"
+            git commit -m "Optimize home rcmd: real idx cursor, dedup, skeleton error fix, preload, empty retry"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
