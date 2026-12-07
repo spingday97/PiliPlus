@@ -121,6 +121,11 @@ Future<void> _showRcmdSourceDialog(
       value: Pref.rcmdSource,
       values: RcmdSource.values.map((e) => (e, e.label)).toList(),
       subtitleBuilder: (context, index, type) {
+        if (type == .hybrid) {
+          return const Text(
+            '并行拉取 App 端与 Web 端推荐并 1:1 穿插去重，单边异常时自动降级',
+          );
+        }
         if (type == .desktop) {
           return const Text(
             '沿用公开的网页推荐接口，按哔哩哔哩官方 Windows 客户端'
@@ -146,6 +151,7 @@ void _switchRcmdSource(RcmdSource value, VoidCallback setState) {
     Get.find<RcmdController>()
       ..rcmdSource = value
       ..lastRefreshAt = null
+      ..resetCursors()
       // 用 onReload 而不是 onRefresh：切换来源后不应把旧来源的列表
       // 拼到新来源的数据前面（"保留上次内容"只在同一来源内生效）
       ..onReload();

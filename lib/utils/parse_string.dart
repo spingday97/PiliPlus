@@ -5,7 +5,9 @@ String? nonNullOrEmptyString(String? value) {
 }
 
 @pragma('vm:prefer-inline')
-int? parseIntOrNull(String? value) {
+int? parseIntOrNull(Object? value) {
   if (value == null) return null;
-  return int.tryParse(value);
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value.toString());
 }

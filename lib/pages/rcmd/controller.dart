@@ -3,8 +3,8 @@ import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
 import 'package:PiliPlus/models/model_rec_video_item.dart';
-import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart' show RefreshImplMixin;
+import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -27,6 +27,13 @@ class RcmdController
 
   @override
   bool get endIfNullOrEmpty => false;
+
+  void resetCursors() {
+    _appTopIdx = null;
+    _appBottomIdx = null;
+    _hasLoadedOnce = false;
+    _emptyRetryCount = 0;
+  }
 
   @override
   void onInit() {
@@ -59,7 +66,10 @@ class RcmdController
   }
 
   void _updateAppIdx(List<BaseRcmdVideoItemModel> items, bool isRefresh) {
-    if (rcmdSource != RcmdSource.app || items.isEmpty) return;
+    if ((rcmdSource != RcmdSource.app && rcmdSource != RcmdSource.hybrid) ||
+        items.isEmpty) {
+      return;
+    }
     int? firstIdx;
     int? lastIdx;
     for (final item in items) {
@@ -75,6 +85,42 @@ class RcmdController
       if (lastIdx != null) _appBottomIdx = lastIdx;
       if (_appTopIdx == null && firstIdx != null) _appTopIdx = firstIdx;
     }
+  }
+
+  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _safeFetch(Future<LoadingState<List<BaseRcmdVideoItemModel>>> Function() fn) async { try { return await fn(); } catch (e) { return Error(e.toString()); } }
+
+  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _fetchHybrid() async {
+    final results = await Future.wait<LoadingState<List<BaseRcmdVideoItemModel>>>([
+     _safeFetch(() =>  VideoHttp.rcmdVideoListApp(
+        freshIdx: page,
+        idx: _isRefreshReq ? (_appTopIdx ?? 0) : (_appBottomIdx ?? page),
+        isRefresh: _isRefreshReq,
+      )),
+     _safeFetch(() =>  VideoHttp.rcmdVideoList(
+        freshIdx: page,
+        ps: 14,
+        isRefresh: _isRefreshReq && _hasLoadedOnce,
+      )),
+    ]);
+    final appRes = results[0];
+    final webRes = results[1];
+    final appList = appRes is Success<List<BaseRcmdVideoItemModel>> ? appRes.response : const <BaseRcmdVideoItemModel>[];
+    final webList = webRes is Success<List<BaseRcmdVideoItemModel>> ? webRes.response : const <BaseRcmdVideoItemModel>[];
+    if (appRes is! Success && webRes is! Success) {
+      return appRes;
+    }
+    final merged = <BaseRcmdVideoItemModel>[];
+    final seen = <String>{};
+    final maxLen = appList.length > webList.length ? appList.length : webList.length;
+    for (int i = 0; i < maxLen; i++) {
+      if (i < appList.length && seen.add(_itemKey(appList[i]))) {
+        merged.add(appList[i]);
+      }
+      if (i < webList.length && seen.add(_itemKey(webList[i]))) {
+        merged.add(webList[i]);
+      }
+    }
+    return Success(merged);
   }
 
   @override
@@ -96,6 +142,7 @@ class RcmdController
         desktop: true,
         isRefresh: _isRefreshReq && _hasLoadedOnce,
       ),
+      RcmdSource.hybrid => _fetchHybrid(),
     };
   }
 
@@ -126,10 +173,10 @@ class RcmdController
       _emptyRetryCount = 0;
       return false;
     }
-    _emptyRetryCount = 0;
     if (isRefresh) {
       final seen = <String>{};
       final deduped = _dedup(raw, seen: seen);
+      final freshCount = deduped.length;
       if (enableSaveLastData && loadingState.value.isSuccess) {
         final currentList = loadingState.value.data;
         if (currentList != null && currentList.isNotEmpty) {
@@ -150,6 +197,14 @@ class RcmdController
         }
       }
       loadingState.value = Success(deduped);
+      if (freshCount < 6 && _emptyRetryCount < 1) {
+        _emptyRetryCount++;
+        Future.microtask(() {
+          if (!isClosed) queryData(false);
+        });
+      } else {
+        _emptyRetryCount = 0;
+      }
       return true;
     } else if (loadingState.value case Success(:final response)) {
       final existing = response ?? <BaseRcmdVideoItemModel>[];
@@ -159,8 +214,17 @@ class RcmdController
         existing.addAll(appended);
         loadingState.refresh();
       }
+      if (appended.length < 6 && _emptyRetryCount < 1) {
+        _emptyRetryCount++;
+        Future.microtask(() {
+          if (!isClosed) queryData(false);
+        });
+      } else {
+        _emptyRetryCount = 0;
+      }
       return true;
     }
+    _emptyRetryCount = 0;
     return false;
   }
 
