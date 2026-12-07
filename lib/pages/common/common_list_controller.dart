@@ -24,6 +24,7 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
   Future<void> queryData([bool isRefresh = true]) async {
     if (isLoading || (!isRefresh && isEnd)) return;
     isLoading = true;
+    try {
     final LoadingState<R> res = await customGetData();
     if (res case Success(:final response)) {
       if (!customHandleResponse(isRefresh, res)) {
@@ -54,7 +55,13 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
         loadingState.value = res as Error;
       }
     }
-    isLoading = false;
+    } catch (e) {
+      if (isRefresh && !handleError(e.toString())) {
+        loadingState.value = Error(e.toString());
+      }
+    } finally {
+      isLoading = false;
+    }
   }
 
   @override

@@ -51,7 +51,7 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
         ? ThreePoint.fromJson(json['three_point_v2'])
         : null;
     desc = json['desc'];
-    idx = parseIntOrNull(json['idx']);
+    idx = json['idx'] is int ? json['idx'] as int : parseIntOrNull(json['idx']?.toString());
   }
 }
 
