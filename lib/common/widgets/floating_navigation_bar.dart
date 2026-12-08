@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:PiliPlus/common/widgets/apple/apple_glass_surface.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,32 +108,17 @@ class FloatingNavigationBar extends StatelessWidget {
       child: SizedBox(
         height: isModern ? 54.0 : _kNavigationHeight,
         width: totalWidth,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: isModern
-                ? (colors.isDark ? const Color(0xFF242936) : Colors.white)
-                : baseBg.withValues(alpha: 0.94),
-            shadows: [
-              BoxShadow(
-                color: colors.isDark
-                    ? Colors.black.withValues(alpha: 0.36)
-                    : Colors.black.withValues(alpha: 0.10),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-            shape: RoundedSuperellipseBorder(
-              side: isModern
-                  ? BorderSide(
-                      color: colors.isDark
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.black.withValues(alpha: 0.08),
-                      width: 0.8,
-                    )
-                  : defaults.borderSide,
-              borderRadius: _kBorderRadius,
+        child: AppleGlassSurface(
+          borderRadius: _kBorderRadius,
+          shadows: [
+            BoxShadow(
+              color: colors.isDark
+                  ? Colors.black.withValues(alpha: 0.34)
+                  : Colors.black.withValues(alpha: 0.09),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
             ),
-          ),
+          ],
           child: Padding(
             padding: _kIndicatorPadding,
             child: Stack(

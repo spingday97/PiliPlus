@@ -1,8 +1,8 @@
-import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoThemeData;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder, CupertinoThemeData;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 
@@ -57,9 +57,18 @@ abstract final class ThemeUtils {
       );
     }
 
+    final tokens = AppleDesignTokens.resolve(isDark: isDark);
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      scaffoldBackgroundColor: tokens.canvasBg,
+      splashFactory: NoSplash.splashFactory,
+      dividerTheme: DividerThemeData(
+        color: tokens.hairlineBorder,
+        thickness: 0.5,
+        space: 0.5,
+      ),
+      extensions: <ThemeExtension<dynamic>>[tokens],
       fontFamily: fontFamily,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
@@ -67,7 +76,8 @@ abstract final class ThemeUtils {
         titleSpacing: 0,
         centerTitle: false,
         scrolledUnderElevation: 0,
-        backgroundColor: colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: tokens.canvasBg,
         titleTextStyle: TextStyle(
           fontSize: 16,
           fontWeight: fontWeight,
@@ -93,10 +103,15 @@ abstract final class ThemeUtils {
         surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
       ),
       cardTheme: CardThemeData(
-        elevation: 1,
+        elevation: 0,
         margin: EdgeInsets.zero,
+        color: tokens.cardBg,
         shadowColor: Colors.transparent,
-        surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          side: BorderSide(color: tokens.hairlineBorder, width: 0.6),
+        ),
       ),
       progressIndicatorTheme: isDark
           ? ProgressIndicatorThemeData(
@@ -117,9 +132,10 @@ abstract final class ThemeUtils {
         constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colorScheme.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: Style.bottomSheetRadius,
+        backgroundColor: tokens.elevatedBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.sheetRadius)),
         ),
       ),
       // ignore: deprecated_member_use
@@ -161,7 +177,7 @@ abstract final class ThemeUtils {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         },
       ),
     );
@@ -175,6 +191,7 @@ abstract final class ThemeUtils {
     final colorScheme = theme.colorScheme;
     final color = colorScheme.surfaceContainerHighest.darken(0.7);
     return theme.copyWith(
+      extensions: const <ThemeExtension<dynamic>>[AppleDesignTokens.pureBlack],
       canvasColor: Colors.black,
       scaffoldBackgroundColor: Colors.black,
       appBarTheme: theme.appBarTheme.copyWith(

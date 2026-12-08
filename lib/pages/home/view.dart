@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -44,25 +45,34 @@ class _HomePageState extends CommonPageState<HomePage>
     final isModern = Pref.modernCardUi;
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
+      final tokens = context.appleTokens;
       tabBar = Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: SizedBox(
-          height: 42,
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+        child: Container(
+          height: 40,
           width: double.infinity,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: tokens.groupedTrackBg,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: tokens.hairlineBorder, width: 0.5),
+          ),
           child: TabBar(
             controller: _homeController.tabController,
             tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),
             isScrollable: true,
             dividerColor: Colors.transparent,
             dividerHeight: 0,
-            splashBorderRadius: Style.mdRadius,
-            tabAlignment:isModern ? TabAlignment.start :  TabAlignment.center,
-            padding: isModern ? const EdgeInsets.symmetric(horizontal: 14) : null,
-            indicatorSize: isModern ? TabBarIndicatorSize.tab : null,
-indicatorPadding: isModern ? const EdgeInsets.symmetric(vertical: 5) : EdgeInsets.zero,
-indicator: isModern ? BoxDecoration(color: _colorScheme.primary, borderRadius: BorderRadius.circular(18)) : null,
-labelColor: isModern ? _colorScheme.onPrimary : null,
-unselectedLabelColor: isModern ? _colorScheme.onSurfaceVariant : null,
+            splashBorderRadius: BorderRadius.circular(17),
+            tabAlignment: TabAlignment.center,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: tokens.elevatedBg,
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: tokens.hairlineBorder, width: 0.5),
+            ),
+            labelColor: tokens.accent,
+            unselectedLabelColor: _colorScheme.onSurfaceVariant,
             onTap: (_) {
               feedBack();
               if (!_homeController.tabController.indexIsChanging) {
