@@ -214,7 +214,7 @@ jobs:
           if "apple_tokens.dart" not in tu_t:
               tu_t = tu_t.replace(
                   "import 'package:PiliPlus/common/style.dart';\n",
-                  "import 'package:PiliPlus/common/design/apple_tokens.dart';\nimport 'package:PiliPlus/common/style.dart';\n",
+                  "import 'package:PiliPlus/common/design/apple_tokens.dart';\n",
                   1,
               )
           old_tu_start = "    final theme = ThemeData(\n      useMaterial3: true,\n      colorScheme: colorScheme,"
