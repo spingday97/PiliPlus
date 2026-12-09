@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -104,8 +105,12 @@ class _SettingPageState extends State<SettingPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isApple = Pref.appleStyleUi;
     return SimpleScaffold(
+      backgroundColor: isApple ? context.appleTokens.canvasBg : null,
       appBar: AppBar(
+        backgroundColor: isApple ? context.appleTokens.canvasBg : null,
+        scrolledUnderElevation: isApple ? 0 : null,
         title: _isPortrait ? const Text('设置') : Text(_type.title),
       ),
       body: ViewSafeArea(
@@ -169,7 +174,7 @@ class _SettingPageState extends State<SettingPage> {
     TextStyle subTitleStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
     );
-    if (Pref.iosStyleUi || Pref.modernCardUi) {
+    if (Pref.appleStyleUi || Pref.iosStyleUi || Pref.modernCardUi) {
       return _buildModernList(theme, padding, titleStyle, subTitleStyle);
     }
     return ListView(
@@ -312,26 +317,47 @@ class _SettingPageState extends State<SettingPage> {
       bool selected = false,
       String? statusPill,
     }) {
-      final color = iconColor ?? theme.colorScheme.primary; final isDark = theme.brightness == Brightness.dark; final isModernCard = Pref.modernCardUi && !NeuStyle.enabled;
+      final color = iconColor ?? theme.colorScheme.primary;
+      final isDark = theme.brightness == Brightness.dark;
+      final isApple = Pref.appleStyleUi;
+      final isModernCard = Pref.modernCardUi && !NeuStyle.enabled && !isApple;
       final tile = ListTile(
         selected: selected,
         tileColor: selected ? theme.colorScheme.onInverseSurface : null,
         onTap: onTap,
-        leading: NeuStyle.enabled ? Container(width: 36, height: 36, decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 6, offset: 2.5), child: Center(child: IconTheme(data: IconThemeData(color: color, size: 19), child: icon))) : isModernCard ? Container(width: 36, height: 36, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, color.withValues(alpha: 0.72)])), child: Center(child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: icon))) : Pref.iosStyleUi ? Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(7),
-          ),
-          child: IconTheme(
-            data: const IconThemeData(color: Colors.white, size: 17),
-            child: icon,
-          ),
-        ) : icon,
+        leading: NeuStyle.enabled
+            ? Container(width: 36, height: 36, decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 6, offset: 2.5), child: Center(child: IconTheme(data: IconThemeData(color: color, size: 19), child: icon)))
+            : isModernCard
+                ? Container(width: 36, height: 36, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, color.withValues(alpha: 0.72)])), child: Center(child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: icon)))
+                : (isApple || Pref.iosStyleUi)
+                    ? Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: IconTheme(
+                          data: const IconThemeData(color: Colors.white, size: 17),
+                          child: icon,
+                        ),
+                      )
+                    : icon,
         title: Text(title, style: titleStyle),
         subtitle: subtitle == null ? null : Text(subtitle, style: subTitleStyle),
-               trailing: statusPill != null ? Row(mainAxisSize: MainAxisSize.min, children: [Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)), child: Text(statusPill, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: color))), const SizedBox(width: 4), Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55))]) : (NeuStyle.enabled || isModernCard || Pref.iosStyleUi ? Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55)) : null),
+        trailing: statusPill != null
+            ? Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                  child: Text(statusPill, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: color)),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55)),
+              ])
+            : (NeuStyle.enabled || isModernCard || Pref.iosStyleUi || isApple
+                ? Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55))
+                : null),
       ); return NeuStyle.enabled ? Container(margin: const EdgeInsets.only(bottom: 10), decoration: NeuStyle.raised(isDark: isDark, radius: 16), clipBehavior: Clip.antiAlias, child: tile) : tile;
     }
 
@@ -340,59 +366,100 @@ class _SettingPageState extends State<SettingPage> {
       return buildTile(
         icon: item.icon,
         title: title,
-                statusPill: Pref.modernCardUi && !NeuStyle.enabled && type == SettingType.styleSetting ? (NeuStyle.enabled ? '新拟态风' : (Pref.modernCardUi ? '现代轻卡片' : '原版 MD3')) : null,
+                statusPill: type == SettingType.styleSetting ? (Pref.appleStyleUi ? 'Apple 风格' : (Pref.modernCardUi && !NeuStyle.enabled ? '现代轻卡片' : null)) : null,
         subtitle: item.subtitle, iconColor: _badgeColor(item.type),
         selected: !_isPortrait && _type == type,
         onTap: () => _toPage(type),
       );
     }
 
-    Widget buildGroup(String title, List<Widget> children) { final isDark = theme.brightness == Brightness.dark; final isModernCard = Pref.modernCardUi && !NeuStyle.enabled;
+    final isApple = Pref.appleStyleUi;
+    final tokens = isApple ? context.appleTokens : null;
+
+    Widget buildGroup(String title, List<Widget> children) {
+      final isDark = theme.brightness == Brightness.dark;
+      final isModernCard = Pref.modernCardUi && !NeuStyle.enabled && !isApple;
+      final groupedChildren = isApple
+          ? [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0 && children[i] is! Obx)
+                  Divider(height: 0.5, thickness: 0.5, indent: 58, color: tokens!.hairlineBorder),
+                children[i],
+              ],
+            ]
+          : children;
       return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        padding: EdgeInsets.fromLTRB(14, 0, 14, isApple ? 16 : 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              padding: EdgeInsets.fromLTRB(isApple ? 12 : 4, 0, 4, isApple ? 6 : 8),
               child: Text(
                 title,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: isApple
+                    ? TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurfaceVariant)
+                    : theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w600),
               ),
             ),
-           NeuStyle.enabled ? Column(children: children) :  Container(
-              decoration:  BoxDecoration(
-                color: isModernCard ? (isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white) : (theme.cardTheme.color ?? theme.colorScheme.surface),
-                borderRadius: BorderRadius.circular(isModernCard ? 16 : 14),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04), blurRadius: 10, offset: const Offset(0, 2))],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(children: children),
-            ),
+            NeuStyle.enabled
+                ? Column(children: children)
+                : Container(
+                    decoration: isApple
+                        ? BoxDecoration(
+                            color: tokens!.cardBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: tokens.hairlineBorder, width: 0.5),
+                          )
+                        : BoxDecoration(
+                            color: isModernCard ? (isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white) : (theme.cardTheme.color ?? theme.colorScheme.surface),
+                            borderRadius: BorderRadius.circular(isModernCard ? 16 : 14),
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04), blurRadius: 10, offset: const Offset(0, 2))],
+                          ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(children: groupedChildren),
+                  ),
           ],
         ),
       );
     }
- return ListView(
+
+    return ListView(
       padding: EdgeInsets.only(bottom: padding.bottom + 100),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-          child:NeuStyle.enabled ? _buildSearchItem(theme) :  Container(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.12),
-                width: 0.7,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: _buildSearchItem(theme),
-          ),
+          padding: EdgeInsets.fromLTRB(14, isApple ? 4 : 8, 14, 14),
+          child: isApple
+              ? Material(
+                  color: tokens!.groupedTrackBg,
+                  borderRadius: BorderRadius.circular(12),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Get.toNamed('/settingsSearch'),
+                    child: SizedBox(
+                      height: 36,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search_rounded, size: 17, color: theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(width: 5),
+                          Text('搜索', style: TextStyle(fontSize: 14, color: theme.colorScheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : NeuStyle.enabled
+                  ? _buildSearchItem(theme)
+                  : Container(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.12), width: 0.7),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _buildSearchItem(theme),
+                    ),
         ),
         buildGroup('外观与交互', [
           buildSettingTile(SettingType.styleSetting, '外观与界面'),
@@ -415,16 +482,23 @@ class _SettingPageState extends State<SettingPage> {
           Obx(
             () => _noAccount.value
                 ? const SizedBox.shrink()
-                : buildTile(
-                    icon: const Icon(Icons.logout_outlined),
-                    iconColor: theme.colorScheme.error,
-                    title: '退出登录',
-                    onTap: () => _logoutDialog(context),
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isApple)
+                        Divider(height: 0.5, thickness: 0.5, indent: 58, color: tokens!.hairlineBorder),
+                      buildTile(
+                        icon: const Icon(Icons.logout_outlined),
+                        iconColor: theme.colorScheme.error,
+                        title: '退出登录',
+                        onTap: () => _logoutDialog(context),
+                      ),
+                    ],
                   ),
           ),
         ]),
         buildGroup('系统与关于', [
-          buildTile(icon: const Icon(Icons.auto_awesome_outlined), iconColor: const Color(0xFF00B894), title: 'AI 助手与搭子', subtitle: 'OpenAI 兼容 / Gemini、人设与 Token 统计', onTap: () => Get.toNamed('/aiSetting')),
+          buildTile(icon: const Icon(Icons.auto_awesome_outlined), iconColor: isApple ? const Color(0xFF5856D6) : const Color(0xFF00B894), title: 'AI 助手与搭子', subtitle: 'OpenAI 兼容 / Gemini、人设与 Token 统计', onTap: () => Get.toNamed('/aiSetting')),
           buildSettingTile(SettingType.extraSetting, '更多设置'),
           buildSettingTile(SettingType.about, '关于与检查更新'),
         ]),

@@ -170,6 +170,67 @@ class _LivePageState extends State<LivePage>
             ),
           ),
           const SizedBox(width: 6),
+          if (Pref.appleStyleUi)
+            Builder(
+              builder: (context) {
+                final tokens = context.appleTokens;
+                Widget segBtn({required String tooltip, required IconData icon, required VoidCallback onTap, bool active = false}) => Tooltip(
+                  message: tooltip,
+                  child: InkWell(
+                    onTap: onTap,
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      width: 30,
+                      height: 28,
+                      child: Icon(icon, size: 16, color: active ? tokens.accent : colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                );
+                return Container(
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: tokens.cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: tokens.hairlineBorder, width: 0.6),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      segBtn(
+                        tooltip: '切换${controller.showFirstFrame ? '封面' : '首帧'}',
+                        icon: controller.showFirstFrame ? Icons.video_file_outlined : Icons.photo_outlined,
+                        active: controller.showFirstFrame,
+                        onTap: () {
+                          controller.showFirstFrame = !controller.showFirstFrame;
+                          setState(() {});
+                        },
+                      ),
+                      Container(width: 0.5, height: 14, color: tokens.hairlineBorder),
+                      segBtn(
+                        tooltip: '游戏赛事',
+                        icon: Icons.sports_esports_outlined,
+                        onTap: () => Get.toNamed(
+              '/webview',
+              parameters: {
+                'uaType': 'mob',
+                'url':
+                    'https://www.bilibili.com/h5/match/data/home?navhide=1&${ThemeUtils.themeUrl(colorScheme.isDark)}',
+              },
+            ),
+          ),
+                      Container(width: 0.5, height: 14, color: tokens.hairlineBorder),
+                      segBtn(
+                        tooltip: '全部标签',
+                        icon: Icons.grid_view_rounded,
+                        onTap: () => Get.to(const LiveAreaPage()),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            )
+          else ...[
           iconButton(
             size: 26,
             iconSize: 18,
@@ -208,6 +269,7 @@ class _LivePageState extends State<LivePage>
             icon: const Icon(Icons.widgets),
             onPressed: () => Get.to(const LiveAreaPage()),
           ),
+          ],
         ],
       ),
     );

@@ -106,6 +106,7 @@ class _HistoryPageState extends State<HistoryPage>
             }
           },
           child: SimpleScaffold(
+            backgroundColor: isApple ? context.appleTokens.canvasBg : null,
             appBar: MultiSelectAppBarWidget(
               visible: enableMultiSelect,
               ctr: currCtr(),
@@ -122,84 +123,82 @@ class _HistoryPageState extends State<HistoryPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ?_buildPauseTip,
-                    Padding(
-                      padding: isApple || isNeu || isModern
-                          ? const .symmetric(horizontal: 14, vertical: 4)
-                          : EdgeInsets.zero,
-                      child: DecoratedBox(
-                        decoration: isApple
-                            ? BoxDecoration(
-                                color: context.appleTokens.groupedTrackBg,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
-                              )
-                            : isNeu
-                                ? NeuStyle.inset(isDark: Theme.of(context).brightness == Brightness.dark, radius: 12)
-                                : const BoxDecoration(),
-                        child: TabBar(
-                        controller: _historyController.tabController,
-                        dividerHeight: 0,
-                        indicatorSize: isApple || isNeu || isModern
-                            ? TabBarIndicatorSize.tab
-                            : TabBarIndicatorSize.label,
-                        indicatorWeight: isApple || isNeu || isModern ? 0 : 3,
-                        indicatorPadding: isApple
-                            ? const EdgeInsets.all(2.5)
-                            : isNeu
-                                ? const .all(4)
-                                : isModern
-                                    ? const .symmetric(vertical: 4)
-                                    : EdgeInsets.zero,
-                        indicator: isApple
-                            ? BoxDecoration(
+                    if (isApple)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: BoxDecoration(
+                              color: context.appleTokens.groupedTrackBg,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
+                            ),
+                            child: TabBar(
+                              controller: _historyController.tabController,
+                              isScrollable: true,
+                              tabAlignment: TabAlignment.start,
+                              dividerHeight: 0,
+                              dividerColor: Colors.transparent,
+                              indicatorSize: TabBarIndicatorSize.tab,
+                              indicatorWeight: 0,
+                              indicator: BoxDecoration(
                                 color: context.appleTokens.elevatedBg,
                                 borderRadius: BorderRadius.circular(15),
                                 border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
-                              )
-                            : isNeu
-                                ? NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 9, blur: 6, offset: 2)
-                                : isModern
-                                    ? BoxDecoration(
-                                        color: colorScheme.primary,
-                                        borderRadius: .circular(18),
-                                      )
-                                    : null,
-                        indicatorColor: colorScheme.primary,
-                        labelColor: isApple
-                            ? context.appleTokens.accent
-                            : isModern
-                                ? colorScheme.onPrimary
-                                : colorScheme.primary,
-                        unselectedLabelColor: colorScheme.onSurface,
-                        labelStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                              ),
+                              labelColor: context.appleTokens.accent,
+                              unselectedLabelColor: colorScheme.onSurfaceVariant,
+                              labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                              unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
+                              onTap: (index) {
+                                if (!(_historyController.tabController?.indexIsChanging ?? false)) {
+                                  currCtr().scrollController.animToTop();
+                                } else if (enableMultiSelect) {
+                                  currCtr(_historyController.tabController!.previousIndex).handleSelect();
+                                }
+                              },
+                              tabs: [
+                                const Tab(text: '全部'),
+                                ...tabs.map((item) => Tab(text: item.name)),
+                              ],
+                            ),
+                          ),
                         ),
-                        unselectedLabelStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.normal,
+                      )
+                    else
+                      Padding(
+                        padding: isNeu || isModern ? const .symmetric(horizontal: 14, vertical: 4) : EdgeInsets.zero,
+                        child: DecoratedBox(
+                          decoration: isNeu ? NeuStyle.inset(isDark: Theme.of(context).brightness == Brightness.dark, radius: 12) : const BoxDecoration(),
+                          child: TabBar(
+                            controller: _historyController.tabController,
+                            dividerHeight: 0,
+                            indicatorSize: isNeu || isModern ? TabBarIndicatorSize.tab : TabBarIndicatorSize.label,
+                            indicatorWeight: isNeu || isModern ? 0 : 3,
+                            indicatorPadding: isNeu ? const .all(4) : isModern ? const .symmetric(vertical: 4) : EdgeInsets.zero,
+                            indicator: isNeu ? NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 9, blur: 6, offset: 2) : isModern ? BoxDecoration(color: colorScheme.primary, borderRadius: .circular(18)) : null,
+                            indicatorColor: colorScheme.primary,
+                            labelColor: isModern ? colorScheme.onPrimary : colorScheme.primary,
+                            unselectedLabelColor: colorScheme.onSurface,
+                            labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                            unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
+                            onTap: (index) {
+                              if (!(_historyController.tabController?.indexIsChanging ?? false)) {
+                                currCtr().scrollController.animToTop();
+                              } else if (enableMultiSelect) {
+                                currCtr(_historyController.tabController!.previousIndex).handleSelect();
+                              }
+                            },
+                            tabs: [
+                              const Tab(height: 38, text: '全部'),
+                              ...tabs.map((item) => Tab(height: 38, text: item.name)),
+                            ],
+                          ),
                         ),
-                        onTap: (index) {
-                          if (!(_historyController
-                                  .tabController
-                                  ?.indexIsChanging ??
-                              false)) {
-                            currCtr().scrollController.animToTop();
-                          } else {
-                            if (enableMultiSelect) {
-                              currCtr(
-                                _historyController.tabController!.previousIndex,
-                              ).handleSelect();
-                            }
-                          }
-                        },
-                        tabs: [
-                          const Tab(height: 38, text: '全部'),
-                          ...tabs.map((item) => Tab(height: 38, text: item.name)),
-                        ],
-                      ),),
-                      
-                    ),
+                      ),
                     Expanded(
                       child: TabBarView(
                         physics: enableMultiSelect
@@ -232,6 +231,8 @@ class _HistoryPageState extends State<HistoryPage>
     final isModern = Pref.modernCardUi;
     final isNeu = NeuStyle.enabled;
       final menuBtn = PopupMenuButton(
+      padding: isApple ? EdgeInsets.zero : const EdgeInsets.all(8),
+      icon: isApple ? Icon(Icons.more_horiz_rounded, size: 20, color: colorScheme.onSurface) : null,
       itemBuilder: (_) => [
         PopupMenuItem(
           onTap: () => _historyController.baseCtr.onPauseHistory(context),
@@ -268,12 +269,16 @@ class _HistoryPageState extends State<HistoryPage>
       ],
     );
     if (isApple || isNeu || isModern) {
+      final tokens = isApple ? context.appleTokens : null;
       return AppBar(
+        primary: !widget.isTab,
         automaticallyImplyLeading: !widget.isTab,
+        backgroundColor: isApple ? tokens!.canvasBg : null,
+        scrolledUnderElevation: isApple ? 0 : null,
         toolbarHeight: 50,
         titleSpacing: widget.isTab ? 18 : 0,
         title: Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: EdgeInsets.only(top: isApple ? 8 : 4),
           child: Text(
             '历史',
             style: TextStyle(
@@ -286,27 +291,45 @@ class _HistoryPageState extends State<HistoryPage>
           ),
         ),
         actions: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: colorScheme.surface,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: colorScheme.outline.withValues(alpha: 0.16),
-                width: 0.8,
+          Padding(
+            padding: EdgeInsets.only(top: isApple ? 8 : 0),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: isApple ? tokens!.cardBg : colorScheme.surface,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isApple ? tokens!.hairlineBorder : colorScheme.outline.withValues(alpha: 0.16),
+                  width: isApple ? 0.6 : 0.8,
+                ),
+              ),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                tooltip: '搜索',
+                onPressed: () => Get.toNamed('/historySearch'),
+                icon: Icon(isApple ? Icons.search_rounded : Icons.search, size: 20, color: colorScheme.onSurface),
               ),
             ),
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              tooltip: '搜索',
-              onPressed: () => Get.toNamed('/historySearch'),
-              icon: Icon(Icons.search, size: 20, color: colorScheme.onSurface),
-            ),
           ),
-          const SizedBox(width: 6),
-          menuBtn,
-          const SizedBox(width: 6),
+          SizedBox(width: isApple ? 8 : 6),
+          if (isApple)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: tokens!.cardBg,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tokens.hairlineBorder, width: 0.6),
+                ),
+                child: menuBtn,
+              ),
+            )
+          else
+            menuBtn,
+          SizedBox(width: isApple ? 14 : 6),
         ],
       );
     }
@@ -360,7 +383,7 @@ class _HistoryPageState extends State<HistoryPage>
     ColorScheme colorScheme,
   ) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: Pref.appleStyleUi ? 4 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -376,7 +399,7 @@ class _HistoryPageState extends State<HistoryPage>
             ),
           ),
           SizedBox(
-            height: 146,
+            height: Pref.appleStyleUi ? 138 : 146,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,
@@ -563,7 +586,7 @@ class _HistoryPageState extends State<HistoryPage>
       slivers.add(
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
             child: Text(
               entries[g].key,
               style: TextStyle(
@@ -577,7 +600,7 @@ class _HistoryPageState extends State<HistoryPage>
       );
       slivers.add(
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+          padding: const EdgeInsets.only(bottom: 6),
           sliver: SliverList.builder(
             itemCount: list.length,
             itemBuilder: (context, i) {
