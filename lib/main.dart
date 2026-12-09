@@ -307,7 +307,7 @@ class MyApp extends StatelessWidget {
       colorScheme: darkScheme,
       isDynamic: dynamicColor,
     );
-    if (Pref.modernCardUi || Pref.colorPreset > 0) {
+    if (!Pref.appleStyleUi && (Pref.modernCardUi || Pref.colorPreset > 0)) {
       light = light.copyWith(
         scaffoldBackgroundColor: switch (Pref.colorPreset) { 2 => const Color(0xFFFAF6F7), 3 => const Color(0xFFF4F7F5), 5 => const Color(0xFFF6F5FC), 6 => const Color(0xFFFAF7F2), 7 => const Color(0xFFF4F7FA), 8 => const Color(0xFFFAF5F6), 0 => const Color(0xFFF6F7FA), _ => const Color(0xFFF6F7FA) },
         cardTheme: CardThemeData(
@@ -354,7 +354,7 @@ class MyApp extends StatelessWidget {
       supportedLocales: const [Locale("zh", "CN"), Locale("en", "US")],
       initialRoute: '/',
       getPages: Routes.getPages,
-      defaultTransition: Pref.modernCardUi && Pref.pageTransition == Transition.native ? Transition.cupertino : Pref.pageTransition,
+      defaultTransition: (Pref.appleStyleUi || Pref.modernCardUi) && Pref.pageTransition == Transition.native ? Transition.cupertino : Pref.pageTransition,
       builder: FlutterSmartDialog.init(
         toastBuilder: CustomToast.new,
         loadingBuilder: LoadingWidget.new,

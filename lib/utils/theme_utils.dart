@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/design/apple_tokens.dart';
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -57,17 +58,20 @@ abstract final class ThemeUtils {
       );
     }
 
+    final isApple = Pref.appleStyleUi;
     final tokens = AppleDesignTokens.resolve(isDark: isDark);
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: tokens.canvasBg,
-      splashFactory: NoSplash.splashFactory,
-      dividerTheme: DividerThemeData(
-        color: tokens.hairlineBorder,
-        thickness: 0.5,
-        space: 0.5,
-      ),
+      scaffoldBackgroundColor: isApple ? tokens.canvasBg : null,
+      splashFactory: isApple ? NoSplash.splashFactory : null,
+      dividerTheme: isApple
+          ? DividerThemeData(
+              color: tokens.hairlineBorder,
+              thickness: 0.5,
+              space: 0.5,
+            )
+          : null,
       extensions: <ThemeExtension<dynamic>>[tokens],
       fontFamily: fontFamily,
       textTheme: textTheme,
@@ -76,8 +80,8 @@ abstract final class ThemeUtils {
         titleSpacing: 0,
         centerTitle: false,
         scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        backgroundColor: tokens.canvasBg,
+        surfaceTintColor: isApple ? Colors.transparent : null,
+        backgroundColor: isApple ? tokens.canvasBg : colorScheme.surface,
         titleTextStyle: TextStyle(
           fontSize: 16,
           fontWeight: fontWeight,
@@ -102,17 +106,24 @@ abstract final class ThemeUtils {
       popupMenuTheme: PopupMenuThemeData(
         surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
       ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        color: tokens.cardBg,
-        shadowColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(tokens.cardRadius),
-          side: BorderSide(color: tokens.hairlineBorder, width: 0.6),
-        ),
-      ),
+      cardTheme: isApple
+          ? CardThemeData(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              color: tokens.cardBg,
+              shadowColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
+                side: BorderSide(color: tokens.hairlineBorder, width: 0.6),
+              ),
+            )
+          : CardThemeData(
+              elevation: 1,
+              margin: EdgeInsets.zero,
+              shadowColor: Colors.transparent,
+              surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,
+            ),
       progressIndicatorTheme: isDark
           ? ProgressIndicatorThemeData(
               // ignore: deprecated_member_use
@@ -131,13 +142,20 @@ abstract final class ThemeUtils {
         backgroundColor: colorScheme.surface,
         constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
       ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: tokens.elevatedBg,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.sheetRadius)),
-        ),
-      ),
+      bottomSheetTheme: isApple
+          ? BottomSheetThemeData(
+              backgroundColor: tokens.elevatedBg,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.sheetRadius)),
+              ),
+            )
+          : BottomSheetThemeData(
+              backgroundColor: colorScheme.surface,
+              shape: const RoundedRectangleBorder(
+                borderRadius: Style.bottomSheetRadius,
+              ),
+            ),
       // ignore: deprecated_member_use
       sliderTheme: const SliderThemeData(year2023: false),
       tooltipTheme: TooltipThemeData(
@@ -175,9 +193,11 @@ abstract final class ThemeUtils {
           shadowColor: WidgetStatePropertyAll(Colors.transparent),
         ),
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
+      pageTransitionsTheme: PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: isApple
+              ? const CupertinoPageTransitionsBuilder()
+              : const ZoomPageTransitionsBuilder(),
         },
       ),
     );

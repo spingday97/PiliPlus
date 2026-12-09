@@ -98,17 +98,10 @@ class FloatingNavigationBar extends StatelessWidget {
     );
 
     final isModern = Pref.modernCardUi;
-    return Padding(
-      padding: .fromLTRB(
-        padding.left,
-        0,
-        padding.right,
-        bottomPadding + padding.bottom,
-      ),
-      child: SizedBox(
-        height: isModern ? 54.0 : _kNavigationHeight,
-        width: totalWidth,
-        child: AppleGlassSurface(
+    final isApple = Pref.appleStyleUi;
+    Widget wrapSurface(Widget inner) {
+      if (isApple) {
+        return AppleGlassSurface(
           borderRadius: _kBorderRadius,
           shadows: [
             BoxShadow(
@@ -119,7 +112,50 @@ class FloatingNavigationBar extends StatelessWidget {
               offset: const Offset(0, 5),
             ),
           ],
-          child: Padding(
+          child: inner,
+        );
+      }
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          color: isModern
+              ? (colors.isDark ? const Color(0xFF242936) : Colors.white)
+              : baseBg.withValues(alpha: 0.94),
+          shadows: [
+            BoxShadow(
+              color: colors.isDark
+                  ? Colors.black.withValues(alpha: 0.36)
+                  : Colors.black.withValues(alpha: 0.10),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+          shape: RoundedSuperellipseBorder(
+            side: isModern
+                ? BorderSide(
+                    color: colors.isDark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : Colors.black.withValues(alpha: 0.08),
+                    width: 0.8,
+                  )
+                : defaults.borderSide,
+            borderRadius: _kBorderRadius,
+          ),
+        ),
+        child: inner,
+      );
+    }
+    return Padding(
+      padding: .fromLTRB(
+        padding.left,
+        0,
+        padding.right,
+        bottomPadding + padding.bottom,
+      ),
+      child: SizedBox(
+        height: (isModern || isApple) ? 54.0 : _kNavigationHeight,
+        width: totalWidth,
+        child: wrapSurface(
+          Padding(
             padding: _kIndicatorPadding,
             child: Stack(
               children: [

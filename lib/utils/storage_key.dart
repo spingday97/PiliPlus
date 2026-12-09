@@ -254,7 +254,7 @@ abstract final class SettingBoxKey {
       barHideType = 'barHideType',
       tabBarSort = 'tabBarSort',
       dynamicsTabSort = 'dynamicsTabSort',
-      modernCardUi = 'modernCardUi', iosStyleUi = 'iosStyleUi',
+      modernCardUi = 'modernCardUi', iosStyleUi = 'iosStyleUi', appleStyleUi = 'appleStyleUi',
 colorPreset = 'colorPreset',
 appIconAlias = 'appIconAlias',
       dynamicBadgeMode = 'dynamicBadgeMode',
