@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:PiliPlus/common/widgets/apple/apple_grouped_section.dart';
 import 'dart:async';
 import 'dart:io';
@@ -584,7 +583,7 @@ else
     return PopupMenuButton<String>(
       tooltip: '更多操作',
       icon: Icon(
-        Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert,
+        Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert,
         size: 22,
         color: hasCustomBg ? Colors.white : theme.colorScheme.onSurface,
         shadows: hasCustomBg

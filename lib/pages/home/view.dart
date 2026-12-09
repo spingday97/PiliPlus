@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
@@ -179,7 +178,7 @@ class _HomePageState extends CommonPageState<HomePage>
             child: IconButton(
               padding: EdgeInsets.zero,
               icon: Icon(
-                isApple ? CupertinoIcons.search : Icons.search,
+                isApple ? Icons.search_rounded : Icons.search,
                 size: 20,
                 color: _colorScheme.onSurface,
               ),
@@ -395,7 +394,7 @@ Widget msgBadge(MainController mainController) {
                 ? const Alignment(0.0, -0.85)
                 : const Alignment(1.0, -0.85),
             label: isNumBadge && count != null ? Text(count) : null,
-            child: Icon(Pref.appleStyleUi ? CupertinoIcons.bell : Icons.notifications_none),
+            child: Icon(Pref.appleStyleUi ? Icons.notifications_none_rounded : Icons.notifications_none),
           ),
         );
       }

@@ -1,11 +1,9 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Lightweight Liquid Glass surface for floating functional chrome.
-/// Tuned for Android 12 / Snapdragon 855 @ 2K: sigma=12 inside RepaintBoundary,
-/// automatically falls back to opaque elevated surface under highContrast or disableAnimations.
+/// Lightweight translucent Apple surface for floating functional chrome.
+/// Uses translucent elevated fill + 0.6dp hairline border (zero live BackdropFilter
+/// GPU readback overhead over scrolling 2K+ feeds on Android).
 class AppleGlassSurface extends StatelessWidget {
   const AppleGlassSurface({
     super.key,
@@ -23,44 +21,19 @@ class AppleGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.appleTokens;
-    final skipBlur = !enableBlur ||
-        MediaQuery.highContrastOf(context) ||
-        MediaQuery.disableAnimationsOf(context);
-    final shape = RoundedSuperellipseBorder(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shape = RoundedRectangleBorder(
       borderRadius: borderRadius,
       side: BorderSide(color: tokens.glassBorder, width: 0.6),
     );
-    final box = DecoratedBox(
-      decoration: ShapeDecoration(
-        color: skipBlur ? tokens.elevatedBg : tokens.glassBg,
-        shape: shape,
-        shadows: shadows,
-      ),
-      child: child,
-    );
-    if (skipBlur) return box;
     return RepaintBoundary(
       child: DecoratedBox(
         decoration: ShapeDecoration(
+          color: isDark ? const Color(0xEB1C1C1E) : const Color(0xF2FFFFFF),
           shape: shape,
           shadows: shadows,
         ),
-        child: ClipRRect(
-          borderRadius: borderRadius,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: tokens.glassBlurSigma,
-              sigmaY: tokens.glassBlurSigma,
-            ),
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: tokens.glassBg,
-                shape: shape,
-              ),
-              child: child,
-            ),
-          ),
-        ),
+        child: child,
       ),
     );
   }

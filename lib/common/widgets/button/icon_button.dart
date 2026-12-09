@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/design/apple_tokens.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget iconButton({
@@ -14,8 +16,13 @@ Widget iconButton({
   Color? foregroundColor = iconColor;
   if (context != null) {
     final colorScheme = ColorScheme.of(context);
-    backgroundColor = colorScheme.secondaryContainer;
-    foregroundColor = colorScheme.onSecondaryContainer;
+    if (Pref.appleStyleUi) {
+      backgroundColor = context.appleTokens.groupedTrackBg;
+      foregroundColor = colorScheme.onSurface;
+    } else {
+      backgroundColor = colorScheme.secondaryContainer;
+      foregroundColor = colorScheme.onSecondaryContainer;
+    }
   }
   return SizedBox(
     width: size,

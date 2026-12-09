@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'dart:async';
 import 'dart:io';
@@ -425,7 +424,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: '上一集',
         icon: Icon(
-          Pref.appleStyleUi ? CupertinoIcons.backward_fill : Icons.skip_previous,
+          Pref.appleStyleUi ? Icons.fast_rewind_rounded : Icons.skip_previous,
           size: Pref.appleStyleUi ? 18 : 22,
           color: Colors.white,
         ),
@@ -442,7 +441,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: '下一集',
         icon: Icon(
-          Pref.appleStyleUi ? CupertinoIcons.forward_fill : Icons.skip_next,
+          Pref.appleStyleUi ? Icons.fast_forward_rounded : Icons.skip_next,
           size: Pref.appleStyleUi ? 18 : 22,
           color: Colors.white,
         ),
@@ -757,29 +756,14 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 )
                 .toList();
           },
-          child: Pref.appleStyleUi
-              ? Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0x9E141418),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
-                  ),
-                  child: Text(
-                    "${plPlayerController.playbackSpeed}X",
-                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),
-                    semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
-                  ),
-                )
-              : Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    "${plPlayerController.playbackSpeed}X",
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
-                  ),
-                ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              "${plPlayerController.playbackSpeed}X",
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+              semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
+            ),
+          ),
         ),
       ),
 
@@ -848,27 +832,13 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 },
               );
             },
-            child: Pref.appleStyleUi
-                ? Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0x9E141418),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
-                    ),
-                    child: Text(
-                      currentVideoQa.shortDesc,
-                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),
-                    ),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      currentVideoQa.shortDesc,
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
-                    ),
-                  ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                currentVideoQa.shortDesc,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+              ),
+            ),
           );
         },
       ),
@@ -912,15 +882,40 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (isNotFileSource && flag) .qa,
       if (!plPlayerController.isDesktopPip) .fullscreen,
     ];
+    final leftRow = Row(
+      mainAxisSize: .min,
+      children: userSpecifyItemLeft.map(progressWidget).toList(),
+    );
+    final rightRow = Row(
+      mainAxisSize: .min,
+      children: userSpecifyItemRight.map(progressWidget).toList(),
+    );
+    if (Pref.appleStyleUi) {
+      final pillDeco = BoxDecoration(
+        color: const Color(0x9E141418),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
+      );
+      return PlayerBar(
+        left: DecoratedBox(
+          decoration: pillDeco,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            child: leftRow,
+          ),
+        ),
+        right: DecoratedBox(
+          decoration: pillDeco,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            child: rightRow,
+          ),
+        ),
+      );
+    }
     return PlayerBar(
-      left: Row(
-        mainAxisSize: .min,
-        children: userSpecifyItemLeft.map(progressWidget).toList(),
-      ),
-      right: Row(
-        mainAxisSize: .min,
-        children: userSpecifyItemRight.map(progressWidget).toList(),
-      ),
+      left: leftRow,
+      right: rightRow,
     );
   }
 

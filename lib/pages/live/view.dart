@@ -169,6 +169,7 @@ class _LivePageState extends State<LivePage>
               }),
             ),
           ),
+          const SizedBox(width: 6),
           iconButton(
             size: 26,
             iconSize: 18,
@@ -217,7 +218,7 @@ class _LivePageState extends State<LivePage>
     crossAxisSpacing: Style.cardSpace,
     maxCrossAxisExtent: Grid.smallCardWidth,
     childAspectRatio: Style.aspectRatio,
-    mainAxisExtent: textScaler.scale(90),
+    mainAxisExtent: textScaler.scale(Pref.appleStyleUi ? 62 : 90),
   );
 
   Widget _buildBody(LoadingState<List?> loadingState) {

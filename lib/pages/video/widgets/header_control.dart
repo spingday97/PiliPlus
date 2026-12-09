@@ -1702,7 +1702,17 @@ class HeaderControlState extends State<HeaderControl>
         mainAxisSize: .min,
         children: [
           PlayerBar(
-            left: Row(
+            left: DecoratedBox(
+              decoration: Pref.appleStyleUi
+                  ? BoxDecoration(
+                      color: const Color(0x9E141418),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
+                    )
+                  : const BoxDecoration(),
+              child: Padding(
+                padding: Pref.appleStyleUi ? const EdgeInsets.symmetric(horizontal: 4) : EdgeInsets.zero,
+                child: Row(
               mainAxisSize: .min,
               children: [
                 SizedBox(
@@ -1710,7 +1720,7 @@ class HeaderControlState extends State<HeaderControl>
                   height: btnHeight,
                   child: IconButton(
                     tooltip: '返回',
-                    style: _effectiveBtnStyle,
+                    style: btnStyle,
                     icon: const Icon(
                       FontAwesomeIcons.arrowLeft,
                       size: 15,
@@ -1727,7 +1737,7 @@ class HeaderControlState extends State<HeaderControl>
                     height: btnHeight,
                     child: IconButton(
                       tooltip: '返回主页',
-                      style: _effectiveBtnStyle,
+                      style: btnStyle,
                       icon: const Icon(
                         FontAwesomeIcons.house,
                         size: 15,
@@ -1737,8 +1747,20 @@ class HeaderControlState extends State<HeaderControl>
                     ),
                   ),
               ],
+                ),
+              ),
             ),
-            right: Row(
+            right: DecoratedBox(
+              decoration: Pref.appleStyleUi
+                  ? BoxDecoration(
+                      color: const Color(0x9E141418),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
+                    )
+                  : const BoxDecoration(),
+              child: Padding(
+                padding: Pref.appleStyleUi ? const EdgeInsets.symmetric(horizontal: 4) : EdgeInsets.zero,
+                child: Row(
               mainAxisSize: .min,
               children: [
                 // show current datetime
@@ -1751,7 +1773,7 @@ class HeaderControlState extends State<HeaderControl>
                       width: btnWidth,
                       height: btnHeight,
                       child: IconButton(
-                        style: _effectiveBtnStyle,
+                        style: btnStyle,
                         tooltip: '${isAlwaysOnTop ? '取消' : ''}置顶',
                         onPressed: () =>
                             plPlayerController.setAlwaysOnTop(!isAlwaysOnTop),
@@ -1777,7 +1799,7 @@ class HeaderControlState extends State<HeaderControl>
                         height: btnHeight,
                         child: IconButton(
                           tooltip: '听音频',
-                          style: _effectiveBtnStyle,
+                          style: btnStyle,
                           onPressed: videoDetailCtr.toAudioPage,
                           icon: const Icon(
                             Icons.headphones_outlined,
@@ -1791,7 +1813,7 @@ class HeaderControlState extends State<HeaderControl>
                       height: btnHeight,
                       child: IconButton(
                         tooltip: '投屏',
-                        style: _effectiveBtnStyle,
+                        style: btnStyle,
                         onPressed: videoDetailCtr.onCast,
                         icon: const Icon(
                           Icons.cast,
@@ -1807,7 +1829,7 @@ class HeaderControlState extends State<HeaderControl>
                       height: btnHeight,
                       child: IconButton(
                         tooltip: '提交片段',
-                        style: _effectiveBtnStyle,
+                        style: btnStyle,
                         onPressed: () => videoDetailCtr.onBlock(context),
                         icon: const Icon(
                           CustomIcons.shield_play_arrow,
@@ -1825,7 +1847,7 @@ class HeaderControlState extends State<HeaderControl>
                             height: btnHeight,
                             child: IconButton(
                               tooltip: '片段信息',
-                              style: _effectiveBtnStyle,
+                              style: btnStyle,
                               onPressed: videoDetailCtr.showSBDetail,
                               icon: const Icon(
                                 MdiIcons.advertisements,
@@ -1842,7 +1864,7 @@ class HeaderControlState extends State<HeaderControl>
                     height: btnHeight,
                     child: IconButton(
                       tooltip: '发弹幕',
-                      style: _effectiveBtnStyle,
+                      style: btnStyle,
                       onPressed: videoDetailCtr.showShootDanmakuSheet,
                       icon: const Icon(
                         Icons.comment_outlined,
@@ -1860,7 +1882,7 @@ class HeaderControlState extends State<HeaderControl>
                             plPlayerController.enableShowDanmaku.value;
                         return IconButton(
                           tooltip: "${enableShowDanmaku ? '关闭' : '开启'}弹幕",
-                          style: _effectiveBtnStyle,
+                          style: btnStyle,
                           onPressed: () {
                             final newVal = !enableShowDanmaku;
                             plPlayerController.enableShowDanmaku.value = newVal;
@@ -1892,7 +1914,7 @@ class HeaderControlState extends State<HeaderControl>
                   height: btnHeight,
                   child: IconButton(
                     tooltip: '弹幕设置',
-                    style: _effectiveBtnStyle,
+                    style: btnStyle,
                     onPressed: showSetDanmaku,
                     icon: const Icon(
                       size: 20,
@@ -1909,7 +1931,7 @@ class HeaderControlState extends State<HeaderControl>
                     height: btnHeight,
                     child: IconButton(
                       tooltip: '画中画',
-                      style: _effectiveBtnStyle,
+                      style: btnStyle,
                       onPressed: () {
                         if (PlatformUtils.isDesktop) {
                           plPlayerController.toggleDesktopPip();
@@ -1929,16 +1951,18 @@ class HeaderControlState extends State<HeaderControl>
                   height: btnHeight,
                   child: IconButton(
                     tooltip: "更多设置",
-                    style: _effectiveBtnStyle,
+                    style: btnStyle,
                     onPressed: showSettingSheet,
-                    icon: const Icon(
-                      Icons.more_vert_outlined,
+                    icon: Icon(
+                      Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined,
                       size: 19,
                       color: Colors.white,
                     ),
                   ),
                 ),
               ],
+                ),
+              ),
             ),
             title: title,
           ),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/hit_test.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/models/common/member/contribute_type.dart';
@@ -74,7 +75,7 @@ class _MemberContributeState extends State<MemberContribute>
                     vertical: 8,
                   ),
                   indicator: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer,
+                    color: Pref.appleStyleUi ? theme.colorScheme.onSurface : theme.colorScheme.secondaryContainer,
                     borderRadius: const BorderRadius.all(Radius.circular(20)),
                   ),
                   indicatorSize: .tab,
@@ -83,7 +84,7 @@ class _MemberContributeState extends State<MemberContribute>
                         context,
                       ).labelStyle?.copyWith(fontSize: 14) ??
                       const TextStyle(fontSize: 14),
-                  labelColor: theme.colorScheme.onSecondaryContainer,
+                  labelColor: Pref.appleStyleUi ? theme.colorScheme.surface : theme.colorScheme.onSecondaryContainer,
                   unselectedLabelColor: theme.colorScheme.outline,
                 ),
               ),

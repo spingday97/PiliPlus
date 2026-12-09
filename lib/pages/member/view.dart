@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'dart:io' show Platform;
@@ -376,10 +375,10 @@ class _MemberPageState extends State<MemberPage> {
       onPressed: () => Get.toNamed(
         '/memberSearch?mid=$_mid&uname=${_userController.username}',
       ),
-      icon: Icon(Pref.appleStyleUi ? CupertinoIcons.search : Icons.search_outlined),
+      icon: Icon(Pref.appleStyleUi ? Icons.search_rounded : Icons.search_outlined),
     ),
     PopupMenuButton(
-      icon: Icon(Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert),
+      icon: Icon(Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert),
       itemBuilder: (_) => <PopupMenuEntry>[
         if (_userController.account.mid != _mid) ...[
           PopupMenuItem(

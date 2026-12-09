@@ -595,8 +595,11 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             builder: (ctx) => SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                child: Row(
-                  children: [items[1], items[5], items[6], items[7]],
+                child: SizedBox(
+                  height: 64,
+                  child: Row(
+                    children: [items[1], items[5], items[6], items[7]],
+                  ),
                 ),
               ),
             ),

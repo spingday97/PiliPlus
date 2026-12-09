@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'dart:async';
 
@@ -65,8 +64,8 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
     final effectivePrimary = !isApple && primary;
     final effectiveIcon = isApple
         ? (icon == Icons.add
-            ? CupertinoIcons.create
-            : (icon == Icons.search ? CupertinoIcons.search : icon))
+            ? Icons.edit_outlined
+            : (icon == Icons.search ? Icons.search_rounded : icon))
         : icon;
     return Container(
       width: size,

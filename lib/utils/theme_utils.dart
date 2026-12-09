@@ -93,20 +93,70 @@ abstract final class ThemeUtils {
       navigationBarTheme: NavigationBarThemeData(
         surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
       ),
-      snackBarTheme: SnackBarThemeData(
-        elevation: 20,
-        actionTextColor: colorScheme.primary,
-        closeIconColor: colorScheme.secondary,
-        backgroundColor: colorScheme.secondaryContainer,
-        contentTextStyle: TextStyle(
-          fontFamily: fontFamily,
-          fontWeight: fontWeight,
-          color: colorScheme.onSecondaryContainer,
-        ),
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
-      ),
+      floatingActionButtonTheme: isApple
+          ? FloatingActionButtonThemeData(
+              backgroundColor: tokens.accent,
+              foregroundColor: Colors.white,
+              elevation: 2,
+              highlightElevation: 3,
+              shape: const StadiumBorder(),
+            )
+          : null,
+      tabBarTheme: isApple
+          ? TabBarThemeData(
+              dividerColor: Colors.transparent,
+              dividerHeight: 0,
+              labelColor: tokens.accent,
+              unselectedLabelColor: colorScheme.onSurfaceVariant,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: tokens.elevatedBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: tokens.hairlineBorder, width: 0.5),
+              ),
+            )
+          : null,
+      snackBarTheme: isApple
+          ? SnackBarThemeData(
+              elevation: 4,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: tokens.hairlineBorder, width: 0.5),
+              ),
+              actionTextColor: tokens.accent,
+              closeIconColor: colorScheme.onSurfaceVariant,
+              backgroundColor: tokens.elevatedBg,
+              contentTextStyle: TextStyle(
+                fontFamily: fontFamily,
+                fontWeight: fontWeight,
+                color: colorScheme.onSurface,
+              ),
+            )
+          : SnackBarThemeData(
+              elevation: 20,
+              actionTextColor: colorScheme.primary,
+              closeIconColor: colorScheme.secondary,
+              backgroundColor: colorScheme.secondaryContainer,
+              contentTextStyle: TextStyle(
+                fontFamily: fontFamily,
+                fontWeight: fontWeight,
+                color: colorScheme.onSecondaryContainer,
+              ),
+            ),
+      popupMenuTheme: isApple
+          ? PopupMenuThemeData(
+              elevation: 6,
+              color: tokens.elevatedBg,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: tokens.hairlineBorder, width: 0.5),
+              ),
+            )
+          : PopupMenuThemeData(
+              surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
+            ),
       cardTheme: isApple
           ? CardThemeData(
               elevation: 0,
@@ -136,11 +186,18 @@ abstract final class ThemeUtils {
       dialogTheme: DialogThemeData(
         titleTextStyle: TextStyle(
           fontSize: 18,
-          fontWeight: fontWeight,
+          fontWeight: isApple ? FontWeight.w600 : fontWeight,
           fontFamily: fontFamily,
           color: colorScheme.onSurface,
         ),
-        backgroundColor: colorScheme.surface,
+        backgroundColor: isApple ? tokens.elevatedBg : colorScheme.surface,
+        surfaceTintColor: isApple ? Colors.transparent : null,
+        shape: isApple
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: tokens.hairlineBorder, width: 0.5),
+              )
+            : null,
         constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
       ),
       bottomSheetTheme: isApple
@@ -174,16 +231,29 @@ abstract final class ThemeUtils {
       cupertinoOverrideTheme: CupertinoThemeData(
         selectionHandleColor: colorScheme.primary,
       ),
-      switchTheme: const SwitchThemeData(
-        padding: .zero,
-        materialTapTargetSize: .shrinkWrap,
-        thumbIcon: WidgetStateProperty<Icon?>.fromMap(
-          <WidgetStatesConstraint, Icon?>{
-            WidgetState.selected: Icon(Icons.done),
-            WidgetState.any: null,
-          },
-        ),
-      ),
+      switchTheme: isApple
+          ? SwitchThemeData(
+              padding: .zero,
+              materialTapTargetSize: .shrinkWrap,
+              thumbColor: const WidgetStatePropertyAll(Colors.white),
+              trackColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return const Color(0xFF34C759);
+                }
+                return tokens.groupedTrackBg;
+              }),
+              trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+            )
+          : const SwitchThemeData(
+              padding: .zero,
+              materialTapTargetSize: .shrinkWrap,
+              thumbIcon: WidgetStateProperty<Icon?>.fromMap(
+                <WidgetStatesConstraint, Icon?>{
+                  WidgetState.selected: Icon(Icons.done),
+                  WidgetState.any: null,
+                },
+              ),
+            ),
       expansionTileTheme: const ExpansionTileThemeData(
         shape: Border(),
         collapsedShape: Border(),
