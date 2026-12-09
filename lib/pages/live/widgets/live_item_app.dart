@@ -1,4 +1,7 @@
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/apple/apple_card.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/http/live.dart';
@@ -30,44 +33,45 @@ class LiveCardVApp extends StatelessWidget {
       title: item.title,
       cover: showFirstFrame ? item.systemCover : item.cover,
     );
-    return Stack(
-      children: [
-        Card(
-          child: InkWell(
-            onTap: () => PageUtils.toLiveRoom(item.roomid),
-            onLongPress: onLongPress,
-            onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-            borderRadius: const .all(.circular(12)),
-            child: Column(
-              crossAxisAlignment: .start,
-              children: [
-                AspectRatio(
-                  aspectRatio: Style.aspectRatio,
-                  child: LayoutBuilder(
-                    builder: (context, boxConstraints) => Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        NetworkImgLayer(
-                          src: showFirstFrame ? item.systemCover : item.cover,
-                          width: boxConstraints.maxWidth,
-                          height: boxConstraints.maxHeight,
-                          borderRadius: const .vertical(top: .circular(12)),
-                        ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: videoStat(),
-                        ),
-                      ],
-                    ),
+    final isApple = Pref.appleStyleUi;
+    final cardRadius = isApple ? context.appleTokens.cardRadius : 12.0;
+    final cardBody = InkWell(
+      onTap: () => PageUtils.toLiveRoom(item.roomid),
+      onLongPress: onLongPress,
+      onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
+      borderRadius: BorderRadius.all(Radius.circular(cardRadius)),
+      child: Column(
+        crossAxisAlignment: .start,
+        children: [
+          AspectRatio(
+            aspectRatio: Style.aspectRatio,
+            child: LayoutBuilder(
+              builder: (context, boxConstraints) => Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  NetworkImgLayer(
+                    src: showFirstFrame ? item.systemCover : item.cover,
+                    width: boxConstraints.maxWidth,
+                    height: boxConstraints.maxHeight,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(cardRadius)),
                   ),
-                ),
-                liveContent(theme),
-              ],
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: videoStat(),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+          liveContent(theme),
+        ],
+      ),
+    );
+    return Stack(
+      children: [
+        isApple ? AppleCard(child: cardBody) : Card(child: cardBody),
         if (!item.feedback.isNullOrEmpty)
           Positioned(
             right: -5,

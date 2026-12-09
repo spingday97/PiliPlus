@@ -141,11 +141,14 @@ class _HomePageState extends CommonPageState<HomePage>
     );
   }
   Widget customAppBar() {
+    final isApple = Pref.appleStyleUi;
     final isModern = Pref.modernCardUi;
-    final padding = isModern
+    final useLargeHeader = isApple || isModern;
+    final tokens = isApple ? context.appleTokens : null;
+    final padding = useLargeHeader
         ? const EdgeInsets.fromLTRB(18, 8, 14, 0)
         : const EdgeInsets.fromLTRB(14, 6, 14, 0);
-    final child = isModern
+    final child = useLargeHeader
         ? Row(
         children: [
           Text(
@@ -163,11 +166,11 @@ class _HomePageState extends CommonPageState<HomePage>
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: _colorScheme.surface,
+              color: tokens?.cardBg ?? _colorScheme.surface,
               shape: BoxShape.circle,
               border: Border.all(
-                color: _colorScheme.outline.withValues(alpha: 0.16),
-                width: 0.8,
+                color: tokens?.hairlineBorder ?? _colorScheme.outline.withValues(alpha: 0.16),
+                width: isApple ? 0.6 : 0.8,
               ),
             ),
             child: IconButton(

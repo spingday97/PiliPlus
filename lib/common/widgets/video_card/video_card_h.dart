@@ -9,7 +9,8 @@ import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/horizontal_video_model.dart';
 import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
-import 'package:PiliPlus/utils/neu_style.dart';
+import 'package:PiliPlus/common/widgets/apple/apple_card.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -125,10 +126,10 @@ class VideoCardH extends StatelessWidget {
             ),
           ),
           Positioned(
-            bottom: 0,
-            right: 12,
-            width: 29,
-            height: 29,
+            bottom: Pref.appleStyleUi ? -4 : 0,
+            right: Pref.appleStyleUi ? 6 : 12,
+            width: Pref.appleStyleUi ? 40 : 29,
+            height: Pref.appleStyleUi ? 40 : 29,
             child: VideoPopupMenu(
               iconSize: 17,
               videoItem: videoItem,
@@ -137,7 +138,14 @@ class VideoCardH extends StatelessWidget {
           ),
         ],
       ),
-    ); if (NeuStyle.enabled) { return Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5), child: Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 16, blur: 10, offset: 4), clipBehavior: Clip.antiAlias, child: child)); } return child;;
+    );
+    if (Pref.appleStyleUi) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        child: AppleCard(child: child),
+      );
+    }
+    return child;
   }
 
   Widget content(ThemeData theme) {
