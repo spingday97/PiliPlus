@@ -1,4 +1,4 @@
-name: Batch Gate Apple Style Behind Independent Switch
+name: Batch Phase 2 Apple Cards & Feed
 on:
   workflow_dispatch:
   push:
@@ -15,420 +15,380 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Add independent appleStyleUi toggle and restore default theme when off
+      - name: Implement Phase 2 Apple HIG cards & feed (gated behind Pref.appleStyleUi)
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. lib/utils/storage_key.dart
-          sk_p = Path("lib/utils/storage_key.dart")
-          sk_t = sk_p.read_text(encoding="utf-8")
-          if "appleStyleUi" not in sk_t:
-              old_sk = "modernCardUi = 'modernCardUi', iosStyleUi = 'iosStyleUi',"
-              new_sk = "modernCardUi = 'modernCardUi', iosStyleUi = 'iosStyleUi', appleStyleUi = 'appleStyleUi',"
-              assert old_sk in sk_t, "storage_key anchor not found"
-              sk_p.write_text(sk_t.replace(old_sk, new_sk, 1), encoding="utf-8")
+          # 1. Create lib/common/widgets/apple/apple_card.dart (zero-shadow 0.6dp hairline card for SD855 @ 2K)
+          Path("lib/common/widgets/apple").mkdir(parents=True, exist_ok=True)
+          Path("lib/common/widgets/apple/apple_card.dart").write_text(
+              "import 'package:PiliPlus/common/design/apple_tokens.dart';\n"
+              "import 'package:material_ui/material_ui.dart';\n\n"
+              "/// Lightweight Apple HIG content card: zero elevation, 0.6dp hairline border,\n"
+              "/// 14dp continuous radius, Clip.antiAlias. Zero GPU shadow passes on scrolling feeds.\n"
+              "class AppleCard extends StatelessWidget {\n"
+              "  const AppleCard({\n"
+              "    super.key,\n"
+              "    required this.child,\n"
+              "    this.radius,\n"
+              "  });\n\n"
+              "  final Widget child;\n"
+              "  final double? radius;\n\n"
+              "  @override\n"
+              "  Widget build(BuildContext context) {\n"
+              "    final tokens = context.appleTokens;\n"
+              "    final r = radius ?? tokens.cardRadius;\n"
+              "    return Material(\n"
+              "      color: tokens.cardBg,\n"
+              "      elevation: 0,\n"
+              "      clipBehavior: Clip.antiAlias,\n"
+              "      shape: RoundedRectangleBorder(\n"
+              "        borderRadius: BorderRadius.circular(r),\n"
+              "        side: BorderSide(color: tokens.hairlineBorder, width: 0.6),\n"
+              "      ),\n"
+              "      child: child,\n"
+              "    );\n"
+              "  }\n"
+              "}\n",
+              encoding="utf-8",
+          )
 
-          # 2. lib/utils/storage_pref.dart
-          sp_p = Path("lib/utils/storage_pref.dart")
-          sp_t = sp_p.read_text(encoding="utf-8")
-          if "appleStyleUi" not in sp_t:
-              old_sp = "  static bool get modernCardUi =>\n      _setting.get(SettingBoxKey.modernCardUi, defaultValue: false); static bool get iosStyleUi => false;"
-              new_sp = (
-                  "  static bool get modernCardUi =>\n"
-                  "      _setting.get(SettingBoxKey.modernCardUi, defaultValue: false);\n"
-                  "  static bool get iosStyleUi => false;\n"
-                  "  static bool get appleStyleUi =>\n"
-                  "      _setting.get(SettingBoxKey.appleStyleUi, defaultValue: false);"
-              )
-              assert old_sp in sp_t, "storage_pref anchor not found"
-              sp_p.write_text(sp_t.replace(old_sp, new_sp, 1), encoding="utf-8")
-
-          # 3. lib/pages/setting/models/style_settings.dart
-          ss_p = Path("lib/pages/setting/models/style_settings.dart")
-          ss_t = ss_p.read_text(encoding="utf-8")
-          if "SettingBoxKey.appleStyleUi" not in ss_t:
-              old_ss = "  PopupModel<_ColorPreset>("
-              new_ss = (
-                  "  SwitchModel(\n"
-                  "    title: 'Apple 风格界面',\n"
-                  "    subtitle: '独立启用 Apple HIG 细边框卡片、轻量毛玻璃底栏与侧滑过渡',\n"
-                  "    leading: const Icon(Icons.phone_iphone_outlined),\n"
-                  "    setKey: SettingBoxKey.appleStyleUi,\n"
-                  "    defaultVal: false,\n"
-                  "    onChanged: (_) => Get.forceAppUpdate(),\n"
-                  "  ),\n"
-                  "  PopupModel<_ColorPreset>("
-              )
-              assert old_ss in ss_t, "style_settings PopupModel anchor not found"
-              ss_t = ss_t.replace(old_ss, new_ss, 1)
-              old_ord = "const order = ['界面风格', '全局预设配色',"
-              new_ord = "const order = ['界面风格', 'Apple 风格界面', '全局预设配色',"
-              assert old_ord in ss_t, "style_settings order anchor not found"
-              ss_t = ss_t.replace(old_ord, new_ord, 1)
-              ss_p.write_text(ss_t, encoding="utf-8")
-
-          # 4. lib/utils/theme_utils.dart (gate all Apple overrides behind Pref.appleStyleUi)
-          tu_p = Path("lib/utils/theme_utils.dart")
-          tu_t = tu_p.read_text(encoding="utf-8")
-          if "package:PiliPlus/common/style.dart" not in tu_t:
-              tu_t = tu_t.replace(
-                  "import 'package:PiliPlus/common/design/apple_tokens.dart';\n",
-                  "import 'package:PiliPlus/common/design/apple_tokens.dart';\nimport 'package:PiliPlus/common/style.dart';\n",
+          # 2. Update lib/common/widgets/video_card/video_card_v.dart
+          vv_p = Path("lib/common/widgets/video_card/video_card_v.dart")
+          vv_t = vv_p.read_text(encoding="utf-8")
+          if "apple_card.dart" not in vv_t:
+              vv_t = vv_t.replace(
+                  "import 'package:PiliPlus/common/style.dart';\n",
+                  "import 'package:PiliPlus/common/design/apple_tokens.dart';\nimport 'package:PiliPlus/common/style.dart';\nimport 'package:PiliPlus/common/widgets/apple/apple_card.dart';\nimport 'package:PiliPlus/utils/storage_pref.dart';\n",
                   1,
               )
-          old_tu_head = (
-              "    final tokens = AppleDesignTokens.resolve(isDark: isDark);\n"
-              "    final theme = ThemeData(\n"
-              "      useMaterial3: true,\n"
-              "      colorScheme: colorScheme,\n"
-              "      scaffoldBackgroundColor: tokens.canvasBg,\n"
-              "      splashFactory: NoSplash.splashFactory,\n"
-              "      dividerTheme: DividerThemeData(\n"
-              "        color: tokens.hairlineBorder,\n"
-              "        thickness: 0.5,\n"
-              "        space: 0.5,\n"
-              "      ),\n"
-              "      extensions: <ThemeExtension<dynamic>>[tokens],"
+          old_vv = (
+              "  final inkWell = InkWell(\n"
+              "            onTap: onPushDetail,\n"
+              "            onLongPress: onLongPress,\n"
+              "            onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,\n"
+              "            borderRadius: const .all(.circular(12)),\n"
+              "            child: Column(\n"
+              "              crossAxisAlignment: .start,\n"
+              "              children: [\n"
+              "                AspectRatio(\n"
+              "                  aspectRatio: Style.aspectRatio,\n"
+              "                  child: LayoutBuilder(\n"
+              "                    builder: (context, boxConstraints) {\n"
+              "                      double maxWidth = boxConstraints.maxWidth;\n"
+              "                      double maxHeight = boxConstraints.maxHeight;\n"
+              "                      return Stack(\n"
+              "                        clipBehavior: Clip.none,\n"
+              "                        children: [\n"
+              "                          NetworkImgLayer(\n"
+              "                            src: videoItem.cover,\n"
+              "                            width: maxWidth,\n"
+              "                            height: maxHeight,\n"
+              "                            borderRadius: const .vertical(top: .circular(12)),\n"
+              "                          ),\n"
+              "                          if (videoItem.duration > 0)\n"
+              "                            PBadge(\n"
+              "                              bottom: 6,\n"
+              "                              right: 7,\n"
+              "                              size: .small,\n"
+              "                              type: .gray,\n"
+              "                              text: DurationUtils.formatDuration(\n"
+              "                                videoItem.duration,\n"
+              "                              ),\n"
+              "                            ),\n"
+              "                        ],\n"
+              "                      );\n"
+              "                    },\n"
+              "                  ),\n"
+              "                ),\n"
+              "                content(context),\n"
+              "              ],\n"
+              "            ),\n"
+              "       );\n"
+              "          return Stack(clipBehavior: Clip.none, children: [\n"
+              "            Card(child: inkWell),"
           )
-          new_tu_head = (
+          new_vv = (
               "    final isApple = Pref.appleStyleUi;\n"
-              "    final tokens = AppleDesignTokens.resolve(isDark: isDark);\n"
-              "    final theme = ThemeData(\n"
-              "      useMaterial3: true,\n"
-              "      colorScheme: colorScheme,\n"
-              "      scaffoldBackgroundColor: isApple ? tokens.canvasBg : null,\n"
-              "      splashFactory: isApple ? NoSplash.splashFactory : null,\n"
-              "      dividerTheme: isApple\n"
-              "          ? DividerThemeData(\n"
-              "              color: tokens.hairlineBorder,\n"
-              "              thickness: 0.5,\n"
-              "              space: 0.5,\n"
-              "            )\n"
-              "          : null,\n"
-              "      extensions: <ThemeExtension<dynamic>>[tokens],"
-          )
-          assert old_tu_head in tu_t, "theme_utils head not found"
-          tu_t = tu_t.replace(old_tu_head, new_tu_head, 1)
-
-          old_tu_appbar = (
-              "        scrolledUnderElevation: 0,\n"
-              "        surfaceTintColor: Colors.transparent,\n"
-              "        backgroundColor: tokens.canvasBg,"
-          )
-          new_tu_appbar = (
-              "        scrolledUnderElevation: 0,\n"
-              "        surfaceTintColor: isApple ? Colors.transparent : null,\n"
-              "        backgroundColor: isApple ? tokens.canvasBg : colorScheme.surface,"
-          )
-          assert old_tu_appbar in tu_t, "theme_utils appbar not found"
-          tu_t = tu_t.replace(old_tu_appbar, new_tu_appbar, 1)
-
-          old_tu_card = (
-              "      cardTheme: CardThemeData(\n"
-              "        elevation: 0,\n"
-              "        margin: EdgeInsets.zero,\n"
-              "        color: tokens.cardBg,\n"
-              "        shadowColor: Colors.transparent,\n"
-              "        surfaceTintColor: Colors.transparent,\n"
-              "        shape: RoundedRectangleBorder(\n"
-              "          borderRadius: BorderRadius.circular(tokens.cardRadius),\n"
-              "          side: BorderSide(color: tokens.hairlineBorder, width: 0.6),\n"
-              "        ),\n"
-              "      ),"
-          )
-          new_tu_card = (
-              "      cardTheme: isApple\n"
-              "          ? CardThemeData(\n"
-              "              elevation: 0,\n"
-              "              margin: EdgeInsets.zero,\n"
-              "              color: tokens.cardBg,\n"
-              "              shadowColor: Colors.transparent,\n"
-              "              surfaceTintColor: Colors.transparent,\n"
-              "              shape: RoundedRectangleBorder(\n"
-              "                borderRadius: BorderRadius.circular(tokens.cardRadius),\n"
-              "                side: BorderSide(color: tokens.hairlineBorder, width: 0.6),\n"
-              "              ),\n"
-              "            )\n"
-              "          : CardThemeData(\n"
-              "              elevation: 1,\n"
-              "              margin: EdgeInsets.zero,\n"
-              "              shadowColor: Colors.transparent,\n"
-              "              surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,\n"
-              "            ),"
-          )
-          assert old_tu_card in tu_t, "theme_utils card not found"
-          tu_t = tu_t.replace(old_tu_card, new_tu_card, 1)
-
-          old_tu_bs = (
-              "      bottomSheetTheme: BottomSheetThemeData(\n"
-              "        backgroundColor: tokens.elevatedBg,\n"
-              "        surfaceTintColor: Colors.transparent,\n"
-              "        shape: RoundedRectangleBorder(\n"
-              "          borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.sheetRadius)),\n"
-              "        ),\n"
-              "      ),"
-          )
-          new_tu_bs = (
-              "      bottomSheetTheme: isApple\n"
-              "          ? BottomSheetThemeData(\n"
-              "              backgroundColor: tokens.elevatedBg,\n"
-              "              surfaceTintColor: Colors.transparent,\n"
-              "              shape: RoundedRectangleBorder(\n"
-              "                borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.sheetRadius)),\n"
-              "              ),\n"
-              "            )\n"
-              "          : BottomSheetThemeData(\n"
-              "              backgroundColor: colorScheme.surface,\n"
-              "              shape: const RoundedRectangleBorder(\n"
-              "                borderRadius: Style.bottomSheetRadius,\n"
-              "              ),\n"
-              "            ),"
-          )
-          assert old_tu_bs in tu_t, "theme_utils bs not found"
-          tu_t = tu_t.replace(old_tu_bs, new_tu_bs, 1)
-
-          old_tu_pt = (
-              "      pageTransitionsTheme: const PageTransitionsTheme(\n"
-              "        builders: {\n"
-              "          TargetPlatform.android: CupertinoPageTransitionsBuilder(),\n"
-              "        },\n"
-              "      ),"
-          )
-          new_tu_pt = (
-              "      pageTransitionsTheme: PageTransitionsTheme(\n"
-              "        builders: {\n"
-              "          TargetPlatform.android: isApple\n"
-              "              ? const CupertinoPageTransitionsBuilder()\n"
-              "              : const ZoomPageTransitionsBuilder(),\n"
-              "        },\n"
-              "      ),"
-          )
-          assert old_tu_pt in tu_t, "theme_utils pt not found"
-          tu_t = tu_t.replace(old_tu_pt, new_tu_pt, 1)
-          tu_p.write_text(tu_t, encoding="utf-8")
-
-          # 5. lib/main.dart
-          m_p = Path("lib/main.dart")
-          m_t = m_p.read_text(encoding="utf-8")
-          old_m1 = "    if (Pref.modernCardUi || Pref.colorPreset > 0) {"
-          new_m1 = "    if (!Pref.appleStyleUi && (Pref.modernCardUi || Pref.colorPreset > 0)) {"
-          assert old_m1 in m_t, "main.dart modernCardUi block not found"
-          m_t = m_t.replace(old_m1, new_m1, 1)
-          old_m2 = "      defaultTransition: Pref.modernCardUi && Pref.pageTransition == Transition.native ? Transition.cupertino : Pref.pageTransition,"
-          new_m2 = "      defaultTransition: (Pref.appleStyleUi || Pref.modernCardUi) && Pref.pageTransition == Transition.native ? Transition.cupertino : Pref.pageTransition,"
-          assert old_m2 in m_t, "main.dart defaultTransition not found"
-          m_t = m_t.replace(old_m2, new_m2, 1)
-          m_p.write_text(m_t, encoding="utf-8")
-
-          # 6. lib/common/widgets/floating_navigation_bar.dart
-          fn_p = Path("lib/common/widgets/floating_navigation_bar.dart")
-          fn_t = fn_p.read_text(encoding="utf-8")
-          old_fn = (
-              "    final isModern = Pref.modernCardUi;\n"
-              "    return Padding(\n"
-              "      padding: .fromLTRB(\n"
-              "        padding.left,\n"
-              "        0,\n"
-              "        padding.right,\n"
-              "        bottomPadding + padding.bottom,\n"
-              "      ),\n"
-              "      child: SizedBox(\n"
-              "        height: isModern ? 54.0 : _kNavigationHeight,\n"
-              "        width: totalWidth,\n"
-              "        child: AppleGlassSurface(\n"
-              "          borderRadius: _kBorderRadius,\n"
-              "          shadows: [\n"
-              "            BoxShadow(\n"
-              "              color: colors.isDark\n"
-              "                  ? Colors.black.withValues(alpha: 0.34)\n"
-              "                  : Colors.black.withValues(alpha: 0.09),\n"
-              "              blurRadius: 14,\n"
-              "              offset: const Offset(0, 5),\n"
+              "    final cardRadius = isApple ? context.appleTokens.cardRadius : 12.0;\n"
+              "    final inkWell = InkWell(\n"
+              "      onTap: onPushDetail,\n"
+              "      onLongPress: onLongPress,\n"
+              "      onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,\n"
+              "      borderRadius: BorderRadius.all(Radius.circular(cardRadius)),\n"
+              "      child: Column(\n"
+              "        crossAxisAlignment: .start,\n"
+              "        children: [\n"
+              "          AspectRatio(\n"
+              "            aspectRatio: Style.aspectRatio,\n"
+              "            child: LayoutBuilder(\n"
+              "              builder: (context, boxConstraints) {\n"
+              "                double maxWidth = boxConstraints.maxWidth;\n"
+              "                double maxHeight = boxConstraints.maxHeight;\n"
+              "                return Stack(\n"
+              "                  clipBehavior: Clip.none,\n"
+              "                  children: [\n"
+              "                    NetworkImgLayer(\n"
+              "                      src: videoItem.cover,\n"
+              "                      width: maxWidth,\n"
+              "                      height: maxHeight,\n"
+              "                      borderRadius: BorderRadius.vertical(top: Radius.circular(cardRadius)),\n"
+              "                    ),\n"
+              "                    if (videoItem.duration > 0)\n"
+              "                      PBadge(\n"
+              "                        bottom: 6,\n"
+              "                        right: 7,\n"
+              "                        size: .small,\n"
+              "                        type: .gray,\n"
+              "                        text: DurationUtils.formatDuration(\n"
+              "                          videoItem.duration,\n"
+              "                        ),\n"
+              "                      ),\n"
+              "                  ],\n"
+              "                );\n"
+              "              },\n"
               "            ),\n"
-              "          ],\n"
-              "          child: Padding("
-          )
-          new_fn = (
-              "    final isModern = Pref.modernCardUi;\n"
-              "    final isApple = Pref.appleStyleUi;\n"
-              "    Widget wrapSurface(Widget inner) {\n"
-              "      if (isApple) {\n"
-              "        return AppleGlassSurface(\n"
-              "          borderRadius: _kBorderRadius,\n"
-              "          shadows: [\n"
-              "            BoxShadow(\n"
-              "              color: colors.isDark\n"
-              "                  ? Colors.black.withValues(alpha: 0.34)\n"
-              "                  : Colors.black.withValues(alpha: 0.09),\n"
-              "              blurRadius: 14,\n"
-              "              offset: const Offset(0, 5),\n"
-              "            ),\n"
-              "          ],\n"
-              "          child: inner,\n"
-              "        );\n"
-              "      }\n"
-              "      return DecoratedBox(\n"
-              "        decoration: ShapeDecoration(\n"
-              "          color: isModern\n"
-              "              ? (colors.isDark ? const Color(0xFF242936) : Colors.white)\n"
-              "              : baseBg.withValues(alpha: 0.94),\n"
-              "          shadows: [\n"
-              "            BoxShadow(\n"
-              "              color: colors.isDark\n"
-              "                  ? Colors.black.withValues(alpha: 0.36)\n"
-              "                  : Colors.black.withValues(alpha: 0.10),\n"
-              "              blurRadius: 18,\n"
-              "              offset: const Offset(0, 6),\n"
-              "            ),\n"
-              "          ],\n"
-              "          shape: RoundedSuperellipseBorder(\n"
-              "            side: isModern\n"
-              "                ? BorderSide(\n"
-              "                    color: colors.isDark\n"
-              "                        ? Colors.white.withValues(alpha: 0.12)\n"
-              "                        : Colors.black.withValues(alpha: 0.08),\n"
-              "                    width: 0.8,\n"
-              "                  )\n"
-              "                : defaults.borderSide,\n"
-              "            borderRadius: _kBorderRadius,\n"
               "          ),\n"
-              "        ),\n"
-              "        child: inner,\n"
+              "          content(context),\n"
+              "        ],\n"
+              "      ),\n"
+              "    );\n"
+              "    return Stack(clipBehavior: Clip.none, children: [\n"
+              "      isApple ? AppleCard(child: inkWell) : Card(child: inkWell),"
+          )
+          assert old_vv in vv_t, "video_card_v block not found"
+          vv_p.write_text(vv_t.replace(old_vv, new_vv, 1), encoding="utf-8")
+
+          # 3. Update lib/common/widgets/video_card/video_card_h.dart (clean NeuStyle + gate AppleCard)
+          vh_p = Path("lib/common/widgets/video_card/video_card_h.dart")
+          vh_t = vh_p.read_text(encoding="utf-8")
+          vh_t = vh_t.replace(
+              "import 'package:PiliPlus/utils/neu_style.dart';\n",
+              "import 'package:PiliPlus/common/widgets/apple/apple_card.dart';\nimport 'package:PiliPlus/utils/storage_pref.dart';\n",
+              1,
+          )
+          old_vh_menu = (
+              "          Positioned(\n"
+              "            bottom: 0,\n"
+              "            right: 12,\n"
+              "            width: 29,\n"
+              "            height: 29,\n"
+              "            child: VideoPopupMenu("
+          )
+          new_vh_menu = (
+              "          Positioned(\n"
+              "            bottom: Pref.appleStyleUi ? -4 : 0,\n"
+              "            right: Pref.appleStyleUi ? 6 : 12,\n"
+              "            width: Pref.appleStyleUi ? 40 : 29,\n"
+              "            height: Pref.appleStyleUi ? 40 : 29,\n"
+              "            child: VideoPopupMenu("
+          )
+          assert old_vh_menu in vh_t, "video_card_h menu not found"
+          vh_t = vh_t.replace(old_vh_menu, new_vh_menu, 1)
+
+          old_vh_end = "    ); if (NeuStyle.enabled) { return Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5), child: Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 16, blur: 10, offset: 4), clipBehavior: Clip.antiAlias, child: child)); } return child;;"
+          new_vh_end = (
+              "    );\n"
+              "    if (Pref.appleStyleUi) {\n"
+              "      return Padding(\n"
+              "        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),\n"
+              "        child: AppleCard(child: child),\n"
               "      );\n"
               "    }\n"
-              "    return Padding(\n"
-              "      padding: .fromLTRB(\n"
-              "        padding.left,\n"
-              "        0,\n"
-              "        padding.right,\n"
-              "        bottomPadding + padding.bottom,\n"
-              "      ),\n"
-              "      child: SizedBox(\n"
-              "        height: (isModern || isApple) ? 54.0 : _kNavigationHeight,\n"
-              "        width: totalWidth,\n"
-              "        child: wrapSurface(\n"
-              "          Padding("
+              "    return child;"
           )
-          assert old_fn in fn_t, "floating_nav block not found"
-          fn_p.write_text(fn_t.replace(old_fn, new_fn, 1), encoding="utf-8")
+          assert old_vh_end in vh_t, "video_card_h NeuStyle block not found"
+          vh_p.write_text(vh_t.replace(old_vh_end, new_vh_end, 1), encoding="utf-8")
 
-          # 7. lib/pages/home/view.dart
+          # 4. Update lib/pages/live/widgets/live_item_app.dart
+          lv_p = Path("lib/pages/live/widgets/live_item_app.dart")
+          lv_t = lv_p.read_text(encoding="utf-8")
+          if "apple_card.dart" not in lv_t:
+              lv_t = lv_t.replace(
+                  "import 'package:PiliPlus/common/style.dart';\n",
+                  "import 'package:PiliPlus/common/design/apple_tokens.dart';\nimport 'package:PiliPlus/common/style.dart';\nimport 'package:PiliPlus/common/widgets/apple/apple_card.dart';\nimport 'package:PiliPlus/utils/storage_pref.dart';\n",
+                  1,
+              )
+          old_lv = (
+              "    return Stack(\n"
+              "      children: [\n"
+              "        Card(\n"
+              "          child: InkWell(\n"
+              "            onTap: () => PageUtils.toLiveRoom(item.roomid),\n"
+              "            onLongPress: onLongPress,\n"
+              "            onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,\n"
+              "            borderRadius: const .all(.circular(12)),\n"
+              "            child: Column(\n"
+              "              crossAxisAlignment: .start,\n"
+              "              children: [\n"
+              "                AspectRatio(\n"
+              "                  aspectRatio: Style.aspectRatio,\n"
+              "                  child: LayoutBuilder(\n"
+              "                    builder: (context, boxConstraints) => Stack(\n"
+              "                      clipBehavior: Clip.none,\n"
+              "                      children: [\n"
+              "                        NetworkImgLayer(\n"
+              "                          src: showFirstFrame ? item.systemCover : item.cover,\n"
+              "                          width: boxConstraints.maxWidth,\n"
+              "                          height: boxConstraints.maxHeight,\n"
+              "                          borderRadius: const .vertical(top: .circular(12)),\n"
+              "                        ),\n"
+              "                        Positioned(\n"
+              "                          left: 0,\n"
+              "                          right: 0,\n"
+              "                          bottom: 0,\n"
+              "                          child: videoStat(),\n"
+              "                        ),\n"
+              "                      ],\n"
+              "                    ),\n"
+              "                  ),\n"
+              "                ),\n"
+              "                liveContent(theme),\n"
+              "              ],\n"
+              "            ),\n"
+              "          ),\n"
+              "        ),"
+          )
+          new_lv = (
+              "    final isApple = Pref.appleStyleUi;\n"
+              "    final cardRadius = isApple ? context.appleTokens.cardRadius : 12.0;\n"
+              "    final cardBody = InkWell(\n"
+              "      onTap: () => PageUtils.toLiveRoom(item.roomid),\n"
+              "      onLongPress: onLongPress,\n"
+              "      onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,\n"
+              "      borderRadius: BorderRadius.all(Radius.circular(cardRadius)),\n"
+              "      child: Column(\n"
+              "        crossAxisAlignment: .start,\n"
+              "        children: [\n"
+              "          AspectRatio(\n"
+              "            aspectRatio: Style.aspectRatio,\n"
+              "            child: LayoutBuilder(\n"
+              "              builder: (context, boxConstraints) => Stack(\n"
+              "                clipBehavior: Clip.none,\n"
+              "                children: [\n"
+              "                  NetworkImgLayer(\n"
+              "                    src: showFirstFrame ? item.systemCover : item.cover,\n"
+              "                    width: boxConstraints.maxWidth,\n"
+              "                    height: boxConstraints.maxHeight,\n"
+              "                    borderRadius: BorderRadius.vertical(top: Radius.circular(cardRadius)),\n"
+              "                  ),\n"
+              "                  Positioned(\n"
+              "                    left: 0,\n"
+              "                    right: 0,\n"
+              "                    bottom: 0,\n"
+              "                    child: videoStat(),\n"
+              "                  ),\n"
+              "                ],\n"
+              "              ),\n"
+              "            ),\n"
+              "          ),\n"
+              "          liveContent(theme),\n"
+              "        ],\n"
+              "      ),\n"
+              "    );\n"
+              "    return Stack(\n"
+              "      children: [\n"
+              "        isApple ? AppleCard(child: cardBody) : Card(child: cardBody),"
+          )
+          assert old_lv in lv_t, "live_item_app block not found"
+          lv_p.write_text(lv_t.replace(old_lv, new_lv, 1), encoding="utf-8")
+
+          # 5. Update lib/pages/dynamics/widgets/dynamic_panel.dart (clean NeuStyle + gate AppleCard)
+          dp_p = Path("lib/pages/dynamics/widgets/dynamic_panel.dart")
+          dp_t = dp_p.read_text(encoding="utf-8")
+          dp_t = dp_t.replace(
+              "import 'package:PiliPlus/utils/neu_style.dart';\n",
+              "import 'package:PiliPlus/common/widgets/apple/apple_card.dart';\nimport 'package:PiliPlus/utils/storage_pref.dart';\n",
+              1,
+          )
+          old_dp = "    } if (NeuStyle.enabled && !isDetail) { return Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 6), child: Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 18, blur: 10, offset: 4), clipBehavior: Clip.antiAlias, child: child)); }"
+          new_dp = (
+              "    }\n"
+              "    if (Pref.appleStyleUi && !isDetail) {\n"
+              "      return Padding(\n"
+              "        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),\n"
+              "        child: AppleCard(child: child),\n"
+              "      );\n"
+              "    }"
+          )
+          assert old_dp in dp_t, "dynamic_panel NeuStyle block not found"
+          dp_p.write_text(dp_t.replace(old_dp, new_dp, 1), encoding="utf-8")
+
+          # 6. Update lib/pages/home/view.dart customAppBar for independent appleStyleUi
           hv_p = Path("lib/pages/home/view.dart")
           hv_t = hv_p.read_text(encoding="utf-8")
-          old_hv = (
-              "      final tokens = context.appleTokens;\n"
-              "      tabBar = Padding(\n"
-              "        padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),\n"
-              "        child: Container(\n"
-              "          height: 40,\n"
-              "          width: double.infinity,\n"
-              "          padding: const EdgeInsets.all(3),\n"
-              "          decoration: BoxDecoration(\n"
-              "            color: tokens.groupedTrackBg,\n"
-              "            borderRadius: BorderRadius.circular(20),\n"
-              "            border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
-              "          ),\n"
-              "          child: TabBar(\n"
-              "            controller: _homeController.tabController,\n"
-              "            tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),\n"
-              "            isScrollable: true,\n"
-              "            dividerColor: Colors.transparent,\n"
-              "            dividerHeight: 0,\n"
-              "            splashBorderRadius: BorderRadius.circular(17),\n"
-              "            tabAlignment: TabAlignment.center,\n"
-              "            indicatorSize: TabBarIndicatorSize.tab,\n"
-              "            indicator: BoxDecoration(\n"
-              "              color: tokens.elevatedBg,\n"
-              "              borderRadius: BorderRadius.circular(17),\n"
-              "              border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
+          old_hv_bar = (
+              "  Widget customAppBar() {\n"
+              "    final isModern = Pref.modernCardUi;\n"
+              "    final padding = isModern\n"
+              "        ? const EdgeInsets.fromLTRB(18, 8, 14, 0)\n"
+              "        : const EdgeInsets.fromLTRB(14, 6, 14, 0);\n"
+              "    final child = isModern\n"
+              "        ? Row(\n"
+              "        children: [\n"
+              "          Text(\n"
+              "            '探索',\n"
+              "            style: TextStyle(\n"
+              "              fontSize: 26,\n"
+              "              fontWeight: FontWeight.w800,\n"
+              "              letterSpacing: -0.5,\n"
+              "              height: 1.1,\n"
+              "              color: _colorScheme.onSurface,\n"
               "            ),\n"
-              "            labelColor: tokens.accent,\n"
-              "            unselectedLabelColor: _colorScheme.onSurfaceVariant,\n"
-              "            onTap: (_) {\n"
-              "              feedBack();\n"
-              "              if (!_homeController.tabController.indexIsChanging) {\n"
-              "                _homeController.animateToTop();\n"
-              "              }\n"
-              "            },\n"
               "          ),\n"
-              "        ),\n"
-              "      );"
-          )
-          new_hv = (
-              "      if (Pref.appleStyleUi) {\n"
-              "        final tokens = context.appleTokens;\n"
-              "        tabBar = Padding(\n"
-              "          padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),\n"
-              "          child: Container(\n"
-              "            height: 40,\n"
-              "            width: double.infinity,\n"
-              "            padding: const EdgeInsets.all(3),\n"
+              "          const Spacer(),\n"
+              "          Container(\n"
+              "            width: 44,\n"
+              "            height: 44,\n"
               "            decoration: BoxDecoration(\n"
-              "              color: tokens.groupedTrackBg,\n"
-              "              borderRadius: BorderRadius.circular(20),\n"
-              "              border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
-              "            ),\n"
-              "            child: TabBar(\n"
-              "              controller: _homeController.tabController,\n"
-              "              tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),\n"
-              "              isScrollable: true,\n"
-              "              dividerColor: Colors.transparent,\n"
-              "              dividerHeight: 0,\n"
-              "              splashBorderRadius: BorderRadius.circular(17),\n"
-              "              tabAlignment: TabAlignment.center,\n"
-              "              indicatorSize: TabBarIndicatorSize.tab,\n"
-              "              indicator: BoxDecoration(\n"
-              "                color: tokens.elevatedBg,\n"
-              "                borderRadius: BorderRadius.circular(17),\n"
-              "                border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
+              "              color: _colorScheme.surface,\n"
+              "              shape: BoxShape.circle,\n"
+              "              border: Border.all(\n"
+              "                color: _colorScheme.outline.withValues(alpha: 0.16),\n"
+              "                width: 0.8,\n"
               "              ),\n"
-              "              labelColor: tokens.accent,\n"
-              "              unselectedLabelColor: _colorScheme.onSurfaceVariant,\n"
-              "              onTap: (_) {\n"
-              "                feedBack();\n"
-              "                if (!_homeController.tabController.indexIsChanging) {\n"
-              "                  _homeController.animateToTop();\n"
-              "                }\n"
-              "              },\n"
-              "            ),\n"
-              "          ),\n"
-              "        );\n"
-              "      } else {\n"
-              "        tabBar = Padding(\n"
-              "          padding: const EdgeInsets.only(top: 4),\n"
-              "          child: SizedBox(\n"
-              "            height: 42,\n"
-              "            width: double.infinity,\n"
-              "            child: TabBar(\n"
-              "              controller: _homeController.tabController,\n"
-              "              tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),\n"
-              "              isScrollable: true,\n"
-              "              dividerColor: Colors.transparent,\n"
-              "              dividerHeight: 0,\n"
-              "              splashBorderRadius: Style.mdRadius,\n"
-              "              tabAlignment: isModern ? TabAlignment.start : TabAlignment.center,\n"
-              "              padding: isModern ? const EdgeInsets.symmetric(horizontal: 14) : null,\n"
-              "              indicatorSize: isModern ? TabBarIndicatorSize.tab : null,\n"
-              "              indicatorPadding: isModern ? const EdgeInsets.symmetric(vertical: 5) : EdgeInsets.zero,\n"
-              "              indicator: isModern ? BoxDecoration(color: _colorScheme.primary, borderRadius: BorderRadius.circular(18)) : null,\n"
-              "              labelColor: isModern ? _colorScheme.onPrimary : null,\n"
-              "              unselectedLabelColor: isModern ? _colorScheme.onSurfaceVariant : null,\n"
-              "              onTap: (_) {\n"
-              "                feedBack();\n"
-              "                if (!_homeController.tabController.indexIsChanging) {\n"
-              "                  _homeController.animateToTop();\n"
-              "                }\n"
-              "              },\n"
-              "            ),\n"
-              "          ),\n"
-              "        );\n"
-              "      }"
+              "            ),"
           )
-          assert old_hv in hv_t, "home view tabBar block not found"
-          hv_p.write_text(hv_t.replace(old_hv, new_hv, 1), encoding="utf-8")
+          new_hv_bar = (
+              "  Widget customAppBar() {\n"
+              "    final isApple = Pref.appleStyleUi;\n"
+              "    final isModern = Pref.modernCardUi;\n"
+              "    final useLargeHeader = isApple || isModern;\n"
+              "    final tokens = isApple ? context.appleTokens : null;\n"
+              "    final padding = useLargeHeader\n"
+              "        ? const EdgeInsets.fromLTRB(18, 8, 14, 0)\n"
+              "        : const EdgeInsets.fromLTRB(14, 6, 14, 0);\n"
+              "    final child = useLargeHeader\n"
+              "        ? Row(\n"
+              "        children: [\n"
+              "          Text(\n"
+              "            '探索',\n"
+              "            style: TextStyle(\n"
+              "              fontSize: 26,\n"
+              "              fontWeight: FontWeight.w800,\n"
+              "              letterSpacing: -0.5,\n"
+              "              height: 1.1,\n"
+              "              color: _colorScheme.onSurface,\n"
+              "            ),\n"
+              "          ),\n"
+              "          const Spacer(),\n"
+              "          Container(\n"
+              "            width: 44,\n"
+              "            height: 44,\n"
+              "            decoration: BoxDecoration(\n"
+              "              color: tokens?.cardBg ?? _colorScheme.surface,\n"
+              "              shape: BoxShape.circle,\n"
+              "              border: Border.all(\n"
+              "                color: tokens?.hairlineBorder ?? _colorScheme.outline.withValues(alpha: 0.16),\n"
+              "                width: isApple ? 0.6 : 0.8,\n"
+              "              ),\n"
+              "            ),"
+          )
+          assert old_hv_bar in hv_t, "home customAppBar block not found"
+          hv_p.write_text(hv_t.replace(old_hv_bar, new_hv_bar, 1), encoding="utf-8")
 
-          print("Independent appleStyleUi switch applied cleanly!")
+          print("Phase 2 Apple HIG cards & feed applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -441,15 +401,15 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/utils/storage_key.dart lib/utils/storage_pref.dart lib/utils/theme_utils.dart
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/main.dart lib/pages/setting/models/style_settings.dart lib/common/widgets/floating_navigation_bar.dart lib/pages/home/view.dart
+          flutter analyze --no-fatal-infos lib/common/widgets/apple/apple_card.dart lib/common/widgets/video_card/video_card_v.dart lib/common/widgets/video_card/video_card_h.dart lib/pages/live/widgets/live_item_app.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/pages/dynamics/widgets/dynamic_panel.dart lib/pages/home/view.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/utils/storage_key.dart lib/utils/storage_pref.dart lib/pages/setting/models/style_settings.dart lib/utils/theme_utils.dart lib/main.dart lib/common/widgets/floating_navigation_bar.dart lib/pages/home/view.dart
+          git add lib/common/widgets/apple/apple_card.dart lib/common/widgets/video_card/video_card_v.dart lib/common/widgets/video_card/video_card_h.dart lib/pages/live/widgets/live_item_app.dart lib/pages/dynamics/widgets/dynamic_panel.dart lib/pages/home/view.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Gate Apple HIG architecture behind independent appleStyleUi switch (default off)"
+            git commit -m "Phase 2 Apple HIG cards & feed gated behind appleStyleUi"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
