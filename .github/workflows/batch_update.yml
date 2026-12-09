@@ -1,4 +1,4 @@
-name: Batch Phase 1 Apple Architecture
+name: Batch Gate Apple Style Behind Independent Switch
 on:
   workflow_dispatch:
   push:
@@ -15,215 +15,69 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Implement Phase 1 Apple HIG architecture tuned for Android 12 / SD855
+      - name: Add independent appleStyleUi toggle and restore default theme when off
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. Create lib/common/design/apple_tokens.dart
-          Path("lib/common/design").mkdir(parents=True, exist_ok=True)
-          Path("lib/common/design/apple_tokens.dart").write_text(
-              "import 'package:material_ui/material_ui.dart';\n\n"
-              "class AppleDesignTokens extends ThemeExtension<AppleDesignTokens> {\n"
-              "  const AppleDesignTokens({\n"
-              "    required this.canvasBg,\n"
-              "    required this.cardBg,\n"
-              "    required this.elevatedBg,\n"
-              "    required this.groupedTrackBg,\n"
-              "    required this.glassBg,\n"
-              "    required this.glassBorder,\n"
-              "    required this.hairlineBorder,\n"
-              "    required this.accent,\n"
-              "    this.cardRadius = 14.0,\n"
-              "    this.sheetRadius = 24.0,\n"
-              "    this.glassBlurSigma = 12.0,\n"
-              "  });\n\n"
-              "  final Color canvasBg;\n"
-              "  final Color cardBg;\n"
-              "  final Color elevatedBg;\n"
-              "  final Color groupedTrackBg;\n"
-              "  final Color glassBg;\n"
-              "  final Color glassBorder;\n"
-              "  final Color hairlineBorder;\n"
-              "  final Color accent;\n"
-              "  final double cardRadius;\n"
-              "  final double sheetRadius;\n"
-              "  final double glassBlurSigma;\n\n"
-              "  static const light = AppleDesignTokens(\n"
-              "    canvasBg: Color(0xFFF2F2F7),\n"
-              "    cardBg: Color(0xFFFFFFFF),\n"
-              "    elevatedBg: Color(0xFFFFFFFF),\n"
-              "    groupedTrackBg: Color(0xFFE5E5EA),\n"
-              "    glassBg: Color(0xD4FFFFFF),\n"
-              "    glassBorder: Color(0x18000000),\n"
-              "    hairlineBorder: Color(0x12000000),\n"
-              "    accent: Color(0xFFE54B78),\n"
-              "  );\n\n"
-              "  static const dark = AppleDesignTokens(\n"
-              "    canvasBg: Color(0xFF0B0C10),\n"
-              "    cardBg: Color(0xFF1C1C1E),\n"
-              "    elevatedBg: Color(0xFF242428),\n"
-              "    groupedTrackBg: Color(0xFF1C1C1E),\n"
-              "    glassBg: Color(0xCC1C1C1E),\n"
-              "    glassBorder: Color(0x24FFFFFF),\n"
-              "    hairlineBorder: Color(0x18FFFFFF),\n"
-              "    accent: Color(0xFFFB7299),\n"
-              "  );\n\n"
-              "  static const pureBlack = AppleDesignTokens(\n"
-              "    canvasBg: Color(0xFF000000),\n"
-              "    cardBg: Color(0xFF141416),\n"
-              "    elevatedBg: Color(0xFF1C1C1E),\n"
-              "    groupedTrackBg: Color(0xFF141416),\n"
-              "    glassBg: Color(0xD4141416),\n"
-              "    glassBorder: Color(0x24FFFFFF),\n"
-              "    hairlineBorder: Color(0x1AFFFFFF),\n"
-              "    accent: Color(0xFFFB7299),\n"
-              "  );\n\n"
-              "  static AppleDesignTokens resolve({required bool isDark, bool isPureBlack = false}) {\n"
-              "    if (!isDark) return light;\n"
-              "    return isPureBlack ? pureBlack : dark;\n"
-              "  }\n\n"
-              "  @override\n"
-              "  AppleDesignTokens copyWith({\n"
-              "    Color? canvasBg,\n"
-              "    Color? cardBg,\n"
-              "    Color? elevatedBg,\n"
-              "    Color? groupedTrackBg,\n"
-              "    Color? glassBg,\n"
-              "    Color? glassBorder,\n"
-              "    Color? hairlineBorder,\n"
-              "    Color? accent,\n"
-              "    double? cardRadius,\n"
-              "    double? sheetRadius,\n"
-              "    double? glassBlurSigma,\n"
-              "  }) {\n"
-              "    return AppleDesignTokens(\n"
-              "      canvasBg: canvasBg ?? this.canvasBg,\n"
-              "      cardBg: cardBg ?? this.cardBg,\n"
-              "      elevatedBg: elevatedBg ?? this.elevatedBg,\n"
-              "      groupedTrackBg: groupedTrackBg ?? this.groupedTrackBg,\n"
-              "      glassBg: glassBg ?? this.glassBg,\n"
-              "      glassBorder: glassBorder ?? this.glassBorder,\n"
-              "      hairlineBorder: hairlineBorder ?? this.hairlineBorder,\n"
-              "      accent: accent ?? this.accent,\n"
-              "      cardRadius: cardRadius ?? this.cardRadius,\n"
-              "      sheetRadius: sheetRadius ?? this.sheetRadius,\n"
-              "      glassBlurSigma: glassBlurSigma ?? this.glassBlurSigma,\n"
-              "    );\n"
-              "  }\n\n"
-              "  @override\n"
-              "  AppleDesignTokens lerp(ThemeExtension<AppleDesignTokens>? other, double t) {\n"
-              "    if (other is! AppleDesignTokens) return this;\n"
-              "    return AppleDesignTokens(\n"
-              "      canvasBg: Color.lerp(canvasBg, other.canvasBg, t)!,\n"
-              "      cardBg: Color.lerp(cardBg, other.cardBg, t)!,\n"
-              "      elevatedBg: Color.lerp(elevatedBg, other.elevatedBg, t)!,\n"
-              "      groupedTrackBg: Color.lerp(groupedTrackBg, other.groupedTrackBg, t)!,\n"
-              "      glassBg: Color.lerp(glassBg, other.glassBg, t)!,\n"
-              "      glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,\n"
-              "      hairlineBorder: Color.lerp(hairlineBorder, other.hairlineBorder, t)!,\n"
-              "      accent: Color.lerp(accent, other.accent, t)!,\n"
-              "      cardRadius: cardRadius,\n"
-              "      sheetRadius: sheetRadius,\n"
-              "      glassBlurSigma: glassBlurSigma,\n"
-              "    );\n"
-              "  }\n"
-              "}\n\n"
-              "extension AppleTokensBuildContext on BuildContext {\n"
-              "  AppleDesignTokens get appleTokens {\n"
-              "    final theme = Theme.of(this);\n"
-              "    return theme.extension<AppleDesignTokens>() ??\n"
-              "        AppleDesignTokens.resolve(isDark: theme.brightness == Brightness.dark);\n"
-              "  }\n"
-              "}\n",
-              encoding="utf-8",
-          )
+          # 1. lib/utils/storage_key.dart
+          sk_p = Path("lib/utils/storage_key.dart")
+          sk_t = sk_p.read_text(encoding="utf-8")
+          if "appleStyleUi" not in sk_t:
+              old_sk = "modernCardUi = 'modernCardUi', iosStyleUi = 'iosStyleUi',"
+              new_sk = "modernCardUi = 'modernCardUi', iosStyleUi = 'iosStyleUi', appleStyleUi = 'appleStyleUi',"
+              assert old_sk in sk_t, "storage_key anchor not found"
+              sk_p.write_text(sk_t.replace(old_sk, new_sk, 1), encoding="utf-8")
 
-          # 2. Create lib/common/widgets/apple/apple_glass_surface.dart (RepaintBoundary + lightweight 12px blur + highContrast/reduceMotion fallback)
-          Path("lib/common/widgets/apple").mkdir(parents=True, exist_ok=True)
-          Path("lib/common/widgets/apple/apple_glass_surface.dart").write_text(
-              "import 'dart:ui' show ImageFilter;\n\n"
-              "import 'package:PiliPlus/common/design/apple_tokens.dart';\n"
-              "import 'package:material_ui/material_ui.dart';\n\n"
-              "/// Lightweight Liquid Glass surface for floating functional chrome.\n"
-              "/// Tuned for Android 12 / Snapdragon 855 @ 2K: sigma=12 inside RepaintBoundary,\n"
-              "/// automatically falls back to opaque elevated surface under highContrast or disableAnimations.\n"
-              "class AppleGlassSurface extends StatelessWidget {\n"
-              "  const AppleGlassSurface({\n"
-              "    super.key,\n"
-              "    required this.child,\n"
-              "    required this.borderRadius,\n"
-              "    this.enableBlur = true,\n"
-              "    this.shadows,\n"
-              "  });\n\n"
-              "  final Widget child;\n"
-              "  final BorderRadius borderRadius;\n"
-              "  final bool enableBlur;\n"
-              "  final List<BoxShadow>? shadows;\n\n"
-              "  @override\n"
-              "  Widget build(BuildContext context) {\n"
-              "    final tokens = context.appleTokens;\n"
-              "    final skipBlur = !enableBlur ||\n"
-              "        MediaQuery.highContrastOf(context) ||\n"
-              "        MediaQuery.disableAnimationsOf(context);\n"
-              "    final shape = RoundedSuperellipseBorder(\n"
-              "      borderRadius: borderRadius,\n"
-              "      side: BorderSide(color: tokens.glassBorder, width: 0.6),\n"
-              "    );\n"
-              "    final box = DecoratedBox(\n"
-              "      decoration: ShapeDecoration(\n"
-              "        color: skipBlur ? tokens.elevatedBg : tokens.glassBg,\n"
-              "        shape: shape,\n"
-              "        shadows: shadows,\n"
-              "      ),\n"
-              "      child: child,\n"
-              "    );\n"
-              "    if (skipBlur) return box;\n"
-              "    return RepaintBoundary(\n"
-              "      child: DecoratedBox(\n"
-              "        decoration: ShapeDecoration(\n"
-              "          shape: shape,\n"
-              "          shadows: shadows,\n"
-              "        ),\n"
-              "        child: ClipRRect(\n"
-              "          borderRadius: borderRadius,\n"
-              "          child: BackdropFilter(\n"
-              "            filter: ImageFilter.blur(\n"
-              "              sigmaX: tokens.glassBlurSigma,\n"
-              "              sigmaY: tokens.glassBlurSigma,\n"
-              "            ),\n"
-              "            child: DecoratedBox(\n"
-              "              decoration: ShapeDecoration(\n"
-              "                color: tokens.glassBg,\n"
-              "                shape: shape,\n"
-              "              ),\n"
-              "              child: child,\n"
-              "            ),\n"
-              "          ),\n"
-              "        ),\n"
-              "      ),\n"
-              "    );\n"
-              "  }\n"
-              "}\n",
-              encoding="utf-8",
-          )
+          # 2. lib/utils/storage_pref.dart
+          sp_p = Path("lib/utils/storage_pref.dart")
+          sp_t = sp_p.read_text(encoding="utf-8")
+          if "appleStyleUi" not in sp_t:
+              old_sp = "  static bool get modernCardUi =>\n      _setting.get(SettingBoxKey.modernCardUi, defaultValue: false); static bool get iosStyleUi => false;"
+              new_sp = (
+                  "  static bool get modernCardUi =>\n"
+                  "      _setting.get(SettingBoxKey.modernCardUi, defaultValue: false);\n"
+                  "  static bool get iosStyleUi => false;\n"
+                  "  static bool get appleStyleUi =>\n"
+                  "      _setting.get(SettingBoxKey.appleStyleUi, defaultValue: false);"
+              )
+              assert old_sp in sp_t, "storage_pref anchor not found"
+              sp_p.write_text(sp_t.replace(old_sp, new_sp, 1), encoding="utf-8")
 
-          # 3. Update lib/utils/theme_utils.dart: attach AppleDesignTokens, zero-elevation hairline cards, Apple sheets/dialogs/dividers, Cupertino page transitions
+          # 3. lib/pages/setting/models/style_settings.dart
+          ss_p = Path("lib/pages/setting/models/style_settings.dart")
+          ss_t = ss_p.read_text(encoding="utf-8")
+          if "SettingBoxKey.appleStyleUi" not in ss_t:
+              old_ss = "  PopupModel<_ColorPreset>("
+              new_ss = (
+                  "  SwitchModel(\n"
+                  "    title: 'Apple 风格界面',\n"
+                  "    subtitle: '独立启用 Apple HIG 细边框卡片、轻量毛玻璃底栏与侧滑过渡',\n"
+                  "    leading: const Icon(Icons.phone_iphone_outlined),\n"
+                  "    setKey: SettingBoxKey.appleStyleUi,\n"
+                  "    defaultVal: false,\n"
+                  "    onChanged: (_) => Get.forceAppUpdate(),\n"
+                  "  ),\n"
+                  "  PopupModel<_ColorPreset>("
+              )
+              assert old_ss in ss_t, "style_settings PopupModel anchor not found"
+              ss_t = ss_t.replace(old_ss, new_ss, 1)
+              old_ord = "const order = ['界面风格', '全局预设配色',"
+              new_ord = "const order = ['界面风格', 'Apple 风格界面', '全局预设配色',"
+              assert old_ord in ss_t, "style_settings order anchor not found"
+              ss_t = ss_t.replace(old_ord, new_ord, 1)
+              ss_p.write_text(ss_t, encoding="utf-8")
+
+          # 4. lib/utils/theme_utils.dart (gate all Apple overrides behind Pref.appleStyleUi)
           tu_p = Path("lib/utils/theme_utils.dart")
           tu_t = tu_p.read_text(encoding="utf-8")
-          if "apple_tokens.dart" not in tu_t:
+          if "package:PiliPlus/common/style.dart" not in tu_t:
               tu_t = tu_t.replace(
-                  "import 'package:PiliPlus/common/style.dart';\n",
                   "import 'package:PiliPlus/common/design/apple_tokens.dart';\n",
+                  "import 'package:PiliPlus/common/design/apple_tokens.dart';\nimport 'package:PiliPlus/common/style.dart';\n",
                   1,
               )
-              tu_t = tu_t.replace(
-                  "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoThemeData;\n",
-                  "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder, CupertinoThemeData;\n",
-                  1,
-              )
-          old_tu_start = "    final theme = ThemeData(\n      useMaterial3: true,\n      colorScheme: colorScheme,"
-          new_tu_start = (
+          old_tu_head = (
               "    final tokens = AppleDesignTokens.resolve(isDark: isDark);\n"
               "    final theme = ThemeData(\n"
               "      useMaterial3: true,\n"
@@ -237,30 +91,40 @@ jobs:
               "      ),\n"
               "      extensions: <ThemeExtension<dynamic>>[tokens],"
           )
-          assert old_tu_start in tu_t, "ThemeData start not found"
-          tu_t = tu_t.replace(old_tu_start, new_tu_start, 1)
-
-          old_appbar = (
-              "        scrolledUnderElevation: 0,\n"
-              "        backgroundColor: colorScheme.surface,"
+          new_tu_head = (
+              "    final isApple = Pref.appleStyleUi;\n"
+              "    final tokens = AppleDesignTokens.resolve(isDark: isDark);\n"
+              "    final theme = ThemeData(\n"
+              "      useMaterial3: true,\n"
+              "      colorScheme: colorScheme,\n"
+              "      scaffoldBackgroundColor: isApple ? tokens.canvasBg : null,\n"
+              "      splashFactory: isApple ? NoSplash.splashFactory : null,\n"
+              "      dividerTheme: isApple\n"
+              "          ? DividerThemeData(\n"
+              "              color: tokens.hairlineBorder,\n"
+              "              thickness: 0.5,\n"
+              "              space: 0.5,\n"
+              "            )\n"
+              "          : null,\n"
+              "      extensions: <ThemeExtension<dynamic>>[tokens],"
           )
-          new_appbar = (
+          assert old_tu_head in tu_t, "theme_utils head not found"
+          tu_t = tu_t.replace(old_tu_head, new_tu_head, 1)
+
+          old_tu_appbar = (
               "        scrolledUnderElevation: 0,\n"
               "        surfaceTintColor: Colors.transparent,\n"
               "        backgroundColor: tokens.canvasBg,"
           )
-          assert old_appbar in tu_t, "AppBarTheme anchor not found"
-          tu_t = tu_t.replace(old_appbar, new_appbar, 1)
-
-          old_card = (
-              "      cardTheme: CardThemeData(\n"
-              "        elevation: 1,\n"
-              "        margin: EdgeInsets.zero,\n"
-              "        shadowColor: Colors.transparent,\n"
-              "        surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,\n"
-              "      ),"
+          new_tu_appbar = (
+              "        scrolledUnderElevation: 0,\n"
+              "        surfaceTintColor: isApple ? Colors.transparent : null,\n"
+              "        backgroundColor: isApple ? tokens.canvasBg : colorScheme.surface,"
           )
-          new_card = (
+          assert old_tu_appbar in tu_t, "theme_utils appbar not found"
+          tu_t = tu_t.replace(old_tu_appbar, new_tu_appbar, 1)
+
+          old_tu_card = (
               "      cardTheme: CardThemeData(\n"
               "        elevation: 0,\n"
               "        margin: EdgeInsets.zero,\n"
@@ -273,18 +137,30 @@ jobs:
               "        ),\n"
               "      ),"
           )
-          assert old_card in tu_t, "CardThemeData anchor not found"
-          tu_t = tu_t.replace(old_card, new_card, 1)
-
-          old_bs = (
-              "      bottomSheetTheme: BottomSheetThemeData(\n"
-              "        backgroundColor: colorScheme.surface,\n"
-              "        shape: const RoundedRectangleBorder(\n"
-              "          borderRadius: Style.bottomSheetRadius,\n"
-              "        ),\n"
-              "      ),"
+          new_tu_card = (
+              "      cardTheme: isApple\n"
+              "          ? CardThemeData(\n"
+              "              elevation: 0,\n"
+              "              margin: EdgeInsets.zero,\n"
+              "              color: tokens.cardBg,\n"
+              "              shadowColor: Colors.transparent,\n"
+              "              surfaceTintColor: Colors.transparent,\n"
+              "              shape: RoundedRectangleBorder(\n"
+              "                borderRadius: BorderRadius.circular(tokens.cardRadius),\n"
+              "                side: BorderSide(color: tokens.hairlineBorder, width: 0.6),\n"
+              "              ),\n"
+              "            )\n"
+              "          : CardThemeData(\n"
+              "              elevation: 1,\n"
+              "              margin: EdgeInsets.zero,\n"
+              "              shadowColor: Colors.transparent,\n"
+              "              surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,\n"
+              "            ),"
           )
-          new_bs = (
+          assert old_tu_card in tu_t, "theme_utils card not found"
+          tu_t = tu_t.replace(old_tu_card, new_tu_card, 1)
+
+          old_tu_bs = (
               "      bottomSheetTheme: BottomSheetThemeData(\n"
               "        backgroundColor: tokens.elevatedBg,\n"
               "        surfaceTintColor: Colors.transparent,\n"
@@ -293,59 +169,73 @@ jobs:
               "        ),\n"
               "      ),"
           )
-          assert old_bs in tu_t, "BottomSheetThemeData anchor not found"
-          tu_t = tu_t.replace(old_bs, new_bs, 1)
+          new_tu_bs = (
+              "      bottomSheetTheme: isApple\n"
+              "          ? BottomSheetThemeData(\n"
+              "              backgroundColor: tokens.elevatedBg,\n"
+              "              surfaceTintColor: Colors.transparent,\n"
+              "              shape: RoundedRectangleBorder(\n"
+              "                borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.sheetRadius)),\n"
+              "              ),\n"
+              "            )\n"
+              "          : BottomSheetThemeData(\n"
+              "              backgroundColor: colorScheme.surface,\n"
+              "              shape: const RoundedRectangleBorder(\n"
+              "                borderRadius: Style.bottomSheetRadius,\n"
+              "              ),\n"
+              "            ),"
+          )
+          assert old_tu_bs in tu_t, "theme_utils bs not found"
+          tu_t = tu_t.replace(old_tu_bs, new_tu_bs, 1)
 
-          old_pt = "          TargetPlatform.android: ZoomPageTransitionsBuilder(),"
-          new_pt = "          TargetPlatform.android: CupertinoPageTransitionsBuilder(),"
-          assert old_pt in tu_t, "PageTransitionsTheme anchor not found"
-          tu_t = tu_t.replace(old_pt, new_pt, 1)
-
-          old_dark = "    return theme.copyWith(\n      canvasColor: Colors.black,"
-          new_dark = "    return theme.copyWith(\n      extensions: const <ThemeExtension<dynamic>>[AppleDesignTokens.pureBlack],\n      canvasColor: Colors.black,"
-          assert old_dark in tu_t, "darkenTheme anchor not found"
-          tu_t = tu_t.replace(old_dark, new_dark, 1)
+          old_tu_pt = (
+              "      pageTransitionsTheme: const PageTransitionsTheme(\n"
+              "        builders: {\n"
+              "          TargetPlatform.android: CupertinoPageTransitionsBuilder(),\n"
+              "        },\n"
+              "      ),"
+          )
+          new_tu_pt = (
+              "      pageTransitionsTheme: PageTransitionsTheme(\n"
+              "        builders: {\n"
+              "          TargetPlatform.android: isApple\n"
+              "              ? const CupertinoPageTransitionsBuilder()\n"
+              "              : const ZoomPageTransitionsBuilder(),\n"
+              "        },\n"
+              "      ),"
+          )
+          assert old_tu_pt in tu_t, "theme_utils pt not found"
+          tu_t = tu_t.replace(old_tu_pt, new_tu_pt, 1)
           tu_p.write_text(tu_t, encoding="utf-8")
 
-          # 4. Update lib/common/widgets/floating_navigation_bar.dart: use AppleGlassSurface (sigma=12 inside RepaintBoundary)
+          # 5. lib/main.dart
+          m_p = Path("lib/main.dart")
+          m_t = m_p.read_text(encoding="utf-8")
+          old_m1 = "    if (Pref.modernCardUi || Pref.colorPreset > 0) {"
+          new_m1 = "    if (!Pref.appleStyleUi && (Pref.modernCardUi || Pref.colorPreset > 0)) {"
+          assert old_m1 in m_t, "main.dart modernCardUi block not found"
+          m_t = m_t.replace(old_m1, new_m1, 1)
+          old_m2 = "      defaultTransition: Pref.modernCardUi && Pref.pageTransition == Transition.native ? Transition.cupertino : Pref.pageTransition,"
+          new_m2 = "      defaultTransition: (Pref.appleStyleUi || Pref.modernCardUi) && Pref.pageTransition == Transition.native ? Transition.cupertino : Pref.pageTransition,"
+          assert old_m2 in m_t, "main.dart defaultTransition not found"
+          m_t = m_t.replace(old_m2, new_m2, 1)
+          m_p.write_text(m_t, encoding="utf-8")
+
+          # 6. lib/common/widgets/floating_navigation_bar.dart
           fn_p = Path("lib/common/widgets/floating_navigation_bar.dart")
           fn_t = fn_p.read_text(encoding="utf-8")
-          if "apple_glass_surface.dart" not in fn_t:
-              fn_t = fn_t.replace(
-                  "import 'package:PiliPlus/utils/extension/theme_ext.dart';\n",
-                  "import 'package:PiliPlus/common/widgets/apple/apple_glass_surface.dart';\nimport 'package:PiliPlus/utils/extension/theme_ext.dart';\n",
-                  1,
-              )
-          old_fn_box = (
-              "        child: DecoratedBox(\n"
-              "          decoration: ShapeDecoration(\n"
-              "            color: isModern\n"
-              "                ? (colors.isDark ? const Color(0xFF242936) : Colors.white)\n"
-              "                : baseBg.withValues(alpha: 0.94),\n"
-              "            shadows: [\n"
-              "              BoxShadow(\n"
-              "                color: colors.isDark\n"
-              "                    ? Colors.black.withValues(alpha: 0.36)\n"
-              "                    : Colors.black.withValues(alpha: 0.10),\n"
-              "                blurRadius: 18,\n"
-              "                offset: const Offset(0, 6),\n"
-              "              ),\n"
-              "            ],\n"
-              "            shape: RoundedSuperellipseBorder(\n"
-              "              side: isModern\n"
-              "                  ? BorderSide(\n"
-              "                      color: colors.isDark\n"
-              "                          ? Colors.white.withValues(alpha: 0.12)\n"
-              "                          : Colors.black.withValues(alpha: 0.08),\n"
-              "                      width: 0.8,\n"
-              "                    )\n"
-              "                  : defaults.borderSide,\n"
-              "              borderRadius: _kBorderRadius,\n"
-              "            ),\n"
-              "          ),\n"
-              "          child: Padding("
-          )
-          new_fn_box = (
+          old_fn = (
+              "    final isModern = Pref.modernCardUi;\n"
+              "    return Padding(\n"
+              "      padding: .fromLTRB(\n"
+              "        padding.left,\n"
+              "        0,\n"
+              "        padding.right,\n"
+              "        bottomPadding + padding.bottom,\n"
+              "      ),\n"
+              "      child: SizedBox(\n"
+              "        height: isModern ? 54.0 : _kNavigationHeight,\n"
+              "        width: totalWidth,\n"
               "        child: AppleGlassSurface(\n"
               "          borderRadius: _kBorderRadius,\n"
               "          shadows: [\n"
@@ -359,41 +249,74 @@ jobs:
               "          ],\n"
               "          child: Padding("
           )
-          assert old_fn_box in fn_t, "floating_nav DecoratedBox not found"
-          fn_t = fn_t.replace(old_fn_box, new_fn_box, 1)
-          fn_p.write_text(fn_t, encoding="utf-8")
+          new_fn = (
+              "    final isModern = Pref.modernCardUi;\n"
+              "    final isApple = Pref.appleStyleUi;\n"
+              "    Widget wrapSurface(Widget inner) {\n"
+              "      if (isApple) {\n"
+              "        return AppleGlassSurface(\n"
+              "          borderRadius: _kBorderRadius,\n"
+              "          shadows: [\n"
+              "            BoxShadow(\n"
+              "              color: colors.isDark\n"
+              "                  ? Colors.black.withValues(alpha: 0.34)\n"
+              "                  : Colors.black.withValues(alpha: 0.09),\n"
+              "              blurRadius: 14,\n"
+              "              offset: const Offset(0, 5),\n"
+              "            ),\n"
+              "          ],\n"
+              "          child: inner,\n"
+              "        );\n"
+              "      }\n"
+              "      return DecoratedBox(\n"
+              "        decoration: ShapeDecoration(\n"
+              "          color: isModern\n"
+              "              ? (colors.isDark ? const Color(0xFF242936) : Colors.white)\n"
+              "              : baseBg.withValues(alpha: 0.94),\n"
+              "          shadows: [\n"
+              "            BoxShadow(\n"
+              "              color: colors.isDark\n"
+              "                  ? Colors.black.withValues(alpha: 0.36)\n"
+              "                  : Colors.black.withValues(alpha: 0.10),\n"
+              "              blurRadius: 18,\n"
+              "              offset: const Offset(0, 6),\n"
+              "            ),\n"
+              "          ],\n"
+              "          shape: RoundedSuperellipseBorder(\n"
+              "            side: isModern\n"
+              "                ? BorderSide(\n"
+              "                    color: colors.isDark\n"
+              "                        ? Colors.white.withValues(alpha: 0.12)\n"
+              "                        : Colors.black.withValues(alpha: 0.08),\n"
+              "                    width: 0.8,\n"
+              "                  )\n"
+              "                : defaults.borderSide,\n"
+              "            borderRadius: _kBorderRadius,\n"
+              "          ),\n"
+              "        ),\n"
+              "        child: inner,\n"
+              "      );\n"
+              "    }\n"
+              "    return Padding(\n"
+              "      padding: .fromLTRB(\n"
+              "        padding.left,\n"
+              "        0,\n"
+              "        padding.right,\n"
+              "        bottomPadding + padding.bottom,\n"
+              "      ),\n"
+              "      child: SizedBox(\n"
+              "        height: (isModern || isApple) ? 54.0 : _kNavigationHeight,\n"
+              "        width: totalWidth,\n"
+              "        child: wrapSurface(\n"
+              "          Padding("
+          )
+          assert old_fn in fn_t, "floating_nav block not found"
+          fn_p.write_text(fn_t.replace(old_fn, new_fn, 1), encoding="utf-8")
 
-          # 5. Update lib/pages/home/view.dart: Apple segmented pill tab bar on groupedTrackBg
+          # 7. lib/pages/home/view.dart
           hv_p = Path("lib/pages/home/view.dart")
           hv_t = hv_p.read_text(encoding="utf-8")
-          if "apple_tokens.dart" not in hv_t:
-              hv_t = hv_t.replace(
-                  "import 'package:PiliPlus/common/style.dart';\n",
-                  "import 'package:PiliPlus/common/design/apple_tokens.dart';\nimport 'package:PiliPlus/common/style.dart';\n",
-                  1,
-              )
-          old_hv_tab = (
-              "      tabBar = Padding(\n"
-              "        padding: const EdgeInsets.only(top: 4),\n"
-              "        child: SizedBox(\n"
-              "          height: 42,\n"
-              "          width: double.infinity,\n"
-              "          child: TabBar(\n"
-              "            controller: _homeController.tabController,\n"
-              "            tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),\n"
-              "            isScrollable: true,\n"
-              "            dividerColor: Colors.transparent,\n"
-              "            dividerHeight: 0,\n"
-              "            splashBorderRadius: Style.mdRadius,\n"
-              "            tabAlignment:isModern ? TabAlignment.start :  TabAlignment.center,\n"
-              "            padding: isModern ? const EdgeInsets.symmetric(horizontal: 14) : null,\n"
-              "            indicatorSize: isModern ? TabBarIndicatorSize.tab : null,\n"
-              "indicatorPadding: isModern ? const EdgeInsets.symmetric(vertical: 5) : EdgeInsets.zero,\n"
-              "indicator: isModern ? BoxDecoration(color: _colorScheme.primary, borderRadius: BorderRadius.circular(18)) : null,\n"
-              "labelColor: isModern ? _colorScheme.onPrimary : null,\n"
-              "unselectedLabelColor: isModern ? _colorScheme.onSurfaceVariant : null,"
-          )
-          new_hv_tab = (
+          old_hv = (
               "      final tokens = context.appleTokens;\n"
               "      tabBar = Padding(\n"
               "        padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),\n"
@@ -421,13 +344,91 @@ jobs:
               "              border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
               "            ),\n"
               "            labelColor: tokens.accent,\n"
-              "            unselectedLabelColor: _colorScheme.onSurfaceVariant,"
+              "            unselectedLabelColor: _colorScheme.onSurfaceVariant,\n"
+              "            onTap: (_) {\n"
+              "              feedBack();\n"
+              "              if (!_homeController.tabController.indexIsChanging) {\n"
+              "                _homeController.animateToTop();\n"
+              "              }\n"
+              "            },\n"
+              "          ),\n"
+              "        ),\n"
+              "      );"
           )
-          assert old_hv_tab in hv_t, "home tabBar block not found"
-          hv_t = hv_t.replace(old_hv_tab, new_hv_tab, 1)
-          hv_p.write_text(hv_t, encoding="utf-8")
+          new_hv = (
+              "      if (Pref.appleStyleUi) {\n"
+              "        final tokens = context.appleTokens;\n"
+              "        tabBar = Padding(\n"
+              "          padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),\n"
+              "          child: Container(\n"
+              "            height: 40,\n"
+              "            width: double.infinity,\n"
+              "            padding: const EdgeInsets.all(3),\n"
+              "            decoration: BoxDecoration(\n"
+              "              color: tokens.groupedTrackBg,\n"
+              "              borderRadius: BorderRadius.circular(20),\n"
+              "              border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
+              "            ),\n"
+              "            child: TabBar(\n"
+              "              controller: _homeController.tabController,\n"
+              "              tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),\n"
+              "              isScrollable: true,\n"
+              "              dividerColor: Colors.transparent,\n"
+              "              dividerHeight: 0,\n"
+              "              splashBorderRadius: BorderRadius.circular(17),\n"
+              "              tabAlignment: TabAlignment.center,\n"
+              "              indicatorSize: TabBarIndicatorSize.tab,\n"
+              "              indicator: BoxDecoration(\n"
+              "                color: tokens.elevatedBg,\n"
+              "                borderRadius: BorderRadius.circular(17),\n"
+              "                border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
+              "              ),\n"
+              "              labelColor: tokens.accent,\n"
+              "              unselectedLabelColor: _colorScheme.onSurfaceVariant,\n"
+              "              onTap: (_) {\n"
+              "                feedBack();\n"
+              "                if (!_homeController.tabController.indexIsChanging) {\n"
+              "                  _homeController.animateToTop();\n"
+              "                }\n"
+              "              },\n"
+              "            ),\n"
+              "          ),\n"
+              "        );\n"
+              "      } else {\n"
+              "        tabBar = Padding(\n"
+              "          padding: const EdgeInsets.only(top: 4),\n"
+              "          child: SizedBox(\n"
+              "            height: 42,\n"
+              "            width: double.infinity,\n"
+              "            child: TabBar(\n"
+              "              controller: _homeController.tabController,\n"
+              "              tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),\n"
+              "              isScrollable: true,\n"
+              "              dividerColor: Colors.transparent,\n"
+              "              dividerHeight: 0,\n"
+              "              splashBorderRadius: Style.mdRadius,\n"
+              "              tabAlignment: isModern ? TabAlignment.start : TabAlignment.center,\n"
+              "              padding: isModern ? const EdgeInsets.symmetric(horizontal: 14) : null,\n"
+              "              indicatorSize: isModern ? TabBarIndicatorSize.tab : null,\n"
+              "              indicatorPadding: isModern ? const EdgeInsets.symmetric(vertical: 5) : EdgeInsets.zero,\n"
+              "              indicator: isModern ? BoxDecoration(color: _colorScheme.primary, borderRadius: BorderRadius.circular(18)) : null,\n"
+              "              labelColor: isModern ? _colorScheme.onPrimary : null,\n"
+              "              unselectedLabelColor: isModern ? _colorScheme.onSurfaceVariant : null,\n"
+              "              onTap: (_) {\n"
+              "                feedBack();\n"
+              "                if (!_homeController.tabController.indexIsChanging) {\n"
+              "                  _homeController.animateToTop();\n"
+              "                }\n"
+              "              },\n"
+              "            ),\n"
+              "          ),\n"
+              "        );\n"
+              "      }"
+          )
+          assert old_hv in hv_t, "home view tabBar block not found"
+          hv_p.write_text(hv_t.replace(old_hv, new_hv, 1), encoding="utf-8")
 
-          print("Phase 1 Apple HIG architecture applied cleanly!")
+          print("Independent appleStyleUi switch applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -440,15 +441,15 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos lib/common/design/apple_tokens.dart lib/common/widgets/apple/apple_glass_surface.dart lib/utils/theme_utils.dart
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/common/widgets/floating_navigation_bar.dart lib/pages/home/view.dart
+          flutter analyze --no-fatal-infos lib/utils/storage_key.dart lib/utils/storage_pref.dart lib/utils/theme_utils.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/main.dart lib/pages/setting/models/style_settings.dart lib/common/widgets/floating_navigation_bar.dart lib/pages/home/view.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/common/design/apple_tokens.dart lib/common/widgets/apple/apple_glass_surface.dart lib/utils/theme_utils.dart lib/common/widgets/floating_navigation_bar.dart lib/pages/home/view.dart
+          git add lib/utils/storage_key.dart lib/utils/storage_pref.dart lib/pages/setting/models/style_settings.dart lib/utils/theme_utils.dart lib/main.dart lib/common/widgets/floating_navigation_bar.dart lib/pages/home/view.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Phase 1 Apple HIG architecture: tokens, global ThemeData, Cupertino transitions, lightweight glass nav"
+            git commit -m "Gate Apple HIG architecture behind independent appleStyleUi switch (default off)"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger Build APK
