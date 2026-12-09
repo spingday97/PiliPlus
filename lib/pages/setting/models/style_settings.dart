@@ -419,23 +419,16 @@ List<SettingsModel> get styleSettings => _prioritizeStyle([
  PopupModel<_UiStyle>(
      title: '界面风格',
      leading: const Icon(Icons.style_outlined),
-     value: () => Pref.modernCardUi ? _UiStyle.modern : _UiStyle.md3,
+     value: () => Pref.appleStyleUi ? _UiStyle.apple : Pref.modernCardUi ? _UiStyle.modern : _UiStyle.md3,
      items: _UiStyle.values,
      onSelected: (value, setState) {
          GStorage.setting.put(SettingBoxKey.modernCardUi, value == _UiStyle.modern);
+         GStorage.setting.put(SettingBoxKey.appleStyleUi, value == _UiStyle.apple);
          GStorage.setting.put(SettingBoxKey.iosStyleUi, false);
          setState();
          Get.forceAppUpdate();
          },
      ),
-  SwitchModel(
-    title: 'Apple 风格界面',
-    subtitle: '独立启用 Apple HIG 细边框卡片、轻量毛玻璃底栏与侧滑过渡',
-    leading: const Icon(Icons.phone_iphone_outlined),
-    setKey: SettingBoxKey.appleStyleUi,
-    defaultVal: false,
-    onChanged: (_) => Get.forceAppUpdate(),
-  ),
   PopupModel<_ColorPreset>(
     title: '全局预设配色',
     leading: const Icon(Icons.palette_outlined),
@@ -490,7 +483,7 @@ List<SettingsModel> get styleSettings => _prioritizeStyle([
     ),
 ]);
 List<SettingsModel> _prioritizeStyle(List<SettingsModel> list) {
-    const order = ['界面风格', 'Apple 风格界面', '全局预设配色', '主题模式', '纯黑主题', '应用主题', '桌面应用图标', '屏幕帧率', 'App字体设置', '界面缩放', '悬浮底栏', 'MD3样式底栏', 'Navbar编辑', '我的页卡片', '我的页观看历史封面', '默认启动页', '顶/底栏收起类型', '首页标签页', '首页顶栏收起', '首页底栏收起', '首页切换页面动画', '首页显示刷新按钮', '动态标签页', '动态页启用瀑布流', '动态页UP主显示位置', '动态页显示所有已关注UP主', '动态页展开正在直播UP列表', '动态未读标记', '视频播放页使用深色主题', '播放页移除安全边距', '用户页默认展示TAB', '显示UP主页小店TAB', '图片质量', '查看大图质量', '深色下图片颜色叠加', '显示粉丝勋章', '展示头像/评论/动态装饰', '点击表情显示 Tooltip', '气泡提示不透明度', '消息未读标记', '消息未读类型', '页面过渡动画', '滑动动画弹簧参数', '列表宽度（dp）限制', '返回时直接退出'];
+    const order = ['界面风格', '全局预设配色', '主题模式', '纯黑主题', '应用主题', '桌面应用图标', '屏幕帧率', 'App字体设置', '界面缩放', '悬浮底栏', 'MD3样式底栏', 'Navbar编辑', '我的页卡片', '我的页观看历史封面', '默认启动页', '顶/底栏收起类型', '首页标签页', '首页顶栏收起', '首页底栏收起', '首页切换页面动画', '首页显示刷新按钮', '动态标签页', '动态页启用瀑布流', '动态页UP主显示位置', '动态页显示所有已关注UP主', '动态页展开正在直播UP列表', '动态未读标记', '视频播放页使用深色主题', '播放页移除安全边距', '用户页默认展示TAB', '显示UP主页小店TAB', '图片质量', '查看大图质量', '深色下图片颜色叠加', '显示粉丝勋章', '展示头像/评论/动态装饰', '点击表情显示 Tooltip', '气泡提示不透明度', '消息未读标记', '消息未读类型', '页面过渡动画', '滑动动画弹簧参数', '列表宽度（dp）限制', '返回时直接退出'];
     final orderMap = {for (var i = 0; i < order.length; i++) order[i]: i};
 final prioritized = List.generate(order.length, (_) => <SettingsModel>[]);
 final rest = <SettingsModel>[];
@@ -503,7 +496,8 @@ return [for (final bucket in prioritized) ...bucket, ...rest];
 }
     enum _UiStyle implements EnumWithLabel {
     md3(0, '原版 MD3'),
-        modern(1, '现代轻卡片');
+        modern(1, '现代轻卡片'),
+        apple(2, 'Apple 风格');
         final int code;
         @override
         final String label;

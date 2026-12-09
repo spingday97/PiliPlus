@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/design/apple_tokens.dart';
+import 'package:PiliPlus/common/widgets/apple/apple_card.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/pages/video/widgets/audio_extract_sheet.dart';
 import 'package:PiliPlus/common/assets.dart';
@@ -117,7 +119,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               child: TranslucentColumn(
                 crossAxisAlignment: .start,
                 children: [
-             if (Pref.modernCardUi && !isHorizontal) ...[Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.14), width: 0.8)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]]))] else ...[
+             if (Pref.appleStyleUi && !isHorizontal) ...[AppleCard(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]])))] else if (Pref.modernCardUi && !isHorizontal) ...[Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.14), width: 0.8)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]]))] else ...[
                  NoTranslucentArea(
                     child: _buildOwnerInfo(
                       isLoading,
@@ -137,7 +139,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                     ],
                   ),],
                     
-                  if (!(Pref.modernCardUi && !isHorizontal) && introController.showArgueMsg)
+                  if (!((Pref.modernCardUi || Pref.appleStyleUi) && !isHorizontal) && introController.showArgueMsg)
                     if (videoDetail.argueInfo?.argueMsg case final argueMsg?
                         when argueMsg.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -478,7 +480,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     UgcIntroController introController,
     VideoStat? stat,
   ) {
-    final useModern = Pref.modernCardUi; final items = <Widget>[
+    final useApple = Pref.appleStyleUi; final useModern = Pref.modernCardUi || useApple; final items = <Widget>[
           Obx(
             () => ActionItem(expand: true, 
               animation: introController.tripleAnimation,
@@ -559,7 +561,22 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             semanticsLabel: '分享',
             text: !isLoading ? NumUtils.numFormat(stat!.share!) : null,
           ),
-        ]; return SizedBox(height: 48, child: Row(crossAxisAlignment: .start, children: items));
+        ];
+    if (useApple) {
+      final tokens = context.appleTokens;
+      return Container(
+        height: 54,
+        margin: const EdgeInsets.only(top: 6, bottom: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        decoration: BoxDecoration(
+          color: tokens.cardBg,
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          border: Border.all(color: tokens.hairlineBorder, width: 0.6),
+        ),
+        child: Row(crossAxisAlignment: .center, children: items),
+      );
+    }
+    return SizedBox(height: 48, child: Row(crossAxisAlignment: .start, children: items));
       }
 
   static final RegExp urlRegExp = RegExp(

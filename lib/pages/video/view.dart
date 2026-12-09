@@ -1,5 +1,5 @@
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:PiliPlus/utils/neu_style.dart';
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'dart:io' show Platform;
 import 'dart:math';
 import 'dart:typed_data';
@@ -1334,16 +1334,36 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     Widget tabBar() {
       final flag = !needIndicator || tabs.length == 1;
-      final isModern = Pref.modernCardUi && !flag; final isNeu = NeuStyle.enabled; final isDark = Theme.of(context).brightness == Brightness.dark;
-        return TabBar(
+      final isApple = Pref.appleStyleUi && !flag;
+      final isModern = Pref.modernCardUi && !flag;
+      final tokens = isApple ? context.appleTokens : null;
+      return TabBar(
         padding: .zero,
         dividerHeight: 0,
         labelPadding: .zero,
         dividerColor: Colors.transparent,
-        indicatorSize: isModern ? TabBarIndicatorSize.tab : null,
-            controller: videoDetailController.tabCtr,
-        indicatorPadding: isModern ? const .symmetric(vertical: 6, horizontal: 4) : .zero, indicator: flag ? const BoxDecoration() : isNeu ? NeuStyle.raised(isDark: isDark, radius: 10, blur: 6, offset: 2) : isModern ? BoxDecoration(color: colorScheme.primary, borderRadius: .circular(18)) : null,
-        labelColor: flag ? colorScheme.onSurface : isNeu ? colorScheme.primary : isModern ? colorScheme.onPrimary : null, unselectedLabelColor: isModern ? colorScheme.onSurfaceVariant : null,
+        indicatorSize: (isApple || isModern) ? TabBarIndicatorSize.tab : null,
+        controller: videoDetailController.tabCtr,
+        indicatorPadding: isApple ? EdgeInsets.zero : (isModern ? const .symmetric(vertical: 6, horizontal: 4) : .zero),
+        indicator: flag
+            ? const BoxDecoration()
+            : isApple
+                ? BoxDecoration(
+                    color: tokens!.elevatedBg,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: tokens.hairlineBorder, width: 0.5),
+                  )
+                : isModern
+                    ? BoxDecoration(color: colorScheme.primary, borderRadius: .circular(18))
+                    : null,
+        labelColor: flag
+            ? colorScheme.onSurface
+            : isApple
+                ? tokens!.accent
+                : isModern
+                    ? colorScheme.onPrimary
+                    : null,
+        unselectedLabelColor: (isApple || isModern) ? colorScheme.onSurfaceVariant : null,
         labelStyle:
             TabBarTheme.of(context).labelStyle?.copyWith(fontSize: 13) ??
             const TextStyle(fontSize: 13),
@@ -1410,26 +1430,63 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   alignment: .centerLeft,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: 96.0 * tabs.length),
-                    child: NeuStyle.enabled ? Container(margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), decoration: NeuStyle.inset(isDark: Theme.of(context).brightness == Brightness.dark, radius: 14), child: tabBar()) : tabBar(),
+                    child: Pref.appleStyleUi
+                        ? Container(
+                            margin: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: BoxDecoration(
+                              color: context.appleTokens.groupedTrackBg,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
+                            ),
+                            child: tabBar(),
+                          )
+                        : tabBar(),
                   ),
                 ),
               ),
-            SizedBox(
-              height: 32,
-              child: TextButton(
-                style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(.zero),
+            if (Pref.appleStyleUi)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: SizedBox(
+                  height: 30,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      backgroundColor: context.appleTokens.groupedTrackBg,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        side: BorderSide(color: context.appleTokens.hairlineBorder, width: 0.5),
+                      ),
+                    ),
+                    onPressed: videoDetailController.showShootDanmakuSheet,
+                    child: Text(
+                      '发弹幕',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ),
-                onPressed: videoDetailController.showShootDanmakuSheet,
-                child: Text(
-                  '发弹幕',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
+              )
+            else
+              SizedBox(
+                height: 32,
+                child: TextButton(
+                  style: const ButtonStyle(
+                    padding: WidgetStatePropertyAll(.zero),
+                  ),
+                  onPressed: videoDetailController.showShootDanmakuSheet,
+                  child: Text(
+                    '发弹幕',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
-            ),
             SizedBox.square(
               dimension: 38,
               child: Obx(
