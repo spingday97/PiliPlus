@@ -62,9 +62,11 @@ abstract final class ThemeUtils {
     final tokens = AppleDesignTokens.resolve(isDark: isDark, accent: colorScheme.primary);
     final theme = ThemeData(
       useMaterial3: true,
+      platform: isApple ? TargetPlatform.iOS : null,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: isApple ? tokens.canvasBg : null,
       splashFactory: isApple ? NoSplash.splashFactory : null,
+      highlightColor: isApple ? tokens.hairlineBorder.withValues(alpha: 0.10) : null,
       dividerTheme: isApple
           ? DividerThemeData(
               color: tokens.hairlineBorder,
@@ -198,6 +200,7 @@ abstract final class ThemeUtils {
           TargetPlatform.android: isApple
               ? const CupertinoPageTransitionsBuilder()
               : const ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
         },
       ),
     );

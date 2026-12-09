@@ -42,7 +42,7 @@ class VideoPopupMenu extends StatelessWidget {
     return PopupMenuButton(
       padding: EdgeInsets.zero,
       icon: Icon(
-        Icons.more_vert_outlined,
+        Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined,
         color: Theme.of(context).colorScheme.outline,
         size: iconSize,
       ),

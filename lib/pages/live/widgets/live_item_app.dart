@@ -53,7 +53,7 @@ class LiveCardVApp extends StatelessWidget {
                     src: showFirstFrame ? item.systemCover : item.cover,
                     width: boxConstraints.maxWidth,
                     height: boxConstraints.maxHeight,
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(cardRadius)),
+                    borderRadius: isApple ? BorderRadius.all(Radius.circular(cardRadius)) : BorderRadius.vertical(top: Radius.circular(cardRadius)),
                   ),
                   Positioned(
                     left: 0,
@@ -71,7 +71,7 @@ class LiveCardVApp extends StatelessWidget {
     );
     return Stack(
       children: [
-        isApple ? AppleCard(child: cardBody) : Card(child: cardBody),
+        isApple ? cardBody : Card(child: cardBody),
         if (!item.feedback.isNullOrEmpty)
           Positioned(
             right: -5,
@@ -148,7 +148,7 @@ class LiveCardVApp extends StatelessWidget {
                 );
               },
               icon: Icon(
-                Icons.more_vert_outlined,
+                isApple ? Icons.more_horiz_rounded : Icons.more_vert_outlined,
                 size: 17,
                 color: theme.colorScheme.outline,
               ),

@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -83,7 +85,7 @@ class _LivePageState extends State<LivePage>
     if (follow != null) {
       return LiveSliverPinnedHeader(
         areaHeight: areaHeight + 16 /* padding */,
-        backgroundColor: colorScheme.surface,
+        backgroundColor: Pref.appleStyleUi ? context.appleTokens.canvasBg : colorScheme.surface,
         callback: controller.onTopHeightChanged,
         child: Column(
           children: [..._buildFollowList(follow), area],
@@ -93,7 +95,7 @@ class _LivePageState extends State<LivePage>
 
     controller.onTopHeightChanged(0.0);
     return SliverPinnedHeader(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: Pref.appleStyleUi ? context.appleTokens.canvasBg : colorScheme.surface,
       child: area,
     );
   }
@@ -118,6 +120,33 @@ class _LivePageState extends State<LivePage>
                     final isFirst = index == 0;
                     late final item = list[index - 1];
                     final isCurr = index == areaIndex;
+                    if (Pref.appleStyleUi) {
+                      final tokens = context.appleTokens;
+                      return GestureDetector(
+                        onTap: () => controller.onSelectArea(index, isFirst ? null : item),
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isCurr ? colorScheme.onSurface : tokens.cardBg,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: isCurr ? Colors.transparent : tokens.hairlineBorder,
+                              width: 0.5,
+                            ),
+                          ),
+                          child: Text(
+                            isFirst ? '推荐' : item.title!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1,
+                              fontWeight: isCurr ? FontWeight.w600 : FontWeight.w500,
+                              color: isCurr ? colorScheme.surface : colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
                     return SearchText(
                       height: 1,
                       fontSize: 14,
@@ -207,7 +236,7 @@ class _LivePageState extends State<LivePage>
         slivers: [
           if (controller.newTags case final newTags? when newTags.isNotEmpty)
             SliverPinnedHeader(
-              backgroundColor: colorScheme.surface,
+              backgroundColor: Pref.appleStyleUi ? context.appleTokens.canvasBg : colorScheme.surface,
               child: SizedBox(
                 // 8+10+13*textScaler
                 height: 18.0 + textScaler.scale(13),
@@ -221,6 +250,33 @@ class _LivePageState extends State<LivePage>
                     itemBuilder: (context, index) {
                       final item = newTags[index];
                       final isCurr = index == tagIndex;
+                      if (Pref.appleStyleUi) {
+                        final tokens = context.appleTokens;
+                        return GestureDetector(
+                          onTap: () => controller.onSelectTag(index, item.sortType),
+                          child: Container(
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: isCurr ? colorScheme.onSurface : tokens.cardBg,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: isCurr ? Colors.transparent : tokens.hairlineBorder,
+                                width: 0.5,
+                              ),
+                            ),
+                            child: Text(
+                              item.name!,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1,
+                                fontWeight: isCurr ? FontWeight.w600 : FontWeight.w500,
+                                color: isCurr ? colorScheme.surface : colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
                       return SearchText(
                         height: 1,
                         fontSize: 13,

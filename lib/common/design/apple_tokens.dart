@@ -28,10 +28,10 @@ class AppleDesignTokens extends ThemeExtension<AppleDesignTokens> {
   final double glassBlurSigma;
 
   static const light = AppleDesignTokens(
-    canvasBg: Color(0xFFEBEBF0),
+    canvasBg: Color(0xFFF2F2F7),
     cardBg: Color(0xFFFFFFFF),
     elevatedBg: Color(0xFFFFFFFF),
-    groupedTrackBg: Color(0xFFDCDCE3),
+    groupedTrackBg: Color(0xFFE3E3E8),
     glassBg: Color(0xCCFFFFFF),
     glassBorder: Color(0x20000000),
     hairlineBorder: Color(0x18000000),

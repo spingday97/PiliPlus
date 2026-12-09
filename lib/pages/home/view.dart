@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
@@ -118,7 +119,7 @@ class _HomePageState extends CommonPageState<HomePage>
       if (_homeController.hideTopBar &&
           _mainController.barHideType == .instant) {
         tabBar = Material(
-          color: _colorScheme.surface,
+          color: Pref.appleStyleUi ? context.appleTokens.canvasBg : _colorScheme.surface,
           child: tabBar,
         );
       }
@@ -154,7 +155,7 @@ class _HomePageState extends CommonPageState<HomePage>
         ? Row(
         children: [
           Text(
-            '探索',
+            isApple ? '首页' : '探索',
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w800,
@@ -178,7 +179,7 @@ class _HomePageState extends CommonPageState<HomePage>
             child: IconButton(
               padding: EdgeInsets.zero,
               icon: Icon(
-                Icons.search,
+                isApple ? CupertinoIcons.search : Icons.search,
                 size: 20,
                 color: _colorScheme.onSurface,
               ),
@@ -394,7 +395,7 @@ Widget msgBadge(MainController mainController) {
                 ? const Alignment(0.0, -0.85)
                 : const Alignment(1.0, -0.85),
             label: isNumBadge && count != null ? Text(count) : null,
-            child: const Icon(Icons.notifications_none),
+            child: Icon(Pref.appleStyleUi ? CupertinoIcons.bell : Icons.notifications_none),
           ),
         );
       }

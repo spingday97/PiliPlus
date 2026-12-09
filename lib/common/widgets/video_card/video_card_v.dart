@@ -112,7 +112,9 @@ class VideoCardV extends StatelessWidget {
                       src: videoItem.cover,
                       width: maxWidth,
                       height: maxHeight,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(cardRadius)),
+                      borderRadius: isApple
+                          ? BorderRadius.all(Radius.circular(cardRadius))
+                          : BorderRadius.vertical(top: Radius.circular(cardRadius)),
                     ),
                     if (videoItem.duration > 0)
                       PBadge(
@@ -134,7 +136,7 @@ class VideoCardV extends StatelessWidget {
       ),
     );
     return Stack(clipBehavior: Clip.none, children: [
-      isApple ? AppleCard(child: inkWell) : Card(child: inkWell),
+      isApple ? inkWell : Card(child: inkWell),
         if (videoItem.goto == 'av')
           Positioned(
             right: -6,
