@@ -756,14 +756,28 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 )
                 .toList();
           },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              "${plPlayerController.playbackSpeed}X",
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
-            ),
-          ),
+          child: Pref.appleStyleUi
+              ? Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0x2BFFFFFF),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    "${plPlayerController.playbackSpeed}X",
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+                    semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    "${plPlayerController.playbackSpeed}X",
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
+                  ),
+                ),
         ),
       ),
 
@@ -832,13 +846,26 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 },
               );
             },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                currentVideoQa.shortDesc,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-              ),
-            ),
+            child: Pref.appleStyleUi
+                ? Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0x2BFFFFFF),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      currentVideoQa.shortDesc,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      currentVideoQa.shortDesc,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                  ),
           );
         },
       ),
@@ -890,29 +917,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       mainAxisSize: .min,
       children: userSpecifyItemRight.map(progressWidget).toList(),
     );
-    if (Pref.appleStyleUi) {
-      final pillDeco = BoxDecoration(
-        color: const Color(0x9E141418),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
-      );
-      return PlayerBar(
-        left: DecoratedBox(
-          decoration: pillDeco,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: leftRow,
-          ),
-        ),
-        right: DecoratedBox(
-          decoration: pillDeco,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: rightRow,
-          ),
-        ),
-      );
-    }
     return PlayerBar(
       left: leftRow,
       right: rightRow,

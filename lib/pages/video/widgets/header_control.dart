@@ -1702,17 +1702,7 @@ class HeaderControlState extends State<HeaderControl>
         mainAxisSize: .min,
         children: [
           PlayerBar(
-            left: DecoratedBox(
-              decoration: Pref.appleStyleUi
-                  ? BoxDecoration(
-                      color: const Color(0x9E141418),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
-                    )
-                  : const BoxDecoration(),
-              child: Padding(
-                padding: Pref.appleStyleUi ? const EdgeInsets.symmetric(horizontal: 4) : EdgeInsets.zero,
-                child: Row(
+            left: Row(
               mainAxisSize: .min,
               children: [
                 SizedBox(
@@ -1747,20 +1737,8 @@ class HeaderControlState extends State<HeaderControl>
                     ),
                   ),
               ],
-                ),
-              ),
             ),
-            right: DecoratedBox(
-              decoration: Pref.appleStyleUi
-                  ? BoxDecoration(
-                      color: const Color(0x9E141418),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
-                    )
-                  : const BoxDecoration(),
-              child: Padding(
-                padding: Pref.appleStyleUi ? const EdgeInsets.symmetric(horizontal: 4) : EdgeInsets.zero,
-                child: Row(
+            right: Row(
               mainAxisSize: .min,
               children: [
                 // show current datetime
@@ -1961,8 +1939,6 @@ class HeaderControlState extends State<HeaderControl>
                   ),
                 ),
               ],
-                ),
-              ),
             ),
             title: title,
           ),

@@ -57,6 +57,26 @@ class LiveCardVApp extends StatelessWidget {
                       borderRadius: isApple ? BorderRadius.all(Radius.circular(cardRadius)) : BorderRadius.vertical(top: Radius.circular(cardRadius)),
                     ),
                     Positioned(left: 0, right: 0, bottom: 0, child: videoStat()),
+                    if (isApple)
+                      Positioned(
+                        top: 7,
+                        left: 7,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF3B30),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(width: 5, height: 5, child: DecoratedBox(decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle))),
+                              SizedBox(width: 3),
+                              Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700, height: 1)),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 );
                 return isApple ? ClipRRect(borderRadius: BorderRadius.circular(cardRadius), child: coverStack) : coverStack;
@@ -157,20 +177,22 @@ class LiveCardVApp extends StatelessWidget {
   }
 
   Widget liveContent(ThemeData theme) {
+    final isApple = Pref.appleStyleUi;
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(5, 8, 5, 4),
+        padding: isApple ? const EdgeInsets.fromLTRB(2, 6, 2, 2) : const EdgeInsets.fromLTRB(5, 8, 5, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: isApple ? MainAxisAlignment.start : MainAxisAlignment.spaceBetween,
           children: [
             Text(
               item.title.toString(),
               textAlign: TextAlign.start,
-              style: const TextStyle(letterSpacing: 0.3),
+              style: isApple ? const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.25) : const TextStyle(letterSpacing: 0.3),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
+            if (isApple) const SizedBox(height: 3),
             Text(
               item.uname.toString(),
               textAlign: TextAlign.start,

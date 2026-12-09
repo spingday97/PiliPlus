@@ -120,23 +120,31 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                 crossAxisAlignment: .start,
                 children: [
              if (Pref.appleStyleUi && !isHorizontal) ...[
-               _buildTitle(isLoading, isHorizontal, videoDetail),
-               const SizedBox(height: 6),
-               Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]),
-               if (introController.showArgueMsg)
-                 if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[
-                   const SizedBox(height: 4),
-                   _buildArgueInfo(argueMsg),
-                 ],
-               const SizedBox(height: 10),
                Container(
-                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
                  decoration: BoxDecoration(
                    color: context.appleTokens.cardBg,
-                   borderRadius: BorderRadius.circular(14),
+                   borderRadius: BorderRadius.circular(16),
                    border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
                  ),
-                 child: NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)),
+                 child: Column(
+                   crossAxisAlignment: CrossAxisAlignment.start,
+                   children: [
+                     NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)),
+                     const SizedBox(height: 10),
+                     _buildTitle(isLoading, isHorizontal, videoDetail),
+                     const SizedBox(height: 6),
+                     Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]),
+                     if (introController.showArgueMsg)
+                       if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[
+                         const SizedBox(height: 4),
+                         _buildArgueInfo(argueMsg),
+                       ],
+                     const SizedBox(height: 10),
+                     Divider(height: 0.5, thickness: 0.5, color: context.appleTokens.hairlineBorder),
+                     actionGrid(context, isLoading, introController, videoDetail.stat),
+                   ],
+                 ),
                ),
              ] else if (Pref.modernCardUi && !isHorizontal) ...[Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.14), width: 0.8)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]]))] else ...[
                  NoTranslucentArea(
@@ -198,7 +206,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                           ),
                   ),
                   // 点赞收藏转发 布局样式2
-                  if (!isHorizontal) ...[
+                  if (!isHorizontal && !Pref.appleStyleUi) ...[
                     const SizedBox(height: 8),
                     if (Pref.modernCardUi) _modernBentoActionGrid(context, isLoading, introController, videoDetail.stat) else actionGrid(
                       context,
@@ -614,15 +622,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           dockChildren.add(Container(width: 0.5, height: 22, color: tokens.hairlineBorder));
         }
       }
-      return Container(
-        height: 56,
-        margin: const EdgeInsets.only(top: 6, bottom: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        decoration: BoxDecoration(
-          color: tokens.cardBg,
-          borderRadius: BorderRadius.circular(tokens.cardRadius),
-          border: Border.all(color: tokens.hairlineBorder, width: 0.6),
-        ),
+      return SizedBox(
+        height: 52,
         child: Row(crossAxisAlignment: .center, children: dockChildren),
       );
     }

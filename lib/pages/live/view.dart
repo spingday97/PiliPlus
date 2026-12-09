@@ -378,6 +378,108 @@ class _LivePageState extends State<LivePage>
     int totalCount,
   ) {
     final listLength = followList.length;
+    if (Pref.appleStyleUi) {
+      final tokens = context.appleTokens;
+      return SizedBox(
+        height: 142,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          controller: controller.followController,
+          padding: const EdgeInsets.fromLTRB(0, 4, 8, 4),
+          physics: const AlwaysScrollableScrollPhysics(),
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemCount: totalCount > listLength ? listLength + 1 : listLength,
+          itemBuilder: (context, index) {
+            if (index == listLength) {
+              return Center(
+                child: GestureDetector(
+                  onTap: () => Get.to(const LiveFollowPage()),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: tokens.cardBg,
+                      border: Border.all(color: tokens.hairlineBorder, width: 0.5),
+                    ),
+                    child: Icon(Icons.keyboard_arrow_right, color: colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              );
+            }
+            final item = followList[index];
+            final coverUrl = (item.cover?.isNotEmpty == true) ? item.cover : ((item.systemCover?.isNotEmpty == true) ? item.systemCover : item.face);
+            return GestureDetector(
+              onTap: () => PageUtils.toLiveRoom(item.roomid),
+              onLongPress: () {
+                Feedback.forLongPress(context);
+                Get.toNamed('/member?mid=${item.uid}');
+              },
+              child: SizedBox(
+                width: 162,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(
+                        children: [
+                          NetworkImgLayer(src: coverUrl, width: 162, height: 92),
+                          Positioned(
+                            top: 6,
+                            left: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF3B30),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(width: 5, height: 5, child: DecoratedBox(decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle))),
+                                  SizedBox(width: 3),
+                                  Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700, height: 1)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        NetworkImgLayer(type: .avatar, width: 18, height: 18, src: item.face),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            item.uname ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (item.title?.isNotEmpty == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          item.title!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
     return SizedBox(
       // 3+4+45+6+2+12*textScaler
       height: 60.0 + textScaler.scale(12),
