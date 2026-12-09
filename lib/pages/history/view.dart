@@ -486,6 +486,9 @@ class _HistoryPageState extends State<HistoryPage>
                         colorScheme,
                       ),
                     ),
+                  if (isApple)
+                    ..._buildAppleDateGroupedHistory(response)
+                  else
                   SliverGrid.builder(
                     gridDelegate: gridDelegate,
                     itemBuilder: (context, index) {
@@ -531,6 +534,82 @@ class _HistoryPageState extends State<HistoryPage>
         onReload: _historyController.onReload,
       ),
     };
+  }
+
+  List<Widget> _buildAppleDateGroupedHistory(List<HistoryItemModel> items) {
+    final tokens = context.appleTokens;
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final yesterdayStart = todayStart.subtract(const Duration(days: 1));
+    final groups = <String, List<HistoryItemModel>>{};
+    for (final item in items) {
+      final ts = item.viewAt;
+      String label = '更早';
+      if (ts != null) {
+        final dt = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+        if (!dt.isBefore(todayStart)) {
+          label = '今天';
+        } else if (!dt.isBefore(yesterdayStart)) {
+          label = '昨天';
+        }
+      }
+      groups.putIfAbsent(label, () => []).add(item);
+    }
+    final entries = groups.entries.toList();
+    return [
+      for (var g = 0; g < entries.length; g++)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                  child: Text(
+                    entries[g].key,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: tokens.cardBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: tokens.hairlineBorder, width: 0.5),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < entries[g].value.length; i++) ...[
+                        Builder(builder: (_) {
+                          final item = entries[g].value[i];
+                          if (g == entries.length - 1 && i == entries[g].value.length - 1) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) => _historyController.onLoadMore());
+                          }
+                          return SizedBox(
+                            height: 102,
+                            child: HistoryItem(
+                              item: item,
+                              ctr: _historyController,
+                              onDelete: (kid, business) => _historyController.delHistory(item),
+                            ),
+                          );
+                        }),
+                        if (i < entries[g].value.length - 1)
+                          Divider(height: 0.5, thickness: 0.5, indent: 126, color: tokens.hairlineBorder),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ];
   }
 
   PreferredSizeWidget? get _buildPauseTip {

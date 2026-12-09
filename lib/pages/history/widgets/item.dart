@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/select_mask.dart';
@@ -104,7 +105,7 @@ class HistoryItem extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 tooltip: '功能菜单',
                 icon: Icon(
-                  Icons.more_vert_outlined,
+                  Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined,
                   color: theme.colorScheme.outline,
                   size: 18,
                 ),

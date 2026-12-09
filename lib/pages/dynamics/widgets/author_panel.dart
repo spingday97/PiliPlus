@@ -151,7 +151,7 @@ class AuthorPanel extends StatelessWidget {
                 padding: WidgetStatePropertyAll(EdgeInsets.zero),
               ),
               onPressed: () => morePanel(context),
-              icon: const Icon(Icons.more_vert_outlined, size: 18),
+              icon: Icon(Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined, size: 18),
             ),
           );
     final moduleTagText = !isDetail ? item.modules.moduleTag?.text : null;

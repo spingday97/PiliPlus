@@ -1,3 +1,6 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
@@ -145,6 +148,37 @@ class _MemberPageState extends State<MemberPage> {
                     child: Column(
                       children: [
                         if ((_userController.tab2?.length ?? 0) > 1)
+                          if (Pref.appleStyleUi)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                              child: Container(
+                                height: 36,
+                                padding: const EdgeInsets.all(2.5),
+                                decoration: BoxDecoration(
+                                  color: context.appleTokens.groupedTrackBg,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
+                                ),
+                                child: TabBar(
+                                  labelPadding: .zero,
+                                  dividerHeight: 0,
+                                  dividerColor: Colors.transparent,
+                                  indicatorSize: TabBarIndicatorSize.tab,
+                                  indicatorWeight: 0,
+                                  indicator: BoxDecoration(
+                                    color: context.appleTokens.elevatedBg,
+                                    borderRadius: BorderRadius.circular(15),
+                                    border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
+                                  ),
+                                  labelColor: context.appleTokens.accent,
+                                  unselectedLabelColor: theme.onSurfaceVariant,
+                                  controller: _userController.tabController,
+                                  tabs: _userController.tabs,
+                                  onTap: _userController.onTapTab,
+                                ),
+                              ),
+                            )
+                          else
                           SizedBox(
                             height: 45,
                             child: TabBar(
@@ -342,10 +376,10 @@ class _MemberPageState extends State<MemberPage> {
       onPressed: () => Get.toNamed(
         '/memberSearch?mid=$_mid&uname=${_userController.username}',
       ),
-      icon: const Icon(Icons.search_outlined),
+      icon: Icon(Pref.appleStyleUi ? CupertinoIcons.search : Icons.search_outlined),
     ),
     PopupMenuButton(
-      icon: const Icon(Icons.more_vert),
+      icon: Icon(Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert),
       itemBuilder: (_) => <PopupMenuEntry>[
         if (_userController.account.mid != _mid) ...[
           PopupMenuItem(

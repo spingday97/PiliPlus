@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/audio_video_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
@@ -101,14 +102,14 @@ class BottomControl extends StatelessWidget {
                         progress: controller.progress,
                         buffered: controller.buffered.value,
                         total: controller.duration.value,
-                        progressBarColor: primary,
-                        baseBarColor: const Color(0x33FFFFFF),
-                        bufferedBarColor: bufferedBarColor,
-                        thumbColor: primary,
-                        thumbGlowColor: thumbGlowColor,
-                        barHeight: 3.5,
-                        thumbRadius: 7,
-                        thumbGlowRadius: 25,
+                        progressBarColor: Pref.appleStyleUi ? Colors.white : primary,
+                        baseBarColor: Pref.appleStyleUi ? const Color(0x4DFFFFFF) : const Color(0x33FFFFFF),
+                        bufferedBarColor: Pref.appleStyleUi ? const Color(0x66FFFFFF) : bufferedBarColor,
+                        thumbColor: Pref.appleStyleUi ? Colors.white : primary,
+                        thumbGlowColor: Pref.appleStyleUi ? const Color(0x33FFFFFF) : thumbGlowColor,
+                        barHeight: Pref.appleStyleUi ? 4.5 : 3.5,
+                        thumbRadius: Pref.appleStyleUi ? 0 : 7,
+                        thumbGlowRadius: Pref.appleStyleUi ? 14 : 25,
                         onDragStart: onDragStart,
                         onDragUpdate: onDragUpdate,
                         onSeek: onSeek,

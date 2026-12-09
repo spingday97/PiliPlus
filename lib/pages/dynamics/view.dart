@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'dart:async';
 
@@ -59,30 +60,41 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
     required String tooltip,
     required VoidCallback onPressed,
     bool primary = false, double size = 38, double iconSize = 20,
-  }) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: primary ? colorScheme.primary : colorScheme.surface,
-      shape: .circle,
-      border: primary
-          ? null
-          : .all(
-              color: colorScheme.outline.withValues(alpha: 0.16),
-              width: 0.8,
-            ),
-    ),
-    child: IconButton(
-      tooltip: tooltip,
-      padding: EdgeInsets.zero,
-      onPressed: onPressed,
-      icon: Icon(
-        icon,
-        size: iconSize,
-        color: primary ? colorScheme.onPrimary : colorScheme.onSurface,
+  }) {
+    final isApple = Pref.appleStyleUi;
+    final effectivePrimary = !isApple && primary;
+    final effectiveIcon = isApple
+        ? (icon == Icons.add
+            ? CupertinoIcons.create
+            : (icon == Icons.search ? CupertinoIcons.search : icon))
+        : icon;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: effectivePrimary ? colorScheme.primary : colorScheme.surface,
+        shape: .circle,
+        border: effectivePrimary
+            ? null
+            : .all(
+                color: colorScheme.outline.withValues(alpha: isApple ? 0.14 : 0.16),
+                width: isApple ? 0.5 : 0.8,
+              ),
       ),
-    ),
-  );
+      child: IconButton(
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        onPressed: onPressed,
+        icon: Icon(
+          effectiveIcon,
+          size: isApple ? iconSize - 1 : iconSize,
+          color: effectivePrimary
+              ? colorScheme.onPrimary
+              : (isApple && primary ? colorScheme.primary : colorScheme.onSurface),
+        ),
+      ),
+    );
+  }
 
   Widget _actionPill(ColorScheme colorScheme, {bool reverse = false}) {
     final items = <Widget>[

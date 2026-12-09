@@ -119,7 +119,26 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               child: TranslucentColumn(
                 crossAxisAlignment: .start,
                 children: [
-             if (Pref.appleStyleUi && !isHorizontal) ...[AppleCard(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]])))] else if (Pref.modernCardUi && !isHorizontal) ...[Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.14), width: 0.8)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]]))] else ...[
+             if (Pref.appleStyleUi && !isHorizontal) ...[
+               _buildTitle(isLoading, isHorizontal, videoDetail),
+               const SizedBox(height: 6),
+               Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]),
+               if (introController.showArgueMsg)
+                 if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[
+                   const SizedBox(height: 4),
+                   _buildArgueInfo(argueMsg),
+                 ],
+               const SizedBox(height: 10),
+               Container(
+                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                 decoration: BoxDecoration(
+                   color: context.appleTokens.cardBg,
+                   borderRadius: BorderRadius.circular(14),
+                   border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
+                 ),
+                 child: NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)),
+               ),
+             ] else if (Pref.modernCardUi && !isHorizontal) ...[Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.14), width: 0.8)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]]))] else ...[
                  NoTranslucentArea(
                     child: _buildOwnerInfo(
                       isLoading,
@@ -450,12 +469,12 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           style: TextButton.styleFrom(
             tapTargetSize: .shrinkWrap,
             visualDensity: const VisualDensity(vertical: -2.8),
-            foregroundColor: attr != 0
-                ? colorScheme.outline
-                : colorScheme.onSecondaryContainer,
-            backgroundColor: attr != 0
-                ? colorScheme.onInverseSurface
-                : colorScheme.secondaryContainer,
+            foregroundColor: Pref.appleStyleUi
+                ? (attr != 0 ? colorScheme.onSurfaceVariant : Colors.white)
+                : (attr != 0 ? colorScheme.outline : colorScheme.onSecondaryContainer),
+            backgroundColor: Pref.appleStyleUi
+                ? (attr != 0 ? context.appleTokens.groupedTrackBg : context.appleTokens.accent)
+                : (attr != 0 ? colorScheme.onInverseSurface : colorScheme.secondaryContainer),
           ),
           child: Text(
             switch (attr) {

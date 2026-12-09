@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -422,9 +424,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         width: widgetWidth,
         height: 30,
         tooltip: '上一集',
-        icon: const Icon(
-          Icons.skip_previous,
-          size: 22,
+        icon: Icon(
+          Pref.appleStyleUi ? CupertinoIcons.backward_fill : Icons.skip_previous,
+          size: Pref.appleStyleUi ? 18 : 22,
           color: Colors.white,
         ),
         onTap: () {
@@ -439,9 +441,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         width: widgetWidth,
         height: 30,
         tooltip: '下一集',
-        icon: const Icon(
-          Icons.skip_next,
-          size: 22,
+        icon: Icon(
+          Pref.appleStyleUi ? CupertinoIcons.forward_fill : Icons.skip_next,
+          size: Pref.appleStyleUi ? 18 : 22,
           color: Colors.white,
         ),
         onTap: () {
@@ -755,14 +757,29 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 )
                 .toList();
           },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              "${plPlayerController.playbackSpeed}X",
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
-            ),
-          ),
+          child: Pref.appleStyleUi
+              ? Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0x9E141418),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
+                  ),
+                  child: Text(
+                    "${plPlayerController.playbackSpeed}X",
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),
+                    semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    "${plPlayerController.playbackSpeed}X",
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
+                  ),
+                ),
         ),
       ),
 
@@ -831,13 +848,27 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 },
               );
             },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                currentVideoQa.shortDesc,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-              ),
-            ),
+            child: Pref.appleStyleUi
+                ? Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0x9E141418),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
+                    ),
+                    child: Text(
+                      currentVideoQa.shortDesc,
+                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      currentVideoQa.shortDesc,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                  ),
           );
         },
       ),
@@ -1788,10 +1819,16 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     () => Offstage(
                       offstage: !plPlayerController.showControls.value,
                       child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Color(0x45000000),
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                        ),
+                        decoration: Pref.appleStyleUi
+                            ? BoxDecoration(
+                                color: const Color(0x9E141418),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
+                              )
+                            : const BoxDecoration(
+                                color: Color(0x45000000),
+                                borderRadius: BorderRadius.all(Radius.circular(8)),
+                              ),
                         child: Obx(() {
                           final controlsLock =
                               plPlayerController.controlsLock.value;
@@ -1832,10 +1869,16 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     child: Offstage(
                       offstage: !plPlayerController.showControls.value,
                       child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Color(0x45000000),
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                        ),
+                        decoration: Pref.appleStyleUi
+                            ? BoxDecoration(
+                                color: const Color(0x9E141418),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),
+                              )
+                            : const BoxDecoration(
+                                color: Color(0x45000000),
+                                borderRadius: BorderRadius.all(Radius.circular(8)),
+                              ),
                         child: ComBtn(
                           tooltip: '截图',
                           icon: const Icon(

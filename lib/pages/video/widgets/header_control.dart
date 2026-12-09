@@ -1624,6 +1624,13 @@ class HeaderControlState extends State<HeaderControl>
   static const btnWidth = 42.0;
   static const btnHeight = 34.0;
   static const btnStyle = ButtonStyle(padding: WidgetStatePropertyAll(.zero));
+  static const _appleBtnStyle = ButtonStyle(
+    padding: WidgetStatePropertyAll(.zero),
+    backgroundColor: WidgetStatePropertyAll(Color(0x9E141418)),
+    side: WidgetStatePropertyAll(BorderSide(color: Color(0x33FFFFFF), width: 0.5)),
+    shape: WidgetStatePropertyAll(CircleBorder()),
+  );
+  ButtonStyle get _effectiveBtnStyle => Pref.appleStyleUi ? _appleBtnStyle : btnStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -1703,7 +1710,7 @@ class HeaderControlState extends State<HeaderControl>
                   height: btnHeight,
                   child: IconButton(
                     tooltip: '返回',
-                    style: btnStyle,
+                    style: _effectiveBtnStyle,
                     icon: const Icon(
                       FontAwesomeIcons.arrowLeft,
                       size: 15,
@@ -1720,7 +1727,7 @@ class HeaderControlState extends State<HeaderControl>
                     height: btnHeight,
                     child: IconButton(
                       tooltip: '返回主页',
-                      style: btnStyle,
+                      style: _effectiveBtnStyle,
                       icon: const Icon(
                         FontAwesomeIcons.house,
                         size: 15,
@@ -1744,7 +1751,7 @@ class HeaderControlState extends State<HeaderControl>
                       width: btnWidth,
                       height: btnHeight,
                       child: IconButton(
-                        style: btnStyle,
+                        style: _effectiveBtnStyle,
                         tooltip: '${isAlwaysOnTop ? '取消' : ''}置顶',
                         onPressed: () =>
                             plPlayerController.setAlwaysOnTop(!isAlwaysOnTop),
@@ -1770,7 +1777,7 @@ class HeaderControlState extends State<HeaderControl>
                         height: btnHeight,
                         child: IconButton(
                           tooltip: '听音频',
-                          style: btnStyle,
+                          style: _effectiveBtnStyle,
                           onPressed: videoDetailCtr.toAudioPage,
                           icon: const Icon(
                             Icons.headphones_outlined,
@@ -1784,7 +1791,7 @@ class HeaderControlState extends State<HeaderControl>
                       height: btnHeight,
                       child: IconButton(
                         tooltip: '投屏',
-                        style: btnStyle,
+                        style: _effectiveBtnStyle,
                         onPressed: videoDetailCtr.onCast,
                         icon: const Icon(
                           Icons.cast,
@@ -1800,7 +1807,7 @@ class HeaderControlState extends State<HeaderControl>
                       height: btnHeight,
                       child: IconButton(
                         tooltip: '提交片段',
-                        style: btnStyle,
+                        style: _effectiveBtnStyle,
                         onPressed: () => videoDetailCtr.onBlock(context),
                         icon: const Icon(
                           CustomIcons.shield_play_arrow,
@@ -1818,7 +1825,7 @@ class HeaderControlState extends State<HeaderControl>
                             height: btnHeight,
                             child: IconButton(
                               tooltip: '片段信息',
-                              style: btnStyle,
+                              style: _effectiveBtnStyle,
                               onPressed: videoDetailCtr.showSBDetail,
                               icon: const Icon(
                                 MdiIcons.advertisements,
@@ -1835,7 +1842,7 @@ class HeaderControlState extends State<HeaderControl>
                     height: btnHeight,
                     child: IconButton(
                       tooltip: '发弹幕',
-                      style: btnStyle,
+                      style: _effectiveBtnStyle,
                       onPressed: videoDetailCtr.showShootDanmakuSheet,
                       icon: const Icon(
                         Icons.comment_outlined,
@@ -1853,7 +1860,7 @@ class HeaderControlState extends State<HeaderControl>
                             plPlayerController.enableShowDanmaku.value;
                         return IconButton(
                           tooltip: "${enableShowDanmaku ? '关闭' : '开启'}弹幕",
-                          style: btnStyle,
+                          style: _effectiveBtnStyle,
                           onPressed: () {
                             final newVal = !enableShowDanmaku;
                             plPlayerController.enableShowDanmaku.value = newVal;
@@ -1885,7 +1892,7 @@ class HeaderControlState extends State<HeaderControl>
                   height: btnHeight,
                   child: IconButton(
                     tooltip: '弹幕设置',
-                    style: btnStyle,
+                    style: _effectiveBtnStyle,
                     onPressed: showSetDanmaku,
                     icon: const Icon(
                       size: 20,
@@ -1902,7 +1909,7 @@ class HeaderControlState extends State<HeaderControl>
                     height: btnHeight,
                     child: IconButton(
                       tooltip: '画中画',
-                      style: btnStyle,
+                      style: _effectiveBtnStyle,
                       onPressed: () {
                         if (PlatformUtils.isDesktop) {
                           plPlayerController.toggleDesktopPip();
@@ -1922,7 +1929,7 @@ class HeaderControlState extends State<HeaderControl>
                   height: btnHeight,
                   child: IconButton(
                     tooltip: "更多设置",
-                    style: btnStyle,
+                    style: _effectiveBtnStyle,
                     onPressed: showSettingSheet,
                     icon: const Icon(
                       Icons.more_vert_outlined,
