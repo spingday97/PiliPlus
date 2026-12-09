@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/apple/apple_hero_video_card.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_v.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
@@ -89,7 +90,35 @@ class _RcmdPageState extends State<RcmdPage>
       Loading() => _buildSkeleton,
       Success(:final response) =>
         response != null && response.isNotEmpty
-            ? SliverGrid.builder(
+            ? (Pref.appleStyleUi && controller.lastRefreshAt == null && response.length > 1
+                ? SliverMainAxisGroup(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: AppleHeroVideoCard(videoItem: response.first),
+                        ),
+                      ),
+                      SliverGrid.builder(
+                        gridDelegate: gridDelegate,
+                        itemBuilder: (context, idx) {
+                          final index = idx + 1;
+                          final preloadAt = response.length > 4 ? response.length - 4 : response.length - 1;
+                          if (index >= preloadAt) {
+                            controller.onLoadMore();
+                          }
+                          return VideoCardV(
+                            videoItem: response[index],
+                            onRemove: () => controller.loadingState
+                              ..value.data!.removeAt(index)
+                              ..refresh(),
+                          );
+                        },
+                        itemCount: response.length - 1,
+                      ),
+                    ],
+                  )
+                : SliverGrid.builder(
                 gridDelegate: gridDelegate,
                 itemBuilder: (context, index) {
                   final preloadAt = response.length > 4 ? response.length - 4 : response.length - 1;
@@ -145,7 +174,7 @@ class _RcmdPageState extends State<RcmdPage>
                 itemCount: controller.lastRefreshAt != null
                     ? response.length + 1
                     : response.length,
-              )
+              ))
             : HttpError(onReload: controller.onReload),
       Error(:final errMsg) => HttpError(
         errMsg: errMsg,

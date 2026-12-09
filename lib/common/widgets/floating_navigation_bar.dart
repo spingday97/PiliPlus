@@ -167,10 +167,21 @@ class FloatingNavigationBar extends StatelessWidget {
                   bottom: 0,
                   width: itemWidth,
                   child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: indicatorShape ?? _kNavigationShape,
-                      color: isModern ? Colors.transparent : effectiveIndicatorColor,
-                    ),
+                    decoration: isApple
+                        ? ShapeDecoration(
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              side: BorderSide(
+                                color: colors.primary.withValues(alpha: colors.isDark ? 0.30 : 0.18),
+                                width: 0.6,
+                              ),
+                            ),
+                            color: colors.primary.withValues(alpha: colors.isDark ? 0.22 : 0.12),
+                          )
+                        : ShapeDecoration(
+                            shape: indicatorShape ?? _kNavigationShape,
+                            color: isModern ? Colors.transparent : effectiveIndicatorColor,
+                          ),
                     child: isModern
                         ? Align(
                             alignment: Alignment.bottomCenter,

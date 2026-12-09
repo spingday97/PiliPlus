@@ -59,7 +59,7 @@ abstract final class ThemeUtils {
     }
 
     final isApple = Pref.appleStyleUi;
-    final tokens = AppleDesignTokens.resolve(isDark: isDark);
+    final tokens = AppleDesignTokens.resolve(isDark: isDark, accent: colorScheme.primary);
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
@@ -211,7 +211,7 @@ abstract final class ThemeUtils {
     final colorScheme = theme.colorScheme;
     final color = colorScheme.surfaceContainerHighest.darken(0.7);
     return theme.copyWith(
-      extensions: const <ThemeExtension<dynamic>>[AppleDesignTokens.pureBlack],
+      extensions: <ThemeExtension<dynamic>>[AppleDesignTokens.resolve(isDark: true, isPureBlack: true, accent: colorScheme.primary)],
       canvasColor: Colors.black,
       scaffoldBackgroundColor: Colors.black,
       appBarTheme: theme.appBarTheme.copyWith(

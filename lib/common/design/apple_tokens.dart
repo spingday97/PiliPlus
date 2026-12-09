@@ -28,41 +28,45 @@ class AppleDesignTokens extends ThemeExtension<AppleDesignTokens> {
   final double glassBlurSigma;
 
   static const light = AppleDesignTokens(
-    canvasBg: Color(0xFFF2F2F7),
+    canvasBg: Color(0xFFEBEBF0),
     cardBg: Color(0xFFFFFFFF),
     elevatedBg: Color(0xFFFFFFFF),
-    groupedTrackBg: Color(0xFFE5E5EA),
-    glassBg: Color(0xD4FFFFFF),
-    glassBorder: Color(0x18000000),
-    hairlineBorder: Color(0x12000000),
-    accent: Color(0xFFE54B78),
+    groupedTrackBg: Color(0xFFDCDCE3),
+    glassBg: Color(0xCCFFFFFF),
+    glassBorder: Color(0x20000000),
+    hairlineBorder: Color(0x18000000),
+    accent: Color(0xFF007AFF),
   );
 
   static const dark = AppleDesignTokens(
-    canvasBg: Color(0xFF0B0C10),
+    canvasBg: Color(0xFF0A0A0D),
     cardBg: Color(0xFF1C1C1E),
-    elevatedBg: Color(0xFF242428),
-    groupedTrackBg: Color(0xFF1C1C1E),
-    glassBg: Color(0xCC1C1C1E),
-    glassBorder: Color(0x24FFFFFF),
-    hairlineBorder: Color(0x18FFFFFF),
-    accent: Color(0xFFFB7299),
+    elevatedBg: Color(0xFF28282C),
+    groupedTrackBg: Color(0xFF1E1E22),
+    glassBg: Color(0xC81C1C1E),
+    glassBorder: Color(0x28FFFFFF),
+    hairlineBorder: Color(0x20FFFFFF),
+    accent: Color(0xFF0A84FF),
   );
 
   static const pureBlack = AppleDesignTokens(
     canvasBg: Color(0xFF000000),
     cardBg: Color(0xFF141416),
-    elevatedBg: Color(0xFF1C1C1E),
-    groupedTrackBg: Color(0xFF141416),
-    glassBg: Color(0xD4141416),
-    glassBorder: Color(0x24FFFFFF),
-    hairlineBorder: Color(0x1AFFFFFF),
-    accent: Color(0xFFFB7299),
+    elevatedBg: Color(0xFF222226),
+    groupedTrackBg: Color(0xFF16161A),
+    glassBg: Color(0xD0141416),
+    glassBorder: Color(0x28FFFFFF),
+    hairlineBorder: Color(0x22FFFFFF),
+    accent: Color(0xFF0A84FF),
   );
 
-  static AppleDesignTokens resolve({required bool isDark, bool isPureBlack = false}) {
-    if (!isDark) return light;
-    return isPureBlack ? pureBlack : dark;
+  static AppleDesignTokens resolve({
+    required bool isDark,
+    bool isPureBlack = false,
+    Color? accent,
+  }) {
+    final base = !isDark ? light : (isPureBlack ? pureBlack : dark);
+    return accent != null ? base.copyWith(accent: accent) : base;
   }
 
   @override
@@ -117,6 +121,9 @@ extension AppleTokensBuildContext on BuildContext {
   AppleDesignTokens get appleTokens {
     final theme = Theme.of(this);
     return theme.extension<AppleDesignTokens>() ??
-        AppleDesignTokens.resolve(isDark: theme.brightness == Brightness.dark);
+        AppleDesignTokens.resolve(
+          isDark: theme.brightness == Brightness.dark,
+          accent: theme.colorScheme.primary,
+        );
   }
 }

@@ -48,16 +48,17 @@ class _HomePageState extends CommonPageState<HomePage>
       if (Pref.appleStyleUi) {
         final tokens = context.appleTokens;
         tabBar = Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-          child: Container(
-            height: 40,
-            width: double.infinity,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: tokens.groupedTrackBg,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: tokens.hairlineBorder, width: 0.5),
-            ),
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                color: tokens.groupedTrackBg,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: tokens.hairlineBorder, width: 0.5),
+              ),
             child: TabBar(
               controller: _homeController.tabController,
               tabs: _homeController.tabs.map((e) => Tab(text: e.label)).toList(),
@@ -81,6 +82,7 @@ class _HomePageState extends CommonPageState<HomePage>
                 }
               },
             ),
+          ),
           ),
         );
       } else {
