@@ -1,4 +1,4 @@
-name: Perf Hotfix (Lazy History & Native Scroll/Transitions)
+name: Deep Audit Fix (Zero-Blur Perf, Icons, Global Apple Theme & AVPlayer)
 on:
   workflow_dispatch:
   push:
@@ -15,125 +15,569 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply Performance Hotfix
+      - name: Apply Deep Audit Fixes
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. lib/utils/theme_utils.dart: remove TargetPlatform.iOS override & CupertinoPageTransitionsBuilder on Android
+          # 1. Remove live BackdropFilter in AppleGlassSurface (root cause of severe scrolling frame drops on Android)
+          gs_p = Path("lib/common/widgets/apple/apple_glass_surface.dart")
+          gs_p.write_text(
+              "import 'package:PiliPlus/common/design/apple_tokens.dart';\n"
+              "import 'package:material_ui/material_ui.dart';\n\n"
+              "/// Lightweight translucent Apple surface for floating functional chrome.\n"
+              "/// Uses translucent elevated fill + 0.6dp hairline border (zero live BackdropFilter\n"
+              "/// GPU readback overhead over scrolling 2K+ feeds on Android).\n"
+              "class AppleGlassSurface extends StatelessWidget {\n"
+              "  const AppleGlassSurface({\n"
+              "    super.key,\n"
+              "    required this.child,\n"
+              "    required this.borderRadius,\n"
+              "    this.enableBlur = true,\n"
+              "    this.shadows,\n"
+              "  });\n\n"
+              "  final Widget child;\n"
+              "  final BorderRadius borderRadius;\n"
+              "  final bool enableBlur;\n"
+              "  final List<BoxShadow>? shadows;\n\n"
+              "  @override\n"
+              "  Widget build(BuildContext context) {\n"
+              "    final tokens = context.appleTokens;\n"
+              "    final isDark = Theme.of(context).brightness == Brightness.dark;\n"
+              "    final shape = RoundedRectangleBorder(\n"
+              "      borderRadius: borderRadius,\n"
+              "      side: BorderSide(color: tokens.glassBorder, width: 0.6),\n"
+              "    );\n"
+              "    return RepaintBoundary(\n"
+              "      child: DecoratedBox(\n"
+              "        decoration: ShapeDecoration(\n"
+              "          color: isDark ? const Color(0xEB1C1C1E) : const Color(0xF2FFFFFF),\n"
+              "          shape: shape,\n"
+              "          shadows: shadows,\n"
+              "        ),\n"
+              "        child: child,\n"
+              "      ),\n"
+              "    );\n"
+              "  }\n"
+              "}\n",
+              encoding="utf-8",
+          )
+
+          # 2. Replace all unbundled CupertinoIcons with bundled Material rounded icons
+          reps = {
+              "lib/pages/home/view.dart": [
+                  ("import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n", ""),
+                  ("isApple ? CupertinoIcons.search : Icons.search,", "isApple ? Icons.search_rounded : Icons.search,"),
+                  ("Pref.appleStyleUi ? CupertinoIcons.bell : Icons.notifications_none", "Pref.appleStyleUi ? Icons.notifications_none_rounded : Icons.notifications_none"),
+              ],
+              "lib/pages/dynamics/view.dart": [
+                  ("import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n", ""),
+                  ("? CupertinoIcons.create", "? Icons.edit_outlined"),
+                  ("(icon == Icons.search ? CupertinoIcons.search : icon)", "(icon == Icons.search ? Icons.search_rounded : icon)"),
+              ],
+              "lib/pages/mine/view.dart": [
+                  ("import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n", ""),
+                  ("Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert,", "Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert,"),
+              ],
+              "lib/pages/member/view.dart": [
+                  ("import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n", ""),
+                  ("Pref.appleStyleUi ? CupertinoIcons.search : Icons.search_outlined", "Pref.appleStyleUi ? Icons.search_rounded : Icons.search_outlined"),
+                  ("Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert", "Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert"),
+              ],
+              "lib/plugin/pl_player/view/view.dart": [
+                  ("import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n", ""),
+                  ("Pref.appleStyleUi ? CupertinoIcons.backward_fill : Icons.skip_previous,", "Pref.appleStyleUi ? Icons.fast_rewind_rounded : Icons.skip_previous,"),
+                  ("Pref.appleStyleUi ? CupertinoIcons.forward_fill : Icons.skip_next,", "Pref.appleStyleUi ? Icons.fast_forward_rounded : Icons.skip_next,"),
+              ],
+          }
+          for path_str, pairs in reps.items():
+              p = Path(path_str)
+              t = p.read_text(encoding="utf-8")
+              for old, new in pairs:
+                  assert old in t, f"{old!r} not found in {path_str}"
+                  t = t.replace(old, new, 1)
+              p.write_text(t, encoding="utf-8")
+
+          # 3. Global Apple ThemeData overrides in lib/utils/theme_utils.dart
           tu_p = Path("lib/utils/theme_utils.dart")
           tu_t = tu_p.read_text(encoding="utf-8")
-          tu_t = tu_t.replace("      platform: isApple ? TargetPlatform.iOS : null,\n", "", 1)
-          old_trans = (
-              "          TargetPlatform.android: isApple\n"
-              "              ? const CupertinoPageTransitionsBuilder()\n"
-              "              : const ZoomPageTransitionsBuilder(),"
+          old_snack = (
+              "      snackBarTheme: SnackBarThemeData(\n"
+              "        elevation: 20,\n"
+              "        actionTextColor: colorScheme.primary,\n"
+              "        closeIconColor: colorScheme.secondary,\n"
+              "        backgroundColor: colorScheme.secondaryContainer,\n"
+              "        contentTextStyle: TextStyle(\n"
+              "          fontFamily: fontFamily,\n"
+              "          fontWeight: fontWeight,\n"
+              "          color: colorScheme.onSecondaryContainer,\n"
+              "        ),\n"
+              "      ),\n"
+              "      popupMenuTheme: PopupMenuThemeData(\n"
+              "        surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,\n"
+              "      ),"
           )
-          new_trans = "          TargetPlatform.android: const ZoomPageTransitionsBuilder(),"
-          assert old_trans in tu_t, "theme_utils transition not found"
-          tu_t = tu_t.replace(old_trans, new_trans, 1)
-          tu_p.write_text(tu_t, encoding="utf-8")
-
-          # 2. lib/pages/history/view.dart: replace non-virtualized Column + addPostFrameCallback with lazy SliverList.builder
-          hv_p = Path("lib/pages/history/view.dart")
-          hv_t = hv_p.read_text(encoding="utf-8")
-          start_marker = "  List<Widget> _buildAppleDateGroupedHistory(List<HistoryItemModel> items) {"
-          end_marker = "  PreferredSizeWidget? get _buildPauseTip {"
-          s_idx = hv_t.index(start_marker)
-          e_idx = hv_t.index(end_marker)
-          new_helper = (
-              "  List<Widget> _buildAppleDateGroupedHistory(List<HistoryItemModel> items) {\n"
-              "    final tokens = context.appleTokens;\n"
-              "    final now = DateTime.now();\n"
-              "    final todayStart = DateTime(now.year, now.month, now.day);\n"
-              "    final yesterdayStart = todayStart.subtract(const Duration(days: 1));\n"
-              "    final groups = <String, List<HistoryItemModel>>{};\n"
-              "    for (final item in items) {\n"
-              "      final ts = item.viewAt;\n"
-              "      String label = '更早';\n"
-              "      if (ts != null) {\n"
-              "        final dt = DateTime.fromMillisecondsSinceEpoch(ts * 1000);\n"
-              "        if (!dt.isBefore(todayStart)) {\n"
-              "          label = '今天';\n"
-              "        } else if (!dt.isBefore(yesterdayStart)) {\n"
-              "          label = '昨天';\n"
-              "        }\n"
-              "      }\n"
-              "      groups.putIfAbsent(label, () => []).add(item);\n"
-              "    }\n"
-              "    final entries = groups.entries.toList();\n"
-              "    final slivers = <Widget>[];\n"
-              "    for (var g = 0; g < entries.length; g++) {\n"
-              "      final list = entries[g].value;\n"
-              "      final isLastGroup = g == entries.length - 1;\n"
-              "      slivers.add(\n"
-              "        SliverToBoxAdapter(\n"
-              "          child: Padding(\n"
-              "            padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),\n"
-              "            child: Text(\n"
-              "              entries[g].key,\n"
-              "              style: TextStyle(\n"
-              "                fontSize: 13,\n"
-              "                fontWeight: FontWeight.w600,\n"
-              "                color: Theme.of(context).colorScheme.onSurfaceVariant,\n"
+          new_snack = (
+              "      floatingActionButtonTheme: isApple\n"
+              "          ? FloatingActionButtonThemeData(\n"
+              "              backgroundColor: tokens.accent,\n"
+              "              foregroundColor: Colors.white,\n"
+              "              elevation: 2,\n"
+              "              highlightElevation: 3,\n"
+              "              shape: const StadiumBorder(),\n"
+              "            )\n"
+              "          : null,\n"
+              "      tabBarTheme: isApple\n"
+              "          ? TabBarThemeData(\n"
+              "              dividerColor: Colors.transparent,\n"
+              "              dividerHeight: 0,\n"
+              "              labelColor: tokens.accent,\n"
+              "              unselectedLabelColor: colorScheme.onSurfaceVariant,\n"
+              "              indicatorSize: TabBarIndicatorSize.tab,\n"
+              "              indicator: BoxDecoration(\n"
+              "                color: tokens.elevatedBg,\n"
+              "                borderRadius: BorderRadius.circular(16),\n"
+              "                border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
+              "              ),\n"
+              "            )\n"
+              "          : null,\n"
+              "      snackBarTheme: isApple\n"
+              "          ? SnackBarThemeData(\n"
+              "              elevation: 4,\n"
+              "              behavior: SnackBarBehavior.floating,\n"
+              "              shape: RoundedRectangleBorder(\n"
+              "                borderRadius: BorderRadius.circular(14),\n"
+              "                side: BorderSide(color: tokens.hairlineBorder, width: 0.5),\n"
+              "              ),\n"
+              "              actionTextColor: tokens.accent,\n"
+              "              closeIconColor: colorScheme.onSurfaceVariant,\n"
+              "              backgroundColor: tokens.elevatedBg,\n"
+              "              contentTextStyle: TextStyle(\n"
+              "                fontFamily: fontFamily,\n"
+              "                fontWeight: fontWeight,\n"
+              "                color: colorScheme.onSurface,\n"
+              "              ),\n"
+              "            )\n"
+              "          : SnackBarThemeData(\n"
+              "              elevation: 20,\n"
+              "              actionTextColor: colorScheme.primary,\n"
+              "              closeIconColor: colorScheme.secondary,\n"
+              "              backgroundColor: colorScheme.secondaryContainer,\n"
+              "              contentTextStyle: TextStyle(\n"
+              "                fontFamily: fontFamily,\n"
+              "                fontWeight: fontWeight,\n"
+              "                color: colorScheme.onSecondaryContainer,\n"
               "              ),\n"
               "            ),\n"
-              "          ),\n"
+              "      popupMenuTheme: isApple\n"
+              "          ? PopupMenuThemeData(\n"
+              "              elevation: 6,\n"
+              "              color: tokens.elevatedBg,\n"
+              "              surfaceTintColor: Colors.transparent,\n"
+              "              shape: RoundedRectangleBorder(\n"
+              "                borderRadius: BorderRadius.circular(14),\n"
+              "                side: BorderSide(color: tokens.hairlineBorder, width: 0.5),\n"
+              "              ),\n"
+              "            )\n"
+              "          : PopupMenuThemeData(\n"
+              "              surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,\n"
+              "            ),"
+          )
+          assert old_snack in tu_t, "theme_utils snackBarTheme not found"
+          tu_t = tu_t.replace(old_snack, new_snack, 1)
+
+          old_dialog = (
+              "      dialogTheme: DialogThemeData(\n"
+              "        titleTextStyle: TextStyle(\n"
+              "          fontSize: 18,\n"
+              "          fontWeight: fontWeight,\n"
+              "          fontFamily: fontFamily,\n"
+              "          color: colorScheme.onSurface,\n"
               "        ),\n"
-              "      );\n"
-              "      slivers.add(\n"
-              "        SliverPadding(\n"
-              "          padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),\n"
-              "          sliver: SliverList.builder(\n"
-              "            itemCount: list.length,\n"
-              "            itemBuilder: (context, i) {\n"
-              "              if (isLastGroup && i == list.length - 1) {\n"
-              "                _historyController.onLoadMore();\n"
-              "              }\n"
-              "              final item = list[i];\n"
-              "              final isFirst = i == 0;\n"
-              "              final isLast = i == list.length - 1;\n"
-              "              final radius = BorderRadius.vertical(\n"
-              "                top: isFirst ? const Radius.circular(16) : Radius.zero,\n"
-              "                bottom: isLast ? const Radius.circular(16) : Radius.zero,\n"
-              "              );\n"
-              "              return DecoratedBox(\n"
-              "                decoration: BoxDecoration(\n"
-              "                  color: tokens.cardBg,\n"
-              "                  borderRadius: radius,\n"
-              "                  border: Border(\n"
-              "                    left: BorderSide(color: tokens.hairlineBorder, width: 0.5),\n"
-              "                    right: BorderSide(color: tokens.hairlineBorder, width: 0.5),\n"
-              "                    top: isFirst ? BorderSide(color: tokens.hairlineBorder, width: 0.5) : BorderSide.none,\n"
-              "                    bottom: isLast ? BorderSide(color: tokens.hairlineBorder, width: 0.5) : BorderSide.none,\n"
+              "        backgroundColor: colorScheme.surface,\n"
+              "        constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),\n"
+              "      ),"
+          )
+          new_dialog = (
+              "      dialogTheme: DialogThemeData(\n"
+              "        titleTextStyle: TextStyle(\n"
+              "          fontSize: 18,\n"
+              "          fontWeight: isApple ? FontWeight.w600 : fontWeight,\n"
+              "          fontFamily: fontFamily,\n"
+              "          color: colorScheme.onSurface,\n"
+              "        ),\n"
+              "        backgroundColor: isApple ? tokens.elevatedBg : colorScheme.surface,\n"
+              "        surfaceTintColor: isApple ? Colors.transparent : null,\n"
+              "        shape: isApple\n"
+              "            ? RoundedRectangleBorder(\n"
+              "                borderRadius: BorderRadius.circular(18),\n"
+              "                side: BorderSide(color: tokens.hairlineBorder, width: 0.5),\n"
+              "              )\n"
+              "            : null,\n"
+              "        constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),\n"
+              "      ),"
+          )
+          assert old_dialog in tu_t, "theme_utils dialogTheme not found"
+          tu_t = tu_t.replace(old_dialog, new_dialog, 1)
+
+          old_switch = (
+              "      switchTheme: const SwitchThemeData(\n"
+              "        padding: .zero,\n"
+              "        materialTapTargetSize: .shrinkWrap,\n"
+              "        thumbIcon: WidgetStateProperty<Icon?>.fromMap(\n"
+              "          <WidgetStatesConstraint, Icon?>{\n"
+              "            WidgetState.selected: Icon(Icons.done),\n"
+              "            WidgetState.any: null,\n"
+              "          },\n"
+              "        ),\n"
+              "      ),"
+          )
+          new_switch = (
+              "      switchTheme: isApple\n"
+              "          ? SwitchThemeData(\n"
+              "              padding: .zero,\n"
+              "              materialTapTargetSize: .shrinkWrap,\n"
+              "              thumbColor: const WidgetStatePropertyAll(Colors.white),\n"
+              "              trackColor: WidgetStateProperty.resolveWith((states) {\n"
+              "                if (states.contains(WidgetState.selected)) {\n"
+              "                  return const Color(0xFF34C759);\n"
+              "                }\n"
+              "                return tokens.groupedTrackBg;\n"
+              "              }),\n"
+              "              trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),\n"
+              "            )\n"
+              "          : const SwitchThemeData(\n"
+              "              padding: .zero,\n"
+              "              materialTapTargetSize: .shrinkWrap,\n"
+              "              thumbIcon: WidgetStateProperty<Icon?>.fromMap(\n"
+              "                <WidgetStatesConstraint, Icon?>{\n"
+              "                  WidgetState.selected: Icon(Icons.done),\n"
+              "                  WidgetState.any: null,\n"
+              "                },\n"
+              "              ),\n"
+              "            ),"
+          )
+          assert old_switch in tu_t, "theme_utils switchTheme not found"
+          tu_p.write_text(tu_t.replace(old_switch, new_switch, 1), encoding="utf-8")
+
+          # 4. Fix Video Detail "更多" BottomSheet blank space
+          ugc_p = Path("lib/pages/video/introduction/ugc/view.dart")
+          ugc_t = ugc_p.read_text(encoding="utf-8")
+          old_sheet = (
+              "            builder: (ctx) => SafeArea(\n"
+              "              child: Padding(\n"
+              "                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),\n"
+              "                child: Row(\n"
+              "                  children: [items[1], items[5], items[6], items[7]],\n"
+              "                ),\n"
+              "              ),\n"
+              "            ),"
+          )
+          new_sheet = (
+              "            builder: (ctx) => SafeArea(\n"
+              "              child: Padding(\n"
+              "                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),\n"
+              "                child: SizedBox(\n"
+              "                  height: 64,\n"
+              "                  child: Row(\n"
+              "                    children: [items[1], items[5], items[6], items[7]],\n"
               "                  ),\n"
               "                ),\n"
-              "                child: Column(\n"
-              "                  mainAxisSize: MainAxisSize.min,\n"
+              "              ),\n"
+              "            ),"
+          )
+          assert old_sheet in ugc_t, "ugc more sheet not found"
+          ugc_p.write_text(ugc_t.replace(old_sheet, new_sheet, 1), encoding="utf-8")
+
+          # 5. Global icon_button.dart: neutralize MD3 secondaryContainer
+          ib_p = Path("lib/common/widgets/button/icon_button.dart")
+          ib_t = ib_p.read_text(encoding="utf-8")
+          if "apple_tokens.dart" not in ib_t:
+              ib_t = "import 'package:PiliPlus/common/design/apple_tokens.dart';\nimport 'package:PiliPlus/utils/storage_pref.dart';\n" + ib_t
+          old_ib = (
+              "  if (context != null) {\n"
+              "    final colorScheme = ColorScheme.of(context);\n"
+              "    backgroundColor = colorScheme.secondaryContainer;\n"
+              "    foregroundColor = colorScheme.onSecondaryContainer;\n"
+              "  }"
+          )
+          new_ib = (
+              "  if (context != null) {\n"
+              "    final colorScheme = ColorScheme.of(context);\n"
+              "    if (Pref.appleStyleUi) {\n"
+              "      backgroundColor = context.appleTokens.groupedTrackBg;\n"
+              "      foregroundColor = colorScheme.onSurface;\n"
+              "    } else {\n"
+              "      backgroundColor = colorScheme.secondaryContainer;\n"
+              "      foregroundColor = colorScheme.onSecondaryContainer;\n"
+              "    }\n"
+              "  }"
+          )
+          assert old_ib in ib_t, "icon_button not found"
+          ib_p.write_text(ib_t.replace(old_ib, new_ib, 1), encoding="utf-8")
+
+          # 6. Live card height, filter spacing & cover 4-corner clip
+          lv_p = Path("lib/pages/live/view.dart")
+          lv_t = lv_p.read_text(encoding="utf-8")
+          lv_t = lv_t.replace("    mainAxisExtent: textScaler.scale(90),", "    mainAxisExtent: textScaler.scale(Pref.appleStyleUi ? 62 : 90),", 1)
+          lv_t = lv_t.replace("            ),\n          ),\n          iconButton(", "            ),\n          ),\n          const SizedBox(width: 6),\n          iconButton(", 1)
+          lv_p.write_text(lv_t, encoding="utf-8")
+
+          lia_p = Path("lib/pages/live/widgets/live_item_app.dart")
+          lia_t = lia_p.read_text(encoding="utf-8")
+          old_lia = (
+              "            child: LayoutBuilder(\n"
+              "              builder: (context, boxConstraints) => Stack(\n"
+              "                clipBehavior: Clip.none,\n"
+              "                children: [\n"
+              "                  NetworkImgLayer(\n"
+              "                    src: showFirstFrame ? item.systemCover : item.cover,\n"
+              "                    width: boxConstraints.maxWidth,\n"
+              "                    height: boxConstraints.maxHeight,\n"
+              "                    borderRadius: isApple ? BorderRadius.all(Radius.circular(cardRadius)) : BorderRadius.vertical(top: Radius.circular(cardRadius)),\n"
+              "                  ),\n"
+              "                  Positioned(\n"
+              "                    left: 0,\n"
+              "                    right: 0,\n"
+              "                    bottom: 0,\n"
+              "                    child: videoStat(),\n"
+              "                  ),\n"
+              "                ],\n"
+              "              ),\n"
+              "            ),"
+          )
+          new_lia = (
+              "            child: LayoutBuilder(\n"
+              "              builder: (context, boxConstraints) {\n"
+              "                final coverStack = Stack(\n"
+              "                  clipBehavior: Clip.none,\n"
               "                  children: [\n"
-              "                    SizedBox(\n"
-              "                      height: 102,\n"
-              "                      child: HistoryItem(\n"
-              "                        item: item,\n"
-              "                        ctr: _historyController,\n"
-              "                        onDelete: (kid, business) => _historyController.delHistory(item),\n"
-              "                      ),\n"
+              "                    NetworkImgLayer(\n"
+              "                      src: showFirstFrame ? item.systemCover : item.cover,\n"
+              "                      width: boxConstraints.maxWidth,\n"
+              "                      height: boxConstraints.maxHeight,\n"
+              "                      borderRadius: isApple ? BorderRadius.all(Radius.circular(cardRadius)) : BorderRadius.vertical(top: Radius.circular(cardRadius)),\n"
               "                    ),\n"
-              "                    if (!isLast)\n"
-              "                      Divider(height: 0.5, thickness: 0.5, indent: 126, color: tokens.hairlineBorder),\n"
+              "                    Positioned(left: 0, right: 0, bottom: 0, child: videoStat()),\n"
               "                  ],\n"
+              "                );\n"
+              "                return isApple ? ClipRRect(borderRadius: BorderRadius.circular(cardRadius), child: coverStack) : coverStack;\n"
+              "              },\n"
+              "            ),"
+          )
+          assert old_lia in lia_t, "live_item_app not found"
+          lia_p.write_text(lia_t.replace(old_lia, new_lia, 1), encoding="utf-8")
+
+          # 7. Member contribute sub-tabs: Apple black/white inverted pills
+          mc_p = Path("lib/pages/member_contribute/view.dart")
+          mc_t = mc_p.read_text(encoding="utf-8")
+          if "storage_pref.dart" not in mc_t:
+              mc_t = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + mc_t
+          mc_t = mc_t.replace("color: theme.colorScheme.secondaryContainer,", "color: Pref.appleStyleUi ? theme.colorScheme.onSurface : theme.colorScheme.secondaryContainer,", 1)
+          mc_t = mc_t.replace("labelColor: theme.colorScheme.onSecondaryContainer,", "labelColor: Pref.appleStyleUi ? theme.colorScheme.surface : theme.colorScheme.onSecondaryContainer,", 1)
+          mc_p.write_text(mc_t, encoding="utf-8")
+
+          # 8. AVPlayer dual-capsule header_control.dart (grouped left & right pills, no scattered circles)
+          hc_p = Path("lib/pages/video/widgets/header_control.dart")
+          hc_t = hc_p.read_text(encoding="utf-8")
+          hc_t = hc_t.replace("style: _effectiveBtnStyle,", "style: btnStyle,")
+          old_hc_left = "          PlayerBar(\n            left: Row("
+          new_hc_left = (
+              "          PlayerBar(\n"
+              "            left: DecoratedBox(\n"
+              "              decoration: Pref.appleStyleUi\n"
+              "                  ? BoxDecoration(\n"
+              "                      color: const Color(0x9E141418),\n"
+              "                      borderRadius: BorderRadius.circular(999),\n"
+              "                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),\n"
+              "                    )\n"
+              "                  : const BoxDecoration(),\n"
+              "              child: Padding(\n"
+              "                padding: Pref.appleStyleUi ? const EdgeInsets.symmetric(horizontal: 4) : EdgeInsets.zero,\n"
+              "                child: Row("
+          )
+          assert old_hc_left in hc_t, "hc left not found"
+          hc_t = hc_t.replace(old_hc_left, new_hc_left, 1)
+
+          old_hc_mid = "              ],\n            ),\n            right: Row("
+          new_hc_mid = (
+              "              ],\n"
               "                ),\n"
-              "              );\n"
-              "            },\n"
+              "              ),\n"
+              "            ),\n"
+              "            right: DecoratedBox(\n"
+              "              decoration: Pref.appleStyleUi\n"
+              "                  ? BoxDecoration(\n"
+              "                      color: const Color(0x9E141418),\n"
+              "                      borderRadius: BorderRadius.circular(999),\n"
+              "                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),\n"
+              "                    )\n"
+              "                  : const BoxDecoration(),\n"
+              "              child: Padding(\n"
+              "                padding: Pref.appleStyleUi ? const EdgeInsets.symmetric(horizontal: 4) : EdgeInsets.zero,\n"
+              "                child: Row("
+          )
+          assert old_hc_mid in hc_t, "hc mid not found"
+          hc_t = hc_t.replace(old_hc_mid, new_hc_mid, 1)
+
+          old_hc_end = (
+              "                    icon: const Icon(\n"
+              "                      Icons.more_vert_outlined,\n"
+              "                      size: 19,\n"
+              "                      color: Colors.white,\n"
+              "                    ),\n"
+              "                  ),\n"
+              "                ),\n"
+              "              ],\n"
+              "            ),\n"
+              "            title: title,"
+          )
+          new_hc_end = (
+              "                    icon: Icon(\n"
+              "                      Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined,\n"
+              "                      size: 19,\n"
+              "                      color: Colors.white,\n"
+              "                    ),\n"
+              "                  ),\n"
+              "                ),\n"
+              "              ],\n"
+              "                ),\n"
+              "              ),\n"
+              "            ),\n"
+              "            title: title,"
+          )
+          assert old_hc_end in hc_t, "hc end not found"
+          hc_p.write_text(hc_t.replace(old_hc_end, new_hc_end, 1), encoding="utf-8")
+
+          # 9. AVPlayer dual-capsule bottom bar in pl_player/view/view.dart
+          pv_p = Path("lib/plugin/pl_player/view/view.dart")
+          pv_t = pv_p.read_text(encoding="utf-8")
+          old_speed = (
+              "          child: Pref.appleStyleUi\n"
+              "              ? Container(\n"
+              "                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),\n"
+              "                  margin: const EdgeInsets.symmetric(horizontal: 3),\n"
+              "                  decoration: BoxDecoration(\n"
+              "                    color: const Color(0x9E141418),\n"
+              "                    borderRadius: BorderRadius.circular(999),\n"
+              "                    border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),\n"
+              "                  ),\n"
+              "                  child: Text(\n"
+              "                    \"${plPlayerController.playbackSpeed}X\",\n"
+              "                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),\n"
+              "                    semanticsLabel: \"${plPlayerController.playbackSpeed}倍速\",\n"
+              "                  ),\n"
+              "                )\n"
+              "              : Padding(\n"
+              "                  padding: const EdgeInsets.symmetric(horizontal: 8),\n"
+              "                  child: Text(\n"
+              "                    \"${plPlayerController.playbackSpeed}X\",\n"
+              "                    style: const TextStyle(color: Colors.white, fontSize: 13),\n"
+              "                    semanticsLabel: \"${plPlayerController.playbackSpeed}倍速\",\n"
+              "                  ),\n"
+              "                ),"
+          )
+          new_speed = (
+              "          child: Padding(\n"
+              "            padding: const EdgeInsets.symmetric(horizontal: 8),\n"
+              "            child: Text(\n"
+              "              \"${plPlayerController.playbackSpeed}X\",\n"
+              "              style: const TextStyle(color: Colors.white, fontSize: 13),\n"
+              "              semanticsLabel: \"${plPlayerController.playbackSpeed}倍速\",\n"
+              "            ),\n"
+              "          ),"
+          )
+          assert old_speed in pv_t, "pv speed not found"
+          pv_t = pv_t.replace(old_speed, new_speed, 1)
+
+          old_qa = (
+              "            child: Pref.appleStyleUi\n"
+              "                ? Container(\n"
+              "                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),\n"
+              "                    margin: const EdgeInsets.symmetric(horizontal: 3),\n"
+              "                    decoration: BoxDecoration(\n"
+              "                      color: const Color(0x9E141418),\n"
+              "                      borderRadius: BorderRadius.circular(999),\n"
+              "                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),\n"
+              "                    ),\n"
+              "                    child: Text(\n"
+              "                      currentVideoQa.shortDesc,\n"
+              "                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),\n"
+              "                    ),\n"
+              "                  )\n"
+              "                : Padding(\n"
+              "                    padding: const EdgeInsets.symmetric(horizontal: 8),\n"
+              "                    child: Text(\n"
+              "                      currentVideoQa.shortDesc,\n"
+              "                      style: const TextStyle(color: Colors.white, fontSize: 13),\n"
+              "                    ),\n"
+              "                  ),"
+          )
+          new_qa = (
+              "            child: Padding(\n"
+              "              padding: const EdgeInsets.symmetric(horizontal: 8),\n"
+              "              child: Text(\n"
+              "                currentVideoQa.shortDesc,\n"
+              "                style: const TextStyle(color: Colors.white, fontSize: 13),\n"
+              "              ),\n"
+              "            ),"
+          )
+          assert old_qa in pv_t, "pv qa not found"
+          pv_t = pv_t.replace(old_qa, new_qa, 1)
+
+          old_pb_row = (
+              "    return PlayerBar(\n"
+              "      left: Row(\n"
+              "        mainAxisSize: .min,\n"
+              "        children: userSpecifyItemLeft.map(progressWidget).toList(),\n"
+              "      ),\n"
+              "      right: Row(\n"
+              "        mainAxisSize: .min,\n"
+              "        children: userSpecifyItemRight.map(progressWidget).toList(),\n"
+              "      ),\n"
+              "    );"
+          )
+          new_pb_row = (
+              "    final leftRow = Row(\n"
+              "      mainAxisSize: .min,\n"
+              "      children: userSpecifyItemLeft.map(progressWidget).toList(),\n"
+              "    );\n"
+              "    final rightRow = Row(\n"
+              "      mainAxisSize: .min,\n"
+              "      children: userSpecifyItemRight.map(progressWidget).toList(),\n"
+              "    );\n"
+              "    if (Pref.appleStyleUi) {\n"
+              "      final pillDeco = BoxDecoration(\n"
+              "        color: const Color(0x9E141418),\n"
+              "        borderRadius: BorderRadius.circular(999),\n"
+              "        border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),\n"
+              "      );\n"
+              "      return PlayerBar(\n"
+              "        left: DecoratedBox(\n"
+              "          decoration: pillDeco,\n"
+              "          child: Padding(\n"
+              "            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),\n"
+              "            child: leftRow,\n"
+              "          ),\n"
+              "        ),\n"
+              "        right: DecoratedBox(\n"
+              "          decoration: pillDeco,\n"
+              "          child: Padding(\n"
+              "            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),\n"
+              "            child: rightRow,\n"
               "          ),\n"
               "        ),\n"
               "      );\n"
               "    }\n"
-              "    return slivers;\n"
-              "  }\n\n"
+              "    return PlayerBar(\n"
+              "      left: leftRow,\n"
+              "      right: rightRow,\n"
+              "    );"
           )
-          hv_p.write_text(hv_t[:s_idx] + new_helper + hv_t[e_idx:], encoding="utf-8")
-          print("Perf hotfix applied cleanly!")
+          assert old_pb_row in pv_t, "pv PlayerBar not found"
+          pv_p.write_text(pv_t.replace(old_pb_row, new_pb_row, 1), encoding="utf-8")
+
+          print("Deep audit fixes applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -148,14 +592,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/utils/theme_utils.dart lib/pages/history/view.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/common/widgets/apple/apple_glass_surface.dart lib/utils/theme_utils.dart lib/pages/home/view.dart lib/pages/dynamics/view.dart lib/pages/mine/view.dart lib/pages/member/view.dart lib/plugin/pl_player/view/view.dart lib/pages/video/introduction/ugc/view.dart lib/common/widgets/button/icon_button.dart lib/pages/live/view.dart lib/pages/live/widgets/live_item_app.dart lib/pages/member_contribute/view.dart lib/pages/video/widgets/header_control.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/utils/theme_utils.dart lib/pages/history/view.dart
+          git add lib/common/widgets/apple/apple_glass_surface.dart lib/utils/theme_utils.dart lib/pages/home/view.dart lib/pages/dynamics/view.dart lib/pages/mine/view.dart lib/pages/member/view.dart lib/plugin/pl_player/view/view.dart lib/pages/video/introduction/ugc/view.dart lib/common/widgets/button/icon_button.dart lib/pages/live/view.dart lib/pages/live/widgets/live_item_app.dart lib/pages/member_contribute/view.dart lib/pages/video/widgets/header_control.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Perf hotfix: lazy SliverList for Apple History & restore native Android scroll/transition"
+            git commit -m "Deep Audit Fix: remove live BackdropFilter jank, fix CupertinoIcons, global Apple ThemeData, Live/MoreSheet/Space fixes & AVPlayer dual capsules"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger APK Build
