@@ -290,9 +290,11 @@ jobs:
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.9'
+          flutter-version-file: pubspec.yaml
           channel: 'stable'
+          cache: true
       - name: Apply Patch
+        continue-on-error: true
         shell: pwsh
         run: lib/scripts/patch.ps1 android
       - name: Analyze Dart code
