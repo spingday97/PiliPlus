@@ -1,4 +1,4 @@
-name: Batch V2 Overhaul 1 (Global Tokens, Zero-MD3, Frameless Home & Live)
+name: Batch V2 Overhaul 2 (Dynamics, History Date-Grouped, Mine Apple ID, Member Space)
 on:
   workflow_dispatch:
   push:
@@ -15,277 +15,323 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply V2 Overhaul Batch 1
+      - name: Apply V2 Overhaul Batch 2
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. lib/common/design/apple_tokens.dart
-          at_p = Path("lib/common/design/apple_tokens.dart")
-          at_t = at_p.read_text(encoding="utf-8")
-          at_t = at_t.replace("canvasBg: Color(0xFFEBEBF0),", "canvasBg: Color(0xFFF2F2F7),", 1)
-          at_t = at_t.replace("groupedTrackBg: Color(0xFFDCDCE3),", "groupedTrackBg: Color(0xFFE3E3E8),", 1)
-          at_p.write_text(at_t, encoding="utf-8")
+          # 1. lib/pages/dynamics/view.dart: remove blue FAB, use Apple glass compose/search buttons
+          dv_p = Path("lib/pages/dynamics/view.dart")
+          dv_t = dv_p.read_text(encoding="utf-8")
+          if "cupertino_ui.dart" not in dv_t:
+              dv_t = "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n" + dv_t
+          old_circle = (
+              "  Widget _circleIconBtn(\n"
+              "    ColorScheme colorScheme, {\n"
+              "    required IconData icon,\n"
+              "    required String tooltip,\n"
+              "    required VoidCallback onPressed,\n"
+              "    bool primary = false, double size = 38, double iconSize = 20,\n"
+              "  }) => Container(\n"
+              "    width: size,\n"
+              "    height: size,\n"
+              "    decoration: BoxDecoration(\n"
+              "      color: primary ? colorScheme.primary : colorScheme.surface,\n"
+              "      shape: .circle,\n"
+              "      border: primary\n"
+              "          ? null\n"
+              "          : .all(\n"
+              "              color: colorScheme.outline.withValues(alpha: 0.16),\n"
+              "              width: 0.8,\n"
+              "            ),\n"
+              "    ),\n"
+              "    child: IconButton(\n"
+              "      tooltip: tooltip,\n"
+              "      padding: EdgeInsets.zero,\n"
+              "      onPressed: onPressed,\n"
+              "      icon: Icon(\n"
+              "        icon,\n"
+              "        size: iconSize,\n"
+              "        color: primary ? colorScheme.onPrimary : colorScheme.onSurface,\n"
+              "      ),\n"
+              "    ),\n"
+              "  );"
+          )
+          new_circle = (
+              "  Widget _circleIconBtn(\n"
+              "    ColorScheme colorScheme, {\n"
+              "    required IconData icon,\n"
+              "    required String tooltip,\n"
+              "    required VoidCallback onPressed,\n"
+              "    bool primary = false, double size = 38, double iconSize = 20,\n"
+              "  }) {\n"
+              "    final isApple = Pref.appleStyleUi;\n"
+              "    final effectivePrimary = !isApple && primary;\n"
+              "    final effectiveIcon = isApple\n"
+              "        ? (icon == Icons.add\n"
+              "            ? CupertinoIcons.square_and_pencil\n"
+              "            : (icon == Icons.search ? CupertinoIcons.search : icon))\n"
+              "        : icon;\n"
+              "    return Container(\n"
+              "      width: size,\n"
+              "      height: size,\n"
+              "      decoration: BoxDecoration(\n"
+              "        color: effectivePrimary ? colorScheme.primary : colorScheme.surface,\n"
+              "        shape: .circle,\n"
+              "        border: effectivePrimary\n"
+              "            ? null\n"
+              "            : .all(\n"
+              "                color: colorScheme.outline.withValues(alpha: isApple ? 0.14 : 0.16),\n"
+              "                width: isApple ? 0.5 : 0.8,\n"
+              "              ),\n"
+              "      ),\n"
+              "      child: IconButton(\n"
+              "        tooltip: tooltip,\n"
+              "        padding: EdgeInsets.zero,\n"
+              "        onPressed: onPressed,\n"
+              "        icon: Icon(\n"
+              "          effectiveIcon,\n"
+              "          size: isApple ? iconSize - 1 : iconSize,\n"
+              "          color: effectivePrimary\n"
+              "              ? colorScheme.onPrimary\n"
+              "              : (isApple && primary ? colorScheme.primary : colorScheme.onSurface),\n"
+              "        ),\n"
+              "      ),\n"
+              "    );\n"
+              "  }"
+          )
+          assert old_circle in dv_t, "dynamics _circleIconBtn not found"
+          dv_p.write_text(dv_t.replace(old_circle, new_circle, 1), encoding="utf-8")
 
-          # 2. lib/utils/theme_utils.dart: iOS platform physics + NoSplash + highlight + Cupertino transitions
-          tu_p = Path("lib/utils/theme_utils.dart")
-          tu_t = tu_p.read_text(encoding="utf-8")
-          old_tu_theme = (
-              "      useMaterial3: true,\n"
-              "      colorScheme: colorScheme,\n"
-              "      scaffoldBackgroundColor: isApple ? tokens.canvasBg : null,\n"
-              "      splashFactory: isApple ? NoSplash.splashFactory : null,"
+          # 2. lib/pages/dynamics/widgets/author_panel.dart & lib/pages/history/widgets/item.dart: horizontal ellipsis
+          ap_p = Path("lib/pages/dynamics/widgets/author_panel.dart")
+          ap_t = ap_p.read_text(encoding="utf-8")
+          ap_t = ap_t.replace(
+              "icon: const Icon(Icons.more_vert_outlined, size: 18),",
+              "icon: Icon(Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined, size: 18),",
+              1,
           )
-          new_tu_theme = (
-              "      useMaterial3: true,\n"
-              "      platform: isApple ? TargetPlatform.iOS : null,\n"
-              "      colorScheme: colorScheme,\n"
-              "      scaffoldBackgroundColor: isApple ? tokens.canvasBg : null,\n"
-              "      splashFactory: isApple ? NoSplash.splashFactory : null,\n"
-              "      highlightColor: isApple ? tokens.hairlineBorder.withValues(alpha: 0.10) : null,"
-          )
-          assert old_tu_theme in tu_t, "theme_utils theme block not found"
-          tu_t = tu_t.replace(old_tu_theme, new_tu_theme, 1)
+          ap_p.write_text(ap_t, encoding="utf-8")
 
-          old_tu_trans = (
-              "      pageTransitionsTheme: PageTransitionsTheme(\n"
-              "        builders: {\n"
-              "          TargetPlatform.android: isApple\n"
-              "              ? const CupertinoPageTransitionsBuilder()\n"
-              "              : const ZoomPageTransitionsBuilder(),\n"
-              "        },\n"
-              "      ),"
-          )
-          new_tu_trans = (
-              "      pageTransitionsTheme: PageTransitionsTheme(\n"
-              "        builders: {\n"
-              "          TargetPlatform.android: isApple\n"
-              "              ? const CupertinoPageTransitionsBuilder()\n"
-              "              : const ZoomPageTransitionsBuilder(),\n"
-              "          TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),\n"
-              "        },\n"
-              "      ),"
-          )
-          assert old_tu_trans in tu_t, "theme_utils pageTransitionsTheme not found"
-          tu_p.write_text(tu_t.replace(old_tu_trans, new_tu_trans, 1), encoding="utf-8")
-
-          # 3. lib/common/widgets/video_popup_menu.dart: horizontal ellipsis in Apple mode
-          vp_p = Path("lib/common/widgets/video_popup_menu.dart")
-          vp_t = vp_p.read_text(encoding="utf-8")
-          assert "Icons.more_vert_outlined," in vp_t, "video_popup_menu icon not found"
-          vp_t = vp_t.replace(
+          hi_p = Path("lib/pages/history/widgets/item.dart")
+          hi_t = hi_p.read_text(encoding="utf-8")
+          if "storage_pref.dart" not in hi_t:
+              hi_t = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + hi_t
+          hi_t = hi_t.replace(
               "Icons.more_vert_outlined,",
               "Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined,",
               1,
           )
-          vp_p.write_text(vp_t, encoding="utf-8")
+          hi_p.write_text(hi_t, encoding="utf-8")
 
-          # 4. lib/common/widgets/video_card/video_card_v.dart: Apple TV+ frameless poster grid
-          vc_p = Path("lib/common/widgets/video_card/video_card_v.dart")
-          vc_t = vc_p.read_text(encoding="utf-8")
-          old_vc_rad = "borderRadius: BorderRadius.vertical(top: Radius.circular(cardRadius)),"
-          new_vc_rad = (
-              "borderRadius: isApple\n"
-              "                          ? BorderRadius.all(Radius.circular(cardRadius))\n"
-              "                          : BorderRadius.vertical(top: Radius.circular(cardRadius)),"
-          )
-          assert old_vc_rad in vc_t, "video_card_v borderRadius not found"
-          vc_t = vc_t.replace(old_vc_rad, new_vc_rad, 1)
-
-          old_vc_card = "isApple ? AppleCard(child: inkWell) : Card(child: inkWell),"
-          new_vc_card = "isApple ? inkWell : Card(child: inkWell),"
-          assert old_vc_card in vc_t, "video_card_v card wrapper not found"
-          vc_t = vc_t.replace(old_vc_card, new_vc_card, 1)
-          vc_p.write_text(vc_t, encoding="utf-8")
-
-          # 5. lib/pages/home/view.dart: Apple Large Title '首页', CupertinoIcons, canvasBg tabBar
-          hv_p = Path("lib/pages/home/view.dart")
+          # 3. lib/pages/history/view.dart: Date-grouped InsetGrouped sections in Apple mode
+          hv_p = Path("lib/pages/history/view.dart")
           hv_t = hv_p.read_text(encoding="utf-8")
-          if "cupertino_ui.dart" not in hv_t:
-              hv_t = "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n" + hv_t
-          hv_t = hv_t.replace(
-              "          color: _colorScheme.surface,\n          child: tabBar,",
-              "          color: Pref.appleStyleUi ? context.appleTokens.canvasBg : _colorScheme.surface,\n          child: tabBar,",
-              1,
+          old_hv_grid = (
+              "                  SliverGrid.builder(\n"
+              "                    gridDelegate: gridDelegate,\n"
+              "                    itemBuilder: (context, index) {\n"
+              "                      if (index == response.length - 1) {\n"
+              "                        _historyController.onLoadMore();\n"
+              "                      }\n"
+              "                      final item = response[index];"
           )
-          hv_t = hv_t.replace(
-              "          Text(\n            '探索',",
-              "          Text(\n            isApple ? '首页' : '探索',",
-              1,
+          new_hv_grid = (
+              "                  if (isApple)\n"
+              "                    ..._buildAppleDateGroupedHistory(response)\n"
+              "                  else\n"
+              "                  SliverGrid.builder(\n"
+              "                    gridDelegate: gridDelegate,\n"
+              "                    itemBuilder: (context, index) {\n"
+              "                      if (index == response.length - 1) {\n"
+              "                        _historyController.onLoadMore();\n"
+              "                      }\n"
+              "                      final item = response[index];"
           )
-          hv_t = hv_t.replace(
-              "                Icons.search,",
-              "                isApple ? CupertinoIcons.search : Icons.search,",
-              1,
+          assert old_hv_grid in hv_t, "history SliverGrid.builder not found"
+          hv_t = hv_t.replace(old_hv_grid, new_hv_grid, 1)
+
+          helper_method = (
+              "  List<Widget> _buildAppleDateGroupedHistory(List<HistoryItemModel> items) {\n"
+              "    final tokens = context.appleTokens;\n"
+              "    final now = DateTime.now();\n"
+              "    final todayStart = DateTime(now.year, now.month, now.day);\n"
+              "    final yesterdayStart = todayStart.subtract(const Duration(days: 1));\n"
+              "    final groups = <String, List<HistoryItemModel>>{};\n"
+              "    for (final item in items) {\n"
+              "      final ts = item.viewAt;\n"
+              "      String label = '更早';\n"
+              "      if (ts != null) {\n"
+              "        final dt = DateTime.fromMillisecondsSinceEpoch(ts * 1000);\n"
+              "        if (!dt.isBefore(todayStart)) {\n"
+              "          label = '今天';\n"
+              "        } else if (!dt.isBefore(yesterdayStart)) {\n"
+              "          label = '昨天';\n"
+              "        }\n"
+              "      }\n"
+              "      groups.putIfAbsent(label, () => []).add(item);\n"
+              "    }\n"
+              "    final entries = groups.entries.toList();\n"
+              "    return [\n"
+              "      for (var g = 0; g < entries.length; g++)\n"
+              "        SliverToBoxAdapter(\n"
+              "          child: Padding(\n"
+              "            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),\n"
+              "            child: Column(\n"
+              "              crossAxisAlignment: CrossAxisAlignment.start,\n"
+              "              children: [\n"
+              "                Padding(\n"
+              "                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),\n"
+              "                  child: Text(\n"
+              "                    entries[g].key,\n"
+              "                    style: TextStyle(\n"
+              "                      fontSize: 13,\n"
+              "                      fontWeight: FontWeight.w600,\n"
+              "                      color: Theme.of(context).colorScheme.onSurfaceVariant,\n"
+              "                    ),\n"
+              "                  ),\n"
+              "                ),\n"
+              "                Container(\n"
+              "                  decoration: BoxDecoration(\n"
+              "                    color: tokens.cardBg,\n"
+              "                    borderRadius: BorderRadius.circular(16),\n"
+              "                    border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
+              "                  ),\n"
+              "                  clipBehavior: Clip.antiAlias,\n"
+              "                  child: Column(\n"
+              "                    children: [\n"
+              "                      for (var i = 0; i < entries[g].value.length; i++) ...[\n"
+              "                        Builder(builder: (_) {\n"
+              "                          final item = entries[g].value[i];\n"
+              "                          if (g == entries.length - 1 && i == entries[g].value.length - 1) {\n"
+              "                            WidgetsBinding.instance.addPostFrameCallback((_) => _historyController.onLoadMore());\n"
+              "                          }\n"
+              "                          return SizedBox(\n"
+              "                            height: 102,\n"
+              "                            child: HistoryItem(\n"
+              "                              item: item,\n"
+              "                              ctr: _historyController,\n"
+              "                              onDelete: (kid, business) => _historyController.delHistory(item),\n"
+              "                            ),\n"
+              "                          );\n"
+              "                        }),\n"
+              "                        if (i < entries[g].value.length - 1)\n"
+              "                          Divider(height: 0.5, thickness: 0.5, indent: 126, color: tokens.hairlineBorder),\n"
+              "                      ],\n"
+              "                    ],\n"
+              "                  ),\n"
+              "                ),\n"
+              "              ],\n"
+              "            ),\n"
+              "          ),\n"
+              "        ),\n"
+              "    ];\n"
+              "  }\n\n"
+              "  PreferredSizeWidget? get _buildPauseTip {"
           )
-          hv_t = hv_t.replace(
-              "child: const Icon(Icons.notifications_none),",
-              "child: Icon(Pref.appleStyleUi ? CupertinoIcons.bell : Icons.notifications_none),",
-              1,
-          )
+          assert "  PreferredSizeWidget? get _buildPauseTip {" in hv_t, "history _buildPauseTip not found"
+          hv_t = hv_t.replace("  PreferredSizeWidget? get _buildPauseTip {", helper_method, 1)
           hv_p.write_text(hv_t, encoding="utf-8")
 
-          # 6. lib/pages/live/view.dart: canvasBg headers + Apple black/white inverted pills
-          lv_p = Path("lib/pages/live/view.dart")
-          lv_t = lv_p.read_text(encoding="utf-8")
-          if "apple_tokens.dart" not in lv_t:
-              lv_t = "import 'package:PiliPlus/common/design/apple_tokens.dart';\n" + lv_t
-          if "storage_pref.dart" not in lv_t:
-              lv_t = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + lv_t
-          lv_t = lv_t.replace(
-              "backgroundColor: colorScheme.surface,",
-              "backgroundColor: Pref.appleStyleUi ? context.appleTokens.canvasBg : colorScheme.surface,",
+          # 4. lib/pages/mine/view.dart: CupertinoIcons.ellipsis
+          mv_p = Path("lib/pages/mine/view.dart")
+          mv_t = mv_p.read_text(encoding="utf-8")
+          if "cupertino_ui.dart" not in mv_t:
+              mv_t = "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n" + mv_t
+          mv_t = mv_t.replace(
+              "        Icons.more_vert,",
+              "        Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert,",
+              1,
           )
-          old_lv_area_item = (
-              "                    return SearchText(\n"
-              "                      height: 1,\n"
-              "                      fontSize: 14,\n"
-              "                      padding: const .symmetric(horizontal: 8, vertical: 5),\n"
-              "                      text: isFirst ? '推荐' : item.title!,\n"
-              "                      bgColor: isCurr\n"
-              "                          ? colorScheme.secondaryContainer\n"
-              "                          : Colors.transparent,\n"
-              "                      textColor: isCurr\n"
-              "                          ? colorScheme.onSecondaryContainer\n"
-              "                          : null,\n"
-              "                      onTap: (_) => controller.onSelectArea(\n"
-              "                        index,\n"
-              "                        isFirst ? null : item,\n"
-              "                      ),\n"
-              "                    );"
-          )
-          new_lv_area_item = (
-              "                    if (Pref.appleStyleUi) {\n"
-              "                      final tokens = context.appleTokens;\n"
-              "                      return GestureDetector(\n"
-              "                        onTap: () => controller.onSelectArea(index, isFirst ? null : item),\n"
-              "                        child: Container(\n"
-              "                          alignment: Alignment.center,\n"
-              "                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),\n"
-              "                          decoration: BoxDecoration(\n"
-              "                            color: isCurr ? colorScheme.onSurface : tokens.cardBg,\n"
-              "                            borderRadius: BorderRadius.circular(999),\n"
-              "                            border: Border.all(\n"
-              "                              color: isCurr ? Colors.transparent : tokens.hairlineBorder,\n"
-              "                              width: 0.5,\n"
-              "                            ),\n"
-              "                          ),\n"
-              "                          child: Text(\n"
-              "                            isFirst ? '推荐' : item.title!,\n"
-              "                            style: TextStyle(\n"
-              "                              fontSize: 13,\n"
-              "                              height: 1,\n"
-              "                              fontWeight: isCurr ? FontWeight.w600 : FontWeight.w500,\n"
-              "                              color: isCurr ? colorScheme.surface : colorScheme.onSurfaceVariant,\n"
-              "                            ),\n"
-              "                          ),\n"
-              "                        ),\n"
-              "                      );\n"
-              "                    }\n"
-              "                    return SearchText(\n"
-              "                      height: 1,\n"
-              "                      fontSize: 14,\n"
-              "                      padding: const .symmetric(horizontal: 8, vertical: 5),\n"
-              "                      text: isFirst ? '推荐' : item.title!,\n"
-              "                      bgColor: isCurr\n"
-              "                          ? colorScheme.secondaryContainer\n"
-              "                          : Colors.transparent,\n"
-              "                      textColor: isCurr\n"
-              "                          ? colorScheme.onSecondaryContainer\n"
-              "                          : null,\n"
-              "                      onTap: (_) => controller.onSelectArea(\n"
-              "                        index,\n"
-              "                        isFirst ? null : item,\n"
-              "                      ),\n"
-              "                    );"
-          )
-          assert old_lv_area_item in lv_t, "live/view area item not found"
-          lv_t = lv_t.replace(old_lv_area_item, new_lv_area_item, 1)
+          mv_p.write_text(mv_t, encoding="utf-8")
 
-          old_lv_tag_item = (
-              "                      return SearchText(\n"
-              "                        height: 1,\n"
-              "                        fontSize: 13,\n"
-              "                        padding: const .symmetric(horizontal: 8, vertical: 5),\n"
-              "                        text: item.name!,\n"
-              "                        bgColor: isCurr\n"
-              "                            ? colorScheme.secondaryContainer\n"
-              "                            : Colors.transparent,\n"
-              "                        textColor: isCurr\n"
-              "                            ? colorScheme.onSecondaryContainer\n"
-              "                            : null,\n"
-              "                        onTap: (value) =>\n"
-              "                            controller.onSelectTag(index, item.sortType),\n"
-              "                      );"
-          )
-          new_lv_tag_item = (
-              "                      if (Pref.appleStyleUi) {\n"
-              "                        final tokens = context.appleTokens;\n"
-              "                        return GestureDetector(\n"
-              "                          onTap: () => controller.onSelectTag(index, item.sortType),\n"
-              "                          child: Container(\n"
-              "                            alignment: Alignment.center,\n"
-              "                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),\n"
-              "                            decoration: BoxDecoration(\n"
-              "                              color: isCurr ? colorScheme.onSurface : tokens.cardBg,\n"
-              "                              borderRadius: BorderRadius.circular(999),\n"
-              "                              border: Border.all(\n"
-              "                                color: isCurr ? Colors.transparent : tokens.hairlineBorder,\n"
-              "                                width: 0.5,\n"
+          # 5. lib/pages/member/view.dart: Apple segmented TabBar + CupertinoIcons + translucent dark circles
+          mem_p = Path("lib/pages/member/view.dart")
+          mem_t = mem_p.read_text(encoding="utf-8")
+          if "apple_tokens.dart" not in mem_t:
+              mem_t = "import 'package:PiliPlus/common/design/apple_tokens.dart';\n" + mem_t
+          if "storage_pref.dart" not in mem_t:
+              mem_t = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + mem_t
+          if "cupertino_ui.dart" not in mem_t:
+              mem_t = "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n" + mem_t
+
+          old_mem_tab = (
+              "                        if ((_userController.tab2?.length ?? 0) > 1)\n"
+              "                          SizedBox(\n"
+              "                            height: 45,\n"
+              "                            child: TabBar(\n"
+              "                              labelPadding: .zero,\n"
+              "                              controller: _userController.tabController,\n"
+              "                              tabs: _userController.tabs,\n"
+              "                              onTap: _userController.onTapTab,\n"
+              "                              dividerColor: theme.outline.withValues(\n"
+              "                                alpha: 0.2,\n"
               "                              ),\n"
               "                            ),\n"
-              "                            child: Text(\n"
-              "                              item.name!,\n"
-              "                              style: TextStyle(\n"
-              "                                fontSize: 12.5,\n"
-              "                                height: 1,\n"
-              "                                fontWeight: isCurr ? FontWeight.w600 : FontWeight.w500,\n"
-              "                                color: isCurr ? colorScheme.surface : colorScheme.onSurfaceVariant,\n"
+              "                          ),"
+          )
+          new_mem_tab = (
+              "                        if ((_userController.tab2?.length ?? 0) > 1)\n"
+              "                          if (Pref.appleStyleUi)\n"
+              "                            Padding(\n"
+              "                              padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),\n"
+              "                              child: Container(\n"
+              "                                height: 36,\n"
+              "                                padding: const EdgeInsets.all(2.5),\n"
+              "                                decoration: BoxDecoration(\n"
+              "                                  color: context.appleTokens.groupedTrackBg,\n"
+              "                                  borderRadius: BorderRadius.circular(18),\n"
+              "                                  border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),\n"
+              "                                ),\n"
+              "                                child: TabBar(\n"
+              "                                  labelPadding: .zero,\n"
+              "                                  dividerHeight: 0,\n"
+              "                                  dividerColor: Colors.transparent,\n"
+              "                                  indicatorSize: TabBarIndicatorSize.tab,\n"
+              "                                  indicatorWeight: 0,\n"
+              "                                  indicator: BoxDecoration(\n"
+              "                                    color: context.appleTokens.elevatedBg,\n"
+              "                                    borderRadius: BorderRadius.circular(15),\n"
+              "                                    border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),\n"
+              "                                  ),\n"
+              "                                  labelColor: context.appleTokens.accent,\n"
+              "                                  unselectedLabelColor: theme.onSurfaceVariant,\n"
+              "                                  controller: _userController.tabController,\n"
+              "                                  tabs: _userController.tabs,\n"
+              "                                  onTap: _userController.onTapTab,\n"
+              "                                ),\n"
+              "                              ),\n"
+              "                            )\n"
+              "                          else\n"
+              "                          SizedBox(\n"
+              "                            height: 45,\n"
+              "                            child: TabBar(\n"
+              "                              labelPadding: .zero,\n"
+              "                              controller: _userController.tabController,\n"
+              "                              tabs: _userController.tabs,\n"
+              "                              onTap: _userController.onTapTab,\n"
+              "                              dividerColor: theme.outline.withValues(\n"
+              "                                alpha: 0.2,\n"
               "                              ),\n"
               "                            ),\n"
-              "                          ),\n"
-              "                        );\n"
-              "                      }\n"
-              "                      return SearchText(\n"
-              "                        height: 1,\n"
-              "                        fontSize: 13,\n"
-              "                        padding: const .symmetric(horizontal: 8, vertical: 5),\n"
-              "                        text: item.name!,\n"
-              "                        bgColor: isCurr\n"
-              "                            ? colorScheme.secondaryContainer\n"
-              "                            : Colors.transparent,\n"
-              "                        textColor: isCurr\n"
-              "                            ? colorScheme.onSecondaryContainer\n"
-              "                            : null,\n"
-              "                        onTap: (value) =>\n"
-              "                            controller.onSelectTag(index, item.sortType),\n"
-              "                      );"
+              "                          ),"
           )
-          assert old_lv_tag_item in lv_t, "live/view tag item not found"
-          lv_t = lv_t.replace(old_lv_tag_item, new_lv_tag_item, 1)
-          lv_p.write_text(lv_t, encoding="utf-8")
+          assert old_mem_tab in mem_t, "member TabBar not found"
+          mem_t = mem_t.replace(old_mem_tab, new_mem_tab, 1)
 
-          # 7. lib/pages/live/widgets/live_item_app.dart: frameless poster + horizontal ellipsis
-          la_p = Path("lib/pages/live/widgets/live_item_app.dart")
-          la_t = la_p.read_text(encoding="utf-8")
-          la_t = la_t.replace(
-              "borderRadius: BorderRadius.vertical(top: Radius.circular(cardRadius)),",
-              "borderRadius: isApple ? BorderRadius.all(Radius.circular(cardRadius)) : BorderRadius.vertical(top: Radius.circular(cardRadius)),",
+          mem_t = mem_t.replace(
+              "      icon: const Icon(Icons.search_outlined),",
+              "      icon: Icon(Pref.appleStyleUi ? CupertinoIcons.search : Icons.search_outlined),",
               1,
           )
-          la_t = la_t.replace(
-              "isApple ? AppleCard(child: cardBody) : Card(child: cardBody),",
-              "isApple ? cardBody : Card(child: cardBody),",
+          mem_t = mem_t.replace(
+              "      icon: const Icon(Icons.more_vert),",
+              "      icon: Icon(Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert),",
               1,
           )
-          la_t = la_t.replace(
-              "Icons.more_vert_outlined,",
-              "isApple ? Icons.more_horiz_rounded : Icons.more_vert_outlined,",
-              1,
-          )
-          la_p.write_text(la_t, encoding="utf-8")
+          mem_p.write_text(mem_t, encoding="utf-8")
 
-          print("V2 Batch 1 applied cleanly!")
+          print("V2 Batch 2 applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -300,13 +346,13 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/common/design/apple_tokens.dart lib/utils/theme_utils.dart lib/common/widgets/video_popup_menu.dart lib/common/widgets/video_card/video_card_v.dart lib/pages/home/view.dart lib/pages/live/view.dart lib/pages/live/widgets/live_item_app.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/pages/dynamics/view.dart lib/pages/dynamics/widgets/author_panel.dart lib/pages/history/widgets/item.dart lib/pages/history/view.dart lib/pages/mine/view.dart lib/pages/member/view.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/common/design/apple_tokens.dart lib/utils/theme_utils.dart lib/common/widgets/video_popup_menu.dart lib/common/widgets/video_card/video_card_v.dart lib/pages/home/view.dart lib/pages/live/view.dart lib/pages/live/widgets/live_item_app.dart
+          git add lib/pages/dynamics/view.dart lib/pages/dynamics/widgets/author_panel.dart lib/pages/history/widgets/item.dart lib/pages/history/view.dart lib/pages/mine/view.dart lib/pages/member/view.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Apple V2 Overhaul Batch 1: F2F2F7 canvas, zero-MD3 theme, frameless home/live cards, horizontal ellipsis"
+            git commit -m "Apple V2 Overhaul Batch 2: Dynamics glass compose, History date-grouped InsetGrouped, Mine & Member zero-MD3"
             git pull --rebase --autostash && git push
           fi
