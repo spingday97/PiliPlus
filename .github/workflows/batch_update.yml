@@ -1,4 +1,4 @@
-name: Batch V2 Overhaul 2+3 (Final)
+name: Perf Hotfix (Lazy History & Native Scroll/Transitions)
 on:
   workflow_dispatch:
   push:
@@ -15,146 +15,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply V2 Overhaul Batch 2 and 3
+      - name: Apply Performance Hotfix
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. lib/pages/dynamics/view.dart: remove blue FAB, use Apple compose/search buttons
-          dv_p = Path("lib/pages/dynamics/view.dart")
-          dv_t = dv_p.read_text(encoding="utf-8")
-          if "cupertino_ui.dart" not in dv_t:
-              dv_t = "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n" + dv_t
-          old_circle = (
-              "  Widget _circleIconBtn(\n"
-              "    ColorScheme colorScheme, {\n"
-              "    required IconData icon,\n"
-              "    required String tooltip,\n"
-              "    required VoidCallback onPressed,\n"
-              "    bool primary = false, double size = 38, double iconSize = 20,\n"
-              "  }) => Container(\n"
-              "    width: size,\n"
-              "    height: size,\n"
-              "    decoration: BoxDecoration(\n"
-              "      color: primary ? colorScheme.primary : colorScheme.surface,\n"
-              "      shape: .circle,\n"
-              "      border: primary\n"
-              "          ? null\n"
-              "          : .all(\n"
-              "              color: colorScheme.outline.withValues(alpha: 0.16),\n"
-              "              width: 0.8,\n"
-              "            ),\n"
-              "    ),\n"
-              "    child: IconButton(\n"
-              "      tooltip: tooltip,\n"
-              "      padding: EdgeInsets.zero,\n"
-              "      onPressed: onPressed,\n"
-              "      icon: Icon(\n"
-              "        icon,\n"
-              "        size: iconSize,\n"
-              "        color: primary ? colorScheme.onPrimary : colorScheme.onSurface,\n"
-              "      ),\n"
-              "    ),\n"
-              "  );"
+          # 1. lib/utils/theme_utils.dart: remove TargetPlatform.iOS override & CupertinoPageTransitionsBuilder on Android
+          tu_p = Path("lib/utils/theme_utils.dart")
+          tu_t = tu_p.read_text(encoding="utf-8")
+          tu_t = tu_t.replace("      platform: isApple ? TargetPlatform.iOS : null,\n", "", 1)
+          old_trans = (
+              "          TargetPlatform.android: isApple\n"
+              "              ? const CupertinoPageTransitionsBuilder()\n"
+              "              : const ZoomPageTransitionsBuilder(),"
           )
-          new_circle = (
-              "  Widget _circleIconBtn(\n"
-              "    ColorScheme colorScheme, {\n"
-              "    required IconData icon,\n"
-              "    required String tooltip,\n"
-              "    required VoidCallback onPressed,\n"
-              "    bool primary = false, double size = 38, double iconSize = 20,\n"
-              "  }) {\n"
-              "    final isApple = Pref.appleStyleUi;\n"
-              "    final effectivePrimary = !isApple && primary;\n"
-              "    final effectiveIcon = isApple\n"
-              "        ? (icon == Icons.add\n"
-              "            ? CupertinoIcons.create\n"
-              "            : (icon == Icons.search ? CupertinoIcons.search : icon))\n"
-              "        : icon;\n"
-              "    return Container(\n"
-              "      width: size,\n"
-              "      height: size,\n"
-              "      decoration: BoxDecoration(\n"
-              "        color: effectivePrimary ? colorScheme.primary : colorScheme.surface,\n"
-              "        shape: .circle,\n"
-              "        border: effectivePrimary\n"
-              "            ? null\n"
-              "            : .all(\n"
-              "                color: colorScheme.outline.withValues(alpha: isApple ? 0.14 : 0.16),\n"
-              "                width: isApple ? 0.5 : 0.8,\n"
-              "              ),\n"
-              "      ),\n"
-              "      child: IconButton(\n"
-              "        tooltip: tooltip,\n"
-              "        padding: EdgeInsets.zero,\n"
-              "        onPressed: onPressed,\n"
-              "        icon: Icon(\n"
-              "          effectiveIcon,\n"
-              "          size: isApple ? iconSize - 1 : iconSize,\n"
-              "          color: effectivePrimary\n"
-              "              ? colorScheme.onPrimary\n"
-              "              : (isApple && primary ? colorScheme.primary : colorScheme.onSurface),\n"
-              "        ),\n"
-              "      ),\n"
-              "    );\n"
-              "  }"
-          )
-          assert old_circle in dv_t, "dynamics _circleIconBtn not found"
-          dv_p.write_text(dv_t.replace(old_circle, new_circle, 1), encoding="utf-8")
+          new_trans = "          TargetPlatform.android: const ZoomPageTransitionsBuilder(),"
+          assert old_trans in tu_t, "theme_utils transition not found"
+          tu_t = tu_t.replace(old_trans, new_trans, 1)
+          tu_p.write_text(tu_t, encoding="utf-8")
 
-          # 2. author_panel.dart & history/widgets/item.dart: horizontal ellipsis
-          ap_p = Path("lib/pages/dynamics/widgets/author_panel.dart")
-          ap_p.write_text(
-              ap_p.read_text(encoding="utf-8").replace(
-                  "icon: const Icon(Icons.more_vert_outlined, size: 18),",
-                  "icon: Icon(Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined, size: 18),",
-                  1,
-              ),
-              encoding="utf-8",
-          )
-
-          hi_p = Path("lib/pages/history/widgets/item.dart")
-          hi_t = hi_p.read_text(encoding="utf-8")
-          if "storage_pref.dart" not in hi_t:
-              hi_t = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + hi_t
-          hi_p.write_text(
-              hi_t.replace(
-                  "Icons.more_vert_outlined,",
-                  "Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined,",
-                  1,
-              ),
-              encoding="utf-8",
-          )
-
-          # 3. lib/pages/history/view.dart: Date-grouped InsetGrouped sections
+          # 2. lib/pages/history/view.dart: replace non-virtualized Column + addPostFrameCallback with lazy SliverList.builder
           hv_p = Path("lib/pages/history/view.dart")
           hv_t = hv_p.read_text(encoding="utf-8")
-          old_hv_grid = (
-              "                  SliverGrid.builder(\n"
-              "                    gridDelegate: gridDelegate,\n"
-              "                    itemBuilder: (context, index) {\n"
-              "                      if (index == response.length - 1) {\n"
-              "                        _historyController.onLoadMore();\n"
-              "                      }\n"
-              "                      final item = response[index];"
-          )
-          new_hv_grid = (
-              "                  if (isApple)\n"
-              "                    ..._buildAppleDateGroupedHistory(response)\n"
-              "                  else\n"
-              "                  SliverGrid.builder(\n"
-              "                    gridDelegate: gridDelegate,\n"
-              "                    itemBuilder: (context, index) {\n"
-              "                      if (index == response.length - 1) {\n"
-              "                        _historyController.onLoadMore();\n"
-              "                      }\n"
-              "                      final item = response[index];"
-          )
-          assert old_hv_grid in hv_t, "history SliverGrid.builder not found"
-          hv_t = hv_t.replace(old_hv_grid, new_hv_grid, 1)
-
-          helper_method = (
+          start_marker = "  List<Widget> _buildAppleDateGroupedHistory(List<HistoryItemModel> items) {"
+          end_marker = "  PreferredSizeWidget? get _buildPauseTip {"
+          s_idx = hv_t.index(start_marker)
+          e_idx = hv_t.index(end_marker)
+          new_helper = (
               "  List<Widget> _buildAppleDateGroupedHistory(List<HistoryItemModel> items) {\n"
               "    final tokens = context.appleTokens;\n"
               "    final now = DateTime.now();\n"
@@ -175,359 +62,78 @@ jobs:
               "      groups.putIfAbsent(label, () => []).add(item);\n"
               "    }\n"
               "    final entries = groups.entries.toList();\n"
-              "    return [\n"
-              "      for (var g = 0; g < entries.length; g++)\n"
+              "    final slivers = <Widget>[];\n"
+              "    for (var g = 0; g < entries.length; g++) {\n"
+              "      final list = entries[g].value;\n"
+              "      final isLastGroup = g == entries.length - 1;\n"
+              "      slivers.add(\n"
               "        SliverToBoxAdapter(\n"
               "          child: Padding(\n"
-              "            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),\n"
-              "            child: Column(\n"
-              "              crossAxisAlignment: CrossAxisAlignment.start,\n"
-              "              children: [\n"
-              "                Padding(\n"
-              "                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),\n"
-              "                  child: Text(\n"
-              "                    entries[g].key,\n"
-              "                    style: TextStyle(\n"
-              "                      fontSize: 13,\n"
-              "                      fontWeight: FontWeight.w600,\n"
-              "                      color: Theme.of(context).colorScheme.onSurfaceVariant,\n"
-              "                    ),\n"
-              "                  ),\n"
-              "                ),\n"
-              "                Container(\n"
-              "                  decoration: BoxDecoration(\n"
-              "                    color: tokens.cardBg,\n"
-              "                    borderRadius: BorderRadius.circular(16),\n"
-              "                    border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
-              "                  ),\n"
-              "                  clipBehavior: Clip.antiAlias,\n"
-              "                  child: Column(\n"
-              "                    children: [\n"
-              "                      for (var i = 0; i < entries[g].value.length; i++) ...[\n"
-              "                        Builder(builder: (_) {\n"
-              "                          final item = entries[g].value[i];\n"
-              "                          if (g == entries.length - 1 && i == entries[g].value.length - 1) {\n"
-              "                            WidgetsBinding.instance.addPostFrameCallback((_) => _historyController.onLoadMore());\n"
-              "                          }\n"
-              "                          return SizedBox(\n"
-              "                            height: 102,\n"
-              "                            child: HistoryItem(\n"
-              "                              item: item,\n"
-              "                              ctr: _historyController,\n"
-              "                              onDelete: (kid, business) => _historyController.delHistory(item),\n"
-              "                            ),\n"
-              "                          );\n"
-              "                        }),\n"
-              "                        if (i < entries[g].value.length - 1)\n"
-              "                          Divider(height: 0.5, thickness: 0.5, indent: 126, color: tokens.hairlineBorder),\n"
-              "                      ],\n"
-              "                    ],\n"
-              "                  ),\n"
-              "                ),\n"
-              "              ],\n"
+              "            padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),\n"
+              "            child: Text(\n"
+              "              entries[g].key,\n"
+              "              style: TextStyle(\n"
+              "                fontSize: 13,\n"
+              "                fontWeight: FontWeight.w600,\n"
+              "                color: Theme.of(context).colorScheme.onSurfaceVariant,\n"
+              "              ),\n"
               "            ),\n"
               "          ),\n"
               "        ),\n"
-              "    ];\n"
+              "      );\n"
+              "      slivers.add(\n"
+              "        SliverPadding(\n"
+              "          padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),\n"
+              "          sliver: SliverList.builder(\n"
+              "            itemCount: list.length,\n"
+              "            itemBuilder: (context, i) {\n"
+              "              if (isLastGroup && i == list.length - 1) {\n"
+              "                _historyController.onLoadMore();\n"
+              "              }\n"
+              "              final item = list[i];\n"
+              "              final isFirst = i == 0;\n"
+              "              final isLast = i == list.length - 1;\n"
+              "              final radius = BorderRadius.vertical(\n"
+              "                top: isFirst ? const Radius.circular(16) : Radius.zero,\n"
+              "                bottom: isLast ? const Radius.circular(16) : Radius.zero,\n"
+              "              );\n"
+              "              return DecoratedBox(\n"
+              "                decoration: BoxDecoration(\n"
+              "                  color: tokens.cardBg,\n"
+              "                  borderRadius: radius,\n"
+              "                  border: Border(\n"
+              "                    left: BorderSide(color: tokens.hairlineBorder, width: 0.5),\n"
+              "                    right: BorderSide(color: tokens.hairlineBorder, width: 0.5),\n"
+              "                    top: isFirst ? BorderSide(color: tokens.hairlineBorder, width: 0.5) : BorderSide.none,\n"
+              "                    bottom: isLast ? BorderSide(color: tokens.hairlineBorder, width: 0.5) : BorderSide.none,\n"
+              "                  ),\n"
+              "                ),\n"
+              "                child: Column(\n"
+              "                  mainAxisSize: MainAxisSize.min,\n"
+              "                  children: [\n"
+              "                    SizedBox(\n"
+              "                      height: 102,\n"
+              "                      child: HistoryItem(\n"
+              "                        item: item,\n"
+              "                        ctr: _historyController,\n"
+              "                        onDelete: (kid, business) => _historyController.delHistory(item),\n"
+              "                      ),\n"
+              "                    ),\n"
+              "                    if (!isLast)\n"
+              "                      Divider(height: 0.5, thickness: 0.5, indent: 126, color: tokens.hairlineBorder),\n"
+              "                  ],\n"
+              "                ),\n"
+              "              );\n"
+              "            },\n"
+              "          ),\n"
+              "        ),\n"
+              "      );\n"
+              "    }\n"
+              "    return slivers;\n"
               "  }\n\n"
-              "  PreferredSizeWidget? get _buildPauseTip {"
           )
-          assert "  PreferredSizeWidget? get _buildPauseTip {" in hv_t, "history _buildPauseTip not found"
-          hv_p.write_text(hv_t.replace("  PreferredSizeWidget? get _buildPauseTip {", helper_method, 1), encoding="utf-8")
-
-          # 4. lib/pages/mine/view.dart: CupertinoIcons.ellipsis
-          mv_p = Path("lib/pages/mine/view.dart")
-          mv_t = mv_p.read_text(encoding="utf-8")
-          if "cupertino_ui.dart" not in mv_t:
-              mv_t = "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n" + mv_t
-          mv_p.write_text(
-              mv_t.replace(
-                  "        Icons.more_vert,",
-                  "        Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert,",
-                  1,
-              ),
-              encoding="utf-8",
-          )
-
-          # 5. lib/pages/member/view.dart: Apple segmented TabBar + CupertinoIcons
-          mem_p = Path("lib/pages/member/view.dart")
-          mem_t = mem_p.read_text(encoding="utf-8")
-          if "apple_tokens.dart" not in mem_t:
-              mem_t = "import 'package:PiliPlus/common/design/apple_tokens.dart';\n" + mem_t
-          if "storage_pref.dart" not in mem_t:
-              mem_t = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + mem_t
-          if "cupertino_ui.dart" not in mem_t:
-              mem_t = "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n" + mem_t
-
-          old_mem_tab = (
-              "                        if ((_userController.tab2?.length ?? 0) > 1)\n"
-              "                          SizedBox(\n"
-              "                            height: 45,\n"
-              "                            child: TabBar(\n"
-              "                              labelPadding: .zero,\n"
-              "                              controller: _userController.tabController,\n"
-              "                              tabs: _userController.tabs,\n"
-              "                              onTap: _userController.onTapTab,\n"
-              "                              dividerColor: theme.outline.withValues(\n"
-              "                                alpha: 0.2,\n"
-              "                              ),\n"
-              "                            ),\n"
-              "                          ),"
-          )
-          new_mem_tab = (
-              "                        if ((_userController.tab2?.length ?? 0) > 1)\n"
-              "                          if (Pref.appleStyleUi)\n"
-              "                            Padding(\n"
-              "                              padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),\n"
-              "                              child: Container(\n"
-              "                                height: 36,\n"
-              "                                padding: const EdgeInsets.all(2.5),\n"
-              "                                decoration: BoxDecoration(\n"
-              "                                  color: context.appleTokens.groupedTrackBg,\n"
-              "                                  borderRadius: BorderRadius.circular(18),\n"
-              "                                  border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),\n"
-              "                                ),\n"
-              "                                child: TabBar(\n"
-              "                                  labelPadding: .zero,\n"
-              "                                  dividerHeight: 0,\n"
-              "                                  dividerColor: Colors.transparent,\n"
-              "                                  indicatorSize: TabBarIndicatorSize.tab,\n"
-              "                                  indicatorWeight: 0,\n"
-              "                                  indicator: BoxDecoration(\n"
-              "                                    color: context.appleTokens.elevatedBg,\n"
-              "                                    borderRadius: BorderRadius.circular(15),\n"
-              "                                    border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),\n"
-              "                                  ),\n"
-              "                                  labelColor: context.appleTokens.accent,\n"
-              "                                  unselectedLabelColor: theme.onSurfaceVariant,\n"
-              "                                  controller: _userController.tabController,\n"
-              "                                  tabs: _userController.tabs,\n"
-              "                                  onTap: _userController.onTapTab,\n"
-              "                                ),\n"
-              "                              ),\n"
-              "                            )\n"
-              "                          else\n"
-              "                          SizedBox(\n"
-              "                            height: 45,\n"
-              "                            child: TabBar(\n"
-              "                              labelPadding: .zero,\n"
-              "                              controller: _userController.tabController,\n"
-              "                              tabs: _userController.tabs,\n"
-              "                              onTap: _userController.onTapTab,\n"
-              "                              dividerColor: theme.outline.withValues(\n"
-              "                                alpha: 0.2,\n"
-              "                              ),\n"
-              "                            ),\n"
-              "                          ),"
-          )
-          assert old_mem_tab in mem_t, "member TabBar not found"
-          mem_t = mem_t.replace(old_mem_tab, new_mem_tab, 1)
-          mem_t = mem_t.replace(
-              "      icon: const Icon(Icons.search_outlined),",
-              "      icon: Icon(Pref.appleStyleUi ? CupertinoIcons.search : Icons.search_outlined),",
-              1,
-          )
-          mem_t = mem_t.replace(
-              "      icon: const Icon(Icons.more_vert),",
-              "      icon: Icon(Pref.appleStyleUi ? CupertinoIcons.ellipsis : Icons.more_vert),",
-              1,
-          )
-          mem_p.write_text(mem_t, encoding="utf-8")
-
-          # 6. lib/pages/video/introduction/ugc/view.dart: Title-first layout + Apple accent followButton
-          ugc_p = Path("lib/pages/video/introduction/ugc/view.dart")
-          ugc_t = ugc_p.read_text(encoding="utf-8")
-          old_ugc_top = "             if (Pref.appleStyleUi && !isHorizontal) ...[AppleCard(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)), const SizedBox(height: 10), _buildTitle(isLoading, isHorizontal, videoDetail), const SizedBox(height: 8), Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]), if (introController.showArgueMsg) if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[const SizedBox(height: 4), _buildArgueInfo(argueMsg)]])))]"
-          new_ugc_top = (
-              "             if (Pref.appleStyleUi && !isHorizontal) ...[\n"
-              "               _buildTitle(isLoading, isHorizontal, videoDetail),\n"
-              "               const SizedBox(height: 6),\n"
-              "               Stack(clipBehavior: Clip.none, children: [_buildInfo(videoDetail.stat, videoDetail.pubdate), if (introController.enableAi) _aiBtn]),\n"
-              "               if (introController.showArgueMsg)\n"
-              "                 if (videoDetail.argueInfo?.argueMsg case final argueMsg? when argueMsg.isNotEmpty) ...[\n"
-              "                   const SizedBox(height: 4),\n"
-              "                   _buildArgueInfo(argueMsg),\n"
-              "                 ],\n"
-              "               const SizedBox(height: 10),\n"
-              "               Container(\n"
-              "                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),\n"
-              "                 decoration: BoxDecoration(\n"
-              "                   color: context.appleTokens.cardBg,\n"
-              "                   borderRadius: BorderRadius.circular(14),\n"
-              "                   border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),\n"
-              "                 ),\n"
-              "                 child: NoTranslucentArea(child: _buildOwnerInfo(isLoading, isPortrait, isHorizontal, videoDetail)),\n"
-              "               ),\n"
-              "             ]"
-          )
-          assert old_ugc_top in ugc_t, "ugc apple top block not found"
-          ugc_t = ugc_t.replace(old_ugc_top, new_ugc_top, 1)
-
-          old_follow = (
-              "            foregroundColor: attr != 0\n"
-              "                ? colorScheme.outline\n"
-              "                : colorScheme.onSecondaryContainer,\n"
-              "            backgroundColor: attr != 0\n"
-              "                ? colorScheme.onInverseSurface\n"
-              "                : colorScheme.secondaryContainer,"
-          )
-          new_follow = (
-              "            foregroundColor: Pref.appleStyleUi\n"
-              "                ? (attr != 0 ? colorScheme.onSurfaceVariant : Colors.white)\n"
-              "                : (attr != 0 ? colorScheme.outline : colorScheme.onSecondaryContainer),\n"
-              "            backgroundColor: Pref.appleStyleUi\n"
-              "                ? (attr != 0 ? context.appleTokens.groupedTrackBg : context.appleTokens.accent)\n"
-              "                : (attr != 0 ? colorScheme.onInverseSurface : colorScheme.secondaryContainer),"
-          )
-          assert old_follow in ugc_t, "ugc followButton not found"
-          ugc_p.write_text(ugc_t.replace(old_follow, new_follow, 1), encoding="utf-8")
-
-          # 7. lib/plugin/pl_player/widgets/bottom_control.dart: AVPlayer thumbless white scrubber
-          bc_p = Path("lib/plugin/pl_player/widgets/bottom_control.dart")
-          bc_t = bc_p.read_text(encoding="utf-8")
-          if "storage_pref.dart" not in bc_t:
-              bc_t = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + bc_t
-          old_pb = (
-              "                        progressBarColor: primary,\n"
-              "                        baseBarColor: const Color(0x33FFFFFF),\n"
-              "                        bufferedBarColor: bufferedBarColor,\n"
-              "                        thumbColor: primary,\n"
-              "                        thumbGlowColor: thumbGlowColor,\n"
-              "                        barHeight: 3.5,\n"
-              "                        thumbRadius: 7,\n"
-              "                        thumbGlowRadius: 25,"
-          )
-          new_pb = (
-              "                        progressBarColor: Pref.appleStyleUi ? Colors.white : primary,\n"
-              "                        baseBarColor: Pref.appleStyleUi ? const Color(0x4DFFFFFF) : const Color(0x33FFFFFF),\n"
-              "                        bufferedBarColor: Pref.appleStyleUi ? const Color(0x66FFFFFF) : bufferedBarColor,\n"
-              "                        thumbColor: Pref.appleStyleUi ? Colors.white : primary,\n"
-              "                        thumbGlowColor: Pref.appleStyleUi ? const Color(0x33FFFFFF) : thumbGlowColor,\n"
-              "                        barHeight: Pref.appleStyleUi ? 4.5 : 3.5,\n"
-              "                        thumbRadius: Pref.appleStyleUi ? 0 : 7,\n"
-              "                        thumbGlowRadius: Pref.appleStyleUi ? 14 : 25,"
-          )
-          assert old_pb in bc_t, "bottom_control ProgressBar not found"
-          bc_p.write_text(bc_t.replace(old_pb, new_pb, 1), encoding="utf-8")
-
-          # 8. lib/plugin/pl_player/view/view.dart: Apple dark pills + CupertinoIcons (zero blur)
-          pv_p = Path("lib/plugin/pl_player/view/view.dart")
-          pv_t = pv_p.read_text(encoding="utf-8")
-          if "storage_pref.dart" not in pv_t:
-              pv_t = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + pv_t
-          if "cupertino_ui.dart" not in pv_t:
-              pv_t = "import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;\n" + pv_t
-
-          pv_t = pv_t.replace(
-              "        icon: const Icon(\n          Icons.skip_previous,\n          size: 22,\n          color: Colors.white,\n        ),",
-              "        icon: Icon(\n          Pref.appleStyleUi ? CupertinoIcons.backward_fill : Icons.skip_previous,\n          size: Pref.appleStyleUi ? 18 : 22,\n          color: Colors.white,\n        ),",
-              1,
-          )
-          pv_t = pv_t.replace(
-              "        icon: const Icon(\n          Icons.skip_next,\n          size: 22,\n          color: Colors.white,\n        ),",
-              "        icon: Icon(\n          Pref.appleStyleUi ? CupertinoIcons.forward_fill : Icons.skip_next,\n          size: Pref.appleStyleUi ? 18 : 22,\n          color: Colors.white,\n        ),",
-              1,
-          )
-
-          old_speed_child = (
-              "          child: Padding(\n"
-              "            padding: const EdgeInsets.symmetric(horizontal: 8),\n"
-              "            child: Text(\n"
-              "              \"${plPlayerController.playbackSpeed}X\",\n"
-              "              style: const TextStyle(color: Colors.white, fontSize: 13),\n"
-              "              semanticsLabel: \"${plPlayerController.playbackSpeed}倍速\",\n"
-              "            ),\n"
-              "          ),"
-          )
-          new_speed_child = (
-              "          child: Pref.appleStyleUi\n"
-              "              ? Container(\n"
-              "                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),\n"
-              "                  margin: const EdgeInsets.symmetric(horizontal: 3),\n"
-              "                  decoration: BoxDecoration(\n"
-              "                    color: const Color(0x9E141418),\n"
-              "                    borderRadius: BorderRadius.circular(999),\n"
-              "                    border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),\n"
-              "                  ),\n"
-              "                  child: Text(\n"
-              "                    \"${plPlayerController.playbackSpeed}X\",\n"
-              "                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),\n"
-              "                    semanticsLabel: \"${plPlayerController.playbackSpeed}倍速\",\n"
-              "                  ),\n"
-              "                )\n"
-              "              : Padding(\n"
-              "                  padding: const EdgeInsets.symmetric(horizontal: 8),\n"
-              "                  child: Text(\n"
-              "                    \"${plPlayerController.playbackSpeed}X\",\n"
-              "                    style: const TextStyle(color: Colors.white, fontSize: 13),\n"
-              "                    semanticsLabel: \"${plPlayerController.playbackSpeed}倍速\",\n"
-              "                  ),\n"
-              "                ),"
-          )
-          assert old_speed_child in pv_t, "pl_player speed child not found"
-          pv_t = pv_t.replace(old_speed_child, new_speed_child, 1)
-
-          old_qa_child = (
-              "            child: Padding(\n"
-              "              padding: const EdgeInsets.symmetric(horizontal: 8),\n"
-              "              child: Text(\n"
-              "                currentVideoQa.shortDesc,\n"
-              "                style: const TextStyle(color: Colors.white, fontSize: 13),\n"
-              "              ),\n"
-              "            ),"
-          )
-          new_qa_child = (
-              "            child: Pref.appleStyleUi\n"
-              "                ? Container(\n"
-              "                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),\n"
-              "                    margin: const EdgeInsets.symmetric(horizontal: 3),\n"
-              "                    decoration: BoxDecoration(\n"
-              "                      color: const Color(0x9E141418),\n"
-              "                      borderRadius: BorderRadius.circular(999),\n"
-              "                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),\n"
-              "                    ),\n"
-              "                    child: Text(\n"
-              "                      currentVideoQa.shortDesc,\n"
-              "                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w500),\n"
-              "                    ),\n"
-              "                  )\n"
-              "                : Padding(\n"
-              "                    padding: const EdgeInsets.symmetric(horizontal: 8),\n"
-              "                    child: Text(\n"
-              "                      currentVideoQa.shortDesc,\n"
-              "                      style: const TextStyle(color: Colors.white, fontSize: 13),\n"
-              "                    ),\n"
-              "                  ),"
-          )
-          assert old_qa_child in pv_t, "pl_player qa child not found"
-          pv_t = pv_t.replace(old_qa_child, new_qa_child, 1)
-
-          pv_t = pv_t.replace(
-              "                      child: DecoratedBox(\n                        decoration: const BoxDecoration(\n                          color: Color(0x45000000),\n                          borderRadius: BorderRadius.all(Radius.circular(8)),\n                        ),",
-              "                      child: DecoratedBox(\n                        decoration: Pref.appleStyleUi\n                            ? BoxDecoration(\n                                color: const Color(0x9E141418),\n                                borderRadius: BorderRadius.circular(999),\n                                border: Border.all(color: const Color(0x33FFFFFF), width: 0.5),\n                              )\n                            : const BoxDecoration(\n                                color: Color(0x45000000),\n                                borderRadius: BorderRadius.all(Radius.circular(8)),\n                              ),",
-          )
-          pv_p.write_text(pv_t, encoding="utf-8")
-
-          # 9. lib/pages/video/widgets/header_control.dart: Apple dark pill buttons on top control bar
-          hc_p = Path("lib/pages/video/widgets/header_control.dart")
-          hc_t = hc_p.read_text(encoding="utf-8")
-          old_btn_style = "  static const btnStyle = ButtonStyle(padding: WidgetStatePropertyAll(.zero));"
-          new_btn_style = (
-              "  static const btnStyle = ButtonStyle(padding: WidgetStatePropertyAll(.zero));\n"
-              "  static const _appleBtnStyle = ButtonStyle(\n"
-              "    padding: WidgetStatePropertyAll(.zero),\n"
-              "    backgroundColor: WidgetStatePropertyAll(Color(0x9E141418)),\n"
-              "    side: WidgetStatePropertyAll(BorderSide(color: Color(0x33FFFFFF), width: 0.5)),\n"
-              "    shape: WidgetStatePropertyAll(CircleBorder()),\n"
-              "  );\n"
-              "  ButtonStyle get _effectiveBtnStyle => Pref.appleStyleUi ? _appleBtnStyle : btnStyle;"
-          )
-          assert old_btn_style in hc_t, "header_control btnStyle not found"
-          hc_t = hc_t.replace(old_btn_style, new_btn_style, 1)
-          hc_t = hc_t.replace("style: btnStyle,", "style: _effectiveBtnStyle,")
-          hc_p.write_text(hc_t, encoding="utf-8")
-
-          print("V2 Batch 2+3 applied cleanly!")
+          hv_p.write_text(hv_t[:s_idx] + new_helper + hv_t[e_idx:], encoding="utf-8")
+          print("Perf hotfix applied cleanly!")
           PYEOF
       - name: Setup Flutter and run flutter analyze
         uses: subosito/flutter-action@v2
@@ -542,14 +148,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/pages/dynamics/view.dart lib/pages/dynamics/widgets/author_panel.dart lib/pages/history/widgets/item.dart lib/pages/history/view.dart lib/pages/mine/view.dart lib/pages/member/view.dart lib/pages/video/introduction/ugc/view.dart lib/plugin/pl_player/widgets/bottom_control.dart lib/plugin/pl_player/view/view.dart lib/pages/video/widgets/header_control.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/utils/theme_utils.dart lib/pages/history/view.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/pages/dynamics/view.dart lib/pages/dynamics/widgets/author_panel.dart lib/pages/history/widgets/item.dart lib/pages/history/view.dart lib/pages/mine/view.dart lib/pages/member/view.dart lib/pages/video/introduction/ugc/view.dart lib/plugin/pl_player/widgets/bottom_control.dart lib/plugin/pl_player/view/view.dart lib/pages/video/widgets/header_control.dart
+          git add lib/utils/theme_utils.dart lib/pages/history/view.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Apple V2 Overhaul Batch 2+3: Dynamics, History, Mine, Member, Video Detail & AVPlayer controls"
+            git commit -m "Perf hotfix: lazy SliverList for Apple History & restore native Android scroll/transition"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger APK Build
