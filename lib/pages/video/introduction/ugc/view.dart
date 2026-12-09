@@ -564,16 +564,44 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
         ];
     if (useApple) {
       final tokens = context.appleTokens;
+      final moreBtn = ActionItem(
+        expand: true,
+        icon: const Icon(Icons.more_horiz_rounded),
+        semanticsLabel: '更多',
+        text: '更多',
+        onTap: () {
+          showModalBottomSheet(
+            context: context,
+            showDragHandle: true,
+            builder: (ctx) => SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: Row(
+                  children: [items[1], items[5], items[6], items[7]],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+      final primaryFive = <Widget>[items[0], items[2], items[3], items[4], moreBtn];
+      final dockChildren = <Widget>[];
+      for (var i = 0; i < primaryFive.length; i++) {
+        dockChildren.add(primaryFive[i]);
+        if (i < primaryFive.length - 1) {
+          dockChildren.add(Container(width: 0.5, height: 22, color: tokens.hairlineBorder));
+        }
+      }
       return Container(
-        height: 54,
+        height: 56,
         margin: const EdgeInsets.only(top: 6, bottom: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         decoration: BoxDecoration(
           color: tokens.cardBg,
           borderRadius: BorderRadius.circular(tokens.cardRadius),
           border: Border.all(color: tokens.hairlineBorder, width: 0.6),
         ),
-        child: Row(crossAxisAlignment: .center, children: items),
+        child: Row(crossAxisAlignment: .center, children: dockChildren),
       );
     }
     return SizedBox(height: 48, child: Row(crossAxisAlignment: .start, children: items));

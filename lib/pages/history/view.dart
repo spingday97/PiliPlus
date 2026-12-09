@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -66,6 +67,7 @@ class _HistoryPageState extends State<HistoryPage>
   Widget build(BuildContext context) {
     super.build(context);
     final padding = MediaQuery.viewPaddingOf(context);
+    final isApple = Pref.appleStyleUi;
     final isModern = Pref.modernCardUi;
     final isNeu = NeuStyle.enabled;
       Widget child = refreshIndicator(
@@ -121,29 +123,53 @@ class _HistoryPageState extends State<HistoryPage>
                   children: [
                     ?_buildPauseTip,
                     Padding(
-                      padding: isNeu || isModern
-                          ? const .symmetric(horizontal: 14, vertical: 2)
+                      padding: isApple || isNeu || isModern
+                          ? const .symmetric(horizontal: 14, vertical: 4)
                           : EdgeInsets.zero,
-                      child: DecoratedBox(decoration: isNeu ? NeuStyle.inset(isDark: Theme.of(context).brightness == Brightness.dark, radius: 12) : const BoxDecoration(), child: TabBar(
+                      child: DecoratedBox(
+                        decoration: isApple
+                            ? BoxDecoration(
+                                color: context.appleTokens.groupedTrackBg,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
+                              )
+                            : isNeu
+                                ? NeuStyle.inset(isDark: Theme.of(context).brightness == Brightness.dark, radius: 12)
+                                : const BoxDecoration(),
+                        child: TabBar(
                         controller: _historyController.tabController,
                         dividerHeight: 0,
-                        indicatorSize: isNeu || isModern
+                        indicatorSize: isApple || isNeu || isModern
                             ? TabBarIndicatorSize.tab
                             : TabBarIndicatorSize.label,
-                        indicatorWeight: isNeu || isModern ? 0 : 3,
-                        indicatorPadding: isNeu ? const .all(4) : isModern
-                            ? const .symmetric(vertical: 4)
-                            : EdgeInsets.zero,
-                        indicator: isNeu ? NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 9, blur: 6, offset: 2) : isModern
+                        indicatorWeight: isApple || isNeu || isModern ? 0 : 3,
+                        indicatorPadding: isApple
+                            ? const EdgeInsets.all(2.5)
+                            : isNeu
+                                ? const .all(4)
+                                : isModern
+                                    ? const .symmetric(vertical: 4)
+                                    : EdgeInsets.zero,
+                        indicator: isApple
                             ? BoxDecoration(
-                                color: colorScheme.primary,
-                                borderRadius: .circular(18),
+                                color: context.appleTokens.elevatedBg,
+                                borderRadius: BorderRadius.circular(15),
+                                border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
                               )
-                            : null,
+                            : isNeu
+                                ? NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 9, blur: 6, offset: 2)
+                                : isModern
+                                    ? BoxDecoration(
+                                        color: colorScheme.primary,
+                                        borderRadius: .circular(18),
+                                      )
+                                    : null,
                         indicatorColor: colorScheme.primary,
-                        labelColor: isModern
-                            ? colorScheme.onPrimary
-                            : colorScheme.primary,
+                        labelColor: isApple
+                            ? context.appleTokens.accent
+                            : isModern
+                                ? colorScheme.onPrimary
+                                : colorScheme.primary,
                         unselectedLabelColor: colorScheme.onSurface,
                         labelStyle: const TextStyle(
                           fontSize: 14,
@@ -202,6 +228,7 @@ class _HistoryPageState extends State<HistoryPage>
 
   AppBar get _buildAppBar {
     final colorScheme = Theme.of(context).colorScheme;
+    final isApple = Pref.appleStyleUi;
     final isModern = Pref.modernCardUi;
     final isNeu = NeuStyle.enabled;
       final menuBtn = PopupMenuButton(
@@ -240,7 +267,7 @@ class _HistoryPageState extends State<HistoryPage>
         ),
       ],
     );
-    if (isNeu || isModern) {
+    if (isApple || isNeu || isModern) {
       return AppBar(
         automaticallyImplyLeading: !widget.isTab,
         toolbarHeight: 50,
@@ -436,6 +463,7 @@ class _HistoryPageState extends State<HistoryPage>
 
   Widget _buildBody(LoadingState<List<HistoryItemModel>?> loadingState) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isApple = Pref.appleStyleUi;
     final isModern = Pref.modernCardUi;
     final isNeu = NeuStyle.enabled;
       return switch (loadingState) {
@@ -444,7 +472,7 @@ class _HistoryPageState extends State<HistoryPage>
         response != null && response.isNotEmpty
             ? SliverMainAxisGroup(
                 slivers: [
-                  if ((isNeu || isModern) && widget.type == null)
+                  if ((isApple || isNeu || isModern) && widget.type == null)
                     SliverToBoxAdapter(
                       child: _buildContinueWatchingStrip(
                         response
@@ -466,7 +494,13 @@ class _HistoryPageState extends State<HistoryPage>
                       }
                       final item = response[index];
                       return DecoratedBox(
-                        decoration: isNeu ? NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 16, blur: 10, offset: 4) : BoxDecoration(
+                        decoration: isApple
+                            ? BoxDecoration(
+                                color: context.appleTokens.cardBg,
+                                borderRadius: BorderRadius.circular(context.appleTokens.cardRadius),
+                                border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.6),
+                              )
+                            : isNeu ? NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 16, blur: 10, offset: 4) : BoxDecoration(
                           color: isModern
                               ? colorScheme.surface
                               : colorScheme.surfaceContainerLow,

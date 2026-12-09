@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
@@ -407,6 +408,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   Widget build(BuildContext context) {
     super.build(context);
     final colorScheme = ColorScheme.of(context);
+    final isApple = Pref.appleStyleUi;
     final isModern = Pref.modernCardUi;
     const isIos = false;
     final isDark = colorScheme.brightness == Brightness.dark;
@@ -419,14 +421,14 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
     final tabView = tabBarView(
       controller: _dynamicsController.tabController,
       children: _dynamicsController.tabs
-          .map((e) => DynamicsTabPage(dynamicsType: e, upStripBuilder: (isModern || _useLiveFirstLayout) ? (_) => _buildLiveStrip(colorScheme) : null))
+          .map((e) => DynamicsTabPage(dynamicsType: e, upStripBuilder: (isApple || isModern || _useLiveFirstLayout) ? (_) => _buildLiveStrip(colorScheme) : null))
           .toList(),
     );
 
     Widget child = tabView;
     
     
-    if (!isModern || isIos) {
+    if (!isModern && !isApple) {
       if (_useLiveFirstLayout && !isIos) {
         actions = _actionPill(colorScheme);
       } else {
@@ -467,7 +469,47 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       }
     }
 
-    final tabBar = isIos ? Container(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(12)), child: TabBar(dividerHeight: 0, isScrollable: true, tabAlignment: .start, dividerColor: Colors.transparent, indicatorSize: TabBarIndicatorSize.tab, indicatorWeight: 0, indicator: BoxDecoration(color: colorScheme.surface, borderRadius: BorderRadius.circular(10), boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))]), labelColor: colorScheme.onSurface, unselectedLabelColor: colorScheme.outline, controller: _dynamicsController.tabController, labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600), unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.normal), tabs: _dynamicsController.tabs.map((e) => Tab(text: e.label)).toList(), onTap: (index) { if (!_dynamicsController.tabController.indexIsChanging) { _dynamicsController.animateToTop(); } })) : TabBar(
+    final tabBar = isApple
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  color: context.appleTokens.groupedTrackBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
+                ),
+                child: TabBar(
+                  dividerHeight: 0,
+                  isScrollable: true,
+                  tabAlignment: .start,
+                  dividerColor: Colors.transparent,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicatorWeight: 0,
+                  indicator: BoxDecoration(
+                    color: context.appleTokens.elevatedBg,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),
+                  ),
+                  labelColor: context.appleTokens.accent,
+                  unselectedLabelColor: colorScheme.onSurfaceVariant,
+                  controller: _dynamicsController.tabController,
+                  labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
+                  tabs: _dynamicsController.tabs.map((e) => Tab(text: e.label)).toList(),
+                  onTap: (index) {
+                    if (!_dynamicsController.tabController.indexIsChanging) {
+                      _dynamicsController.animateToTop();
+                    }
+                  },
+                ),
+              ),
+            ),
+          )
+        : isIos ? Container(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: colorScheme.surfaceContainer, borderRadius: BorderRadius.circular(12)), child: TabBar(dividerHeight: 0, isScrollable: true, tabAlignment: .start, dividerColor: Colors.transparent, indicatorSize: TabBarIndicatorSize.tab, indicatorWeight: 0, indicator: BoxDecoration(color: colorScheme.surface, borderRadius: BorderRadius.circular(10), boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))]), labelColor: colorScheme.onSurface, unselectedLabelColor: colorScheme.outline, controller: _dynamicsController.tabController, labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600), unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.normal), tabs: _dynamicsController.tabs.map((e) => Tab(text: e.label)).toList(), onTap: (index) { if (!_dynamicsController.tabController.indexIsChanging) { _dynamicsController.animateToTop(); } })) : TabBar(
       dividerHeight: 0,
       isScrollable: true,
       tabAlignment: .start,
@@ -511,8 +553,8 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.transparent,
       appBar: PreferredSize(
-        preferredSize: .fromHeight(isModern && !isIos ? 94 : 50),
-        child: isModern && !isIos
+        preferredSize: .fromHeight((isApple || isModern) && !isIos ? 94 : 50),
+        child: (isApple || isModern) && !isIos
             ? Builder(builder: (context) { Widget buildHeader(double offset) => Material(color: Theme.of(context).scaffoldBackgroundColor, child: Column(mainAxisSize: .min,
                 crossAxisAlignment: .start,
                 children: [

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple/apple_grouped_section.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -168,7 +169,9 @@ class _MediaPageState extends CommonPageState<MinePage>
                       hasCustomBg,
                     ),
                     _buildUserStatsRow(theme, secondary),
-if (Pref.iosStyleUi || Pref.modernCardUi)
+if (Pref.appleStyleUi)
+  _buildAppleGroupedMine(theme)
+else if (Pref.iosStyleUi || Pref.modernCardUi)
   _buildBentoGrid(theme)
 else
                     _buildActions(secondary),
@@ -216,6 +219,45 @@ else
   }
 
   
+  Widget _buildAppleGroupedMine(ThemeData theme) {
+    return AppleGroupedSection(
+      header: '我的内容',
+      margin: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+      children: [
+        AppleGroupedRow(
+          icon: Icons.history_rounded,
+          iconBg: const Color(0xFF007AFF),
+          title: '观看记录',
+          onTap: () => Get.toNamed('/history'),
+        ),
+        AppleGroupedRow(
+          icon: Icons.download_rounded,
+          iconBg: const Color(0xFF34C759),
+          title: '我的下载',
+          onTap: () => Get.toNamed('/download'),
+        ),
+        AppleGroupedRow(
+          icon: Icons.watch_later_rounded,
+          iconBg: const Color(0xFFFF9500),
+          title: '稍后再看',
+          onTap: () => Get.toNamed('/later'),
+        ),
+        AppleGroupedRow(
+          icon: Icons.subscriptions_rounded,
+          iconBg: const Color(0xFFAF52DE),
+          title: '我的订阅',
+          onTap: () => Get.toNamed('/subscription'),
+        ),
+        AppleGroupedRow(
+          icon: Icons.settings_rounded,
+          iconBg: const Color(0xFF8E8E93),
+          title: '系统设置',
+          onTap: () => Get.toNamed('/setting'),
+        ),
+      ],
+    );
+  }
+
     Widget _buildBentoGrid(ThemeData theme) {
       final isDark = theme.brightness == Brightness.dark;
     final cs = theme.colorScheme;
