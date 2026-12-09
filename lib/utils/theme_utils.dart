@@ -62,7 +62,6 @@ abstract final class ThemeUtils {
     final tokens = AppleDesignTokens.resolve(isDark: isDark, accent: colorScheme.primary);
     final theme = ThemeData(
       useMaterial3: true,
-      platform: isApple ? TargetPlatform.iOS : null,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: isApple ? tokens.canvasBg : null,
       splashFactory: isApple ? NoSplash.splashFactory : null,
@@ -197,9 +196,7 @@ abstract final class ThemeUtils {
       ),
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: isApple
-              ? const CupertinoPageTransitionsBuilder()
-              : const ZoomPageTransitionsBuilder(),
+          TargetPlatform.android: const ZoomPageTransitionsBuilder(),
           TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
         },
       ),

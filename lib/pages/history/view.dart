@@ -556,60 +556,74 @@ class _HistoryPageState extends State<HistoryPage>
       groups.putIfAbsent(label, () => []).add(item);
     }
     final entries = groups.entries.toList();
-    return [
-      for (var g = 0; g < entries.length; g++)
+    final slivers = <Widget>[];
+    for (var g = 0; g < entries.length; g++) {
+      final list = entries[g].value;
+      final isLastGroup = g == entries.length - 1;
+      slivers.add(
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-                  child: Text(
-                    entries[g].key,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    color: tokens.cardBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: tokens.hairlineBorder, width: 0.5),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < entries[g].value.length; i++) ...[
-                        Builder(builder: (_) {
-                          final item = entries[g].value[i];
-                          if (g == entries.length - 1 && i == entries[g].value.length - 1) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) => _historyController.onLoadMore());
-                          }
-                          return SizedBox(
-                            height: 102,
-                            child: HistoryItem(
-                              item: item,
-                              ctr: _historyController,
-                              onDelete: (kid, business) => _historyController.delHistory(item),
-                            ),
-                          );
-                        }),
-                        if (i < entries[g].value.length - 1)
-                          Divider(height: 0.5, thickness: 0.5, indent: 126, color: tokens.hairlineBorder),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
+            child: Text(
+              entries[g].key,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
-    ];
+      );
+      slivers.add(
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+          sliver: SliverList.builder(
+            itemCount: list.length,
+            itemBuilder: (context, i) {
+              if (isLastGroup && i == list.length - 1) {
+                _historyController.onLoadMore();
+              }
+              final item = list[i];
+              final isFirst = i == 0;
+              final isLast = i == list.length - 1;
+              final radius = BorderRadius.vertical(
+                top: isFirst ? const Radius.circular(16) : Radius.zero,
+                bottom: isLast ? const Radius.circular(16) : Radius.zero,
+              );
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.cardBg,
+                  borderRadius: radius,
+                  border: Border(
+                    left: BorderSide(color: tokens.hairlineBorder, width: 0.5),
+                    right: BorderSide(color: tokens.hairlineBorder, width: 0.5),
+                    top: isFirst ? BorderSide(color: tokens.hairlineBorder, width: 0.5) : BorderSide.none,
+                    bottom: isLast ? BorderSide(color: tokens.hairlineBorder, width: 0.5) : BorderSide.none,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: 102,
+                      child: HistoryItem(
+                        item: item,
+                        ctr: _historyController,
+                        onDelete: (kid, business) => _historyController.delHistory(item),
+                      ),
+                    ),
+                    if (!isLast)
+                      Divider(height: 0.5, thickness: 0.5, indent: 126, color: tokens.hairlineBorder),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
+    return slivers;
   }
 
   PreferredSizeWidget? get _buildPauseTip {
