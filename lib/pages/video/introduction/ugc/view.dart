@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/expandable.dart';
@@ -498,7 +499,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
         );
       },
     );
-  }  Widget _modernBentoActionGrid(BuildContext context, bool isLoading, UgcIntroController introController, VideoStat? stat) { final colorScheme = Theme.of(context).colorScheme; Widget tile({required IconData icon, required String label, required bool active, required Color bg, required Color fg, required VoidCallback onTap, VoidCallback? onLongPress}) { return Expanded(child: Material(color: active ? fg.withValues(alpha: 0.18) : bg, borderRadius: BorderRadius.circular(21), child: InkWell(borderRadius: BorderRadius.circular(21), onTap: onTap, onLongPress: onLongPress, child: SizedBox(height: 42, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 18, color: fg), const SizedBox(width: 4), Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: fg)))]))))); } return Row(children: [Obx(() { final liked = introController.hasLike.value; return tile(icon: liked ? Icons.thumb_up : Icons.thumb_up_outlined, label: !isLoading && stat != null ? NumUtils.numFormat(stat.like) : '点赞', active: liked, bg: colorScheme.primaryContainer.withValues(alpha: 0.45), fg: colorScheme.primary, onTap: () => introController.handleAction(introController.actionLikeVideo)); }), const SizedBox(width: 8), Obx(() { final coined = introController.hasCoin; return tile(icon: coined ? Icons.monetization_on : Icons.monetization_on_outlined, label: !isLoading && stat != null ? NumUtils.numFormat(stat.coin) : '投币', active: coined, bg: colorScheme.secondaryContainer.withValues(alpha: 0.55), fg: colorScheme.secondary, onTap: introController.actionCoinVideo); }), const SizedBox(width: 8), Obx(() { final faved = introController.hasFav.value; return tile(icon: faved ? Icons.star : Icons.star_outline, label: !isLoading && stat != null ? NumUtils.numFormat(stat.favorite) : '收藏', active: faved, bg: colorScheme.tertiaryContainer.withValues(alpha: 0.55), fg: colorScheme.tertiary, onTap: () => introController.showFavBottomSheet(context), onLongPress: () => introController.showFavBottomSheet(context, isLongPress: true)); }), const SizedBox(width: 8), tile(icon: Icons.more_horiz, label: '更多', active: false, bg: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7), fg: colorScheme.onSurfaceVariant, onTap: () => showModalBottomSheet(
+  }  Widget _modernBentoActionGrid(BuildContext context, bool isLoading, UgcIntroController introController, VideoStat? stat) { final useApple = Pref.appleStyleUi; final colorScheme = Theme.of(context).colorScheme; Widget tile({required IconData icon, required String label, required bool active, required Color bg, required Color fg, required VoidCallback onTap, VoidCallback? onLongPress}) { return Expanded(child: Material(color: active ? fg.withValues(alpha: 0.18) : bg, borderRadius: BorderRadius.circular(21), child: InkWell(borderRadius: BorderRadius.circular(21), onTap: onTap, onLongPress: onLongPress, child: SizedBox(height: 42, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 18, color: fg), const SizedBox(width: 4), Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: fg)))]))))); } return Row(children: [Obx(() { final liked = introController.hasLike.value; return tile(icon: useApple ? (liked ? AppleIcons.likeFill : AppleIcons.like) : (liked ? Icons.thumb_up : Icons.thumb_up_outlined), label: !isLoading && stat != null ? NumUtils.numFormat(stat.like) : '点赞', active: liked, bg: colorScheme.primaryContainer.withValues(alpha: 0.45), fg: colorScheme.primary, onTap: () => introController.handleAction(introController.actionLikeVideo)); }), const SizedBox(width: 8), Obx(() { final coined = introController.hasCoin; return tile(icon: useApple ? (coined ? AppleIcons.coinFill : AppleIcons.coin) : (coined ? Icons.monetization_on : Icons.monetization_on_outlined), label: !isLoading && stat != null ? NumUtils.numFormat(stat.coin) : '投币', active: coined, bg: colorScheme.secondaryContainer.withValues(alpha: 0.55), fg: colorScheme.secondary, onTap: introController.actionCoinVideo); }), const SizedBox(width: 8), Obx(() { final faved = introController.hasFav.value; return tile(icon: useApple ? (faved ? AppleIcons.starFill : AppleIcons.star) : (faved ? Icons.star : Icons.star_outline), label: !isLoading && stat != null ? NumUtils.numFormat(stat.favorite) : '收藏', active: faved, bg: colorScheme.tertiaryContainer.withValues(alpha: 0.55), fg: colorScheme.tertiary, onTap: () => introController.showFavBottomSheet(context), onLongPress: () => introController.showFavBottomSheet(context, isLongPress: true)); }), const SizedBox(width: 8), tile(icon: useApple ? AppleIcons.more : Icons.more_horiz, label: '更多', active: false, bg: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7), fg: colorScheme.onSurfaceVariant, onTap: () => showModalBottomSheet(
   context: context,
   backgroundColor: Colors.transparent,
   isScrollControlled: true,
@@ -552,13 +553,13 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                actionRow(Icons.download_outlined, cs.primary, '离线缓存', () => videoDetailCtr.onDownload(context)),
+                actionRow(useApple ? AppleIcons.download : Icons.download_outlined, cs.primary, '离线缓存', () => videoDetailCtr.onDownload(context)),
                 Divider(height: 0.5, thickness: 0.5, indent: 60, color: cs.outline.withValues(alpha: 0.12)),
-                actionRow(Icons.watch_later_outlined, cs.secondary, '稍后再看', () => introController.handleAction(introController.viewLater)),
+                actionRow(useApple ? AppleIcons.watchLater : Icons.watch_later_outlined, cs.secondary, '稍后再看', () => introController.handleAction(introController.viewLater)),
                 Divider(height: 0.5, thickness: 0.5, indent: 60, color: cs.outline.withValues(alpha: 0.12)),
-                actionRow(Icons.share_outlined, cs.tertiary, '分享', () => introController.actionShareVideo(context)),
+                actionRow(useApple ? AppleIcons.share : Icons.share_outlined, cs.tertiary, '分享', () => introController.actionShareVideo(context)),
                 Divider(height: 0.5, thickness: 0.5, indent: 60, color: cs.outline.withValues(alpha: 0.12)),
-                actionRow(Icons.thumb_down_outlined, cs.error, '点踩', () => introController.handleAction(introController.actionDislikeVideo)),
+                actionRow(useApple ? AppleIcons.dislike : Icons.thumb_down_outlined, cs.error, '点踩', () => introController.handleAction(introController.actionDislikeVideo)),
               ],
             ),
           ),
@@ -579,8 +580,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           Obx(
             () => ActionItem(expand: true, 
               animation: introController.tripleAnimation,
-              icon: Icon(useModern ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp),
-              selectIcon: Icon(useModern ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp),
+              icon: Icon(useApple ? AppleIcons.like : (useModern ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),
+              selectIcon: Icon(useApple ? AppleIcons.likeFill : (useModern ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp)),
               selectStatus: introController.hasLike.value,
               semanticsLabel: '点赞',
               text: !isLoading ? NumUtils.numFormat(stat!.like) : null,
@@ -590,8 +591,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           ),
           Obx(
             () => ActionItem(expand: true, 
-              icon: Icon(useModern ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown),
-              selectIcon: Icon(useModern ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown),
+              icon: Icon(useApple ? AppleIcons.dislike : (useModern ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown)),
+              selectIcon: Icon(useApple ? AppleIcons.dislikeFill : (useModern ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown)),
               onTap: () => introController.handleAction(
                 introController.actionDislikeVideo,
               ),
@@ -603,8 +604,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           Obx(
             () => ActionItem(expand: true, 
               animation: introController.tripleAnimation,
-              icon: Icon(useModern ? Icons.monetization_on_outlined : FontAwesomeIcons.b),
-              selectIcon: Icon(useModern ? Icons.monetization_on_rounded : FontAwesomeIcons.b),
+              icon: Icon(useApple ? AppleIcons.coin : (useModern ? Icons.monetization_on_outlined : FontAwesomeIcons.b)),
+              selectIcon: Icon(useApple ? AppleIcons.coinFill : (useModern ? Icons.monetization_on_rounded : FontAwesomeIcons.b)),
               onTap: introController.actionCoinVideo,
               selectStatus: introController.hasCoin,
               semanticsLabel: '投币',
@@ -614,8 +615,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           Obx(
             () => ActionItem(expand: true, 
               animation: introController.tripleAnimation,
-              icon: Icon(useModern ? Icons.star_outline_rounded : FontAwesomeIcons.star),
-              selectIcon: Icon(useModern ? Icons.star_rounded : FontAwesomeIcons.solidStar),
+              icon: Icon(useApple ? AppleIcons.star : (useModern ? Icons.star_outline_rounded : FontAwesomeIcons.star)),
+              selectIcon: Icon(useApple ? AppleIcons.starFill : (useModern ? Icons.star_rounded : FontAwesomeIcons.solidStar)),
               onTap: () => introController.showFavBottomSheet(context),
               onLongPress: () => introController.showFavBottomSheet(
                 context,
@@ -627,7 +628,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             ),
           ),
           ActionItem(expand: true, 
-            icon: Icon(useModern ? Icons.download_rounded : CustomIcons.download),
+            icon: Icon(useApple ? AppleIcons.download : (useModern ? Icons.download_rounded : CustomIcons.download)),
             onTap: () => videoDetailCtr.onDownload(context),
             text: '缓存',
             semanticsLabel: '缓存',
@@ -640,8 +641,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           ),
             Obx(
             () => ActionItem(expand: true, 
-              icon: Icon(useModern ? Icons.watch_later_outlined : FontAwesomeIcons.clock),
-              selectIcon: Icon(useModern ? Icons.watch_later_rounded : FontAwesomeIcons.solidClock),
+              icon: Icon(useApple ? AppleIcons.watchLater : (useModern ? Icons.watch_later_outlined : FontAwesomeIcons.clock)),
+              selectIcon: Icon(useApple ? AppleIcons.watchLaterFill : (useModern ? Icons.watch_later_rounded : FontAwesomeIcons.solidClock)),
               onTap: () =>
                   introController.handleAction(introController.viewLater),
               selectStatus: introController.hasLater.value,
@@ -650,7 +651,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             ),
           ),
           ActionItem(expand: true, 
-            icon: Icon(useModern ? Icons.share_rounded : FontAwesomeIcons.shareFromSquare),
+            icon: Icon(useApple ? AppleIcons.share : (useModern ? Icons.share_rounded : FontAwesomeIcons.shareFromSquare)),
             onTap: () => introController.actionShareVideo(context),
             selectStatus: false,
             semanticsLabel: '分享',
@@ -661,7 +662,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
       final tokens = context.appleTokens;
       final moreBtn = ActionItem(
         expand: true,
-        icon: const Icon(Icons.more_horiz_rounded),
+        icon: const Icon(AppleIcons.more),
         semanticsLabel: '更多',
         text: '更多',
         onTap: () {

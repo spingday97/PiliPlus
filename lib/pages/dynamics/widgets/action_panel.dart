@@ -1,6 +1,7 @@
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
 import 'package:PiliPlus/utils/neu_style.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
@@ -57,7 +58,7 @@ class ActionPanel extends StatelessWidget {
                   ),
                 ),
                 icon: Icon(
-                useModernIcons ? Icons.repeat_rounded :   FontAwesomeIcons.shareFromSquare,
+                useApple ? AppleIcons.share : (useModernIcons ? Icons.repeat_rounded : FontAwesomeIcons.shareFromSquare),
                   size: 16,
                   color: outline,
                   semanticLabel: "转发",
@@ -80,7 +81,7 @@ class ActionPanel extends StatelessWidget {
               viewComment: true,
             ),
             icon: Icon(
-           useModernIcons ? Icons.chat_bubble_outline_rounded :    FontAwesomeIcons.comment,
+           useApple ? AppleIcons.comment : (useModernIcons ? Icons.chat_bubble_outline_rounded : FontAwesomeIcons.comment),
               size: 16,
               color: outline,
               semanticLabel: "评论",
@@ -98,11 +99,11 @@ class ActionPanel extends StatelessWidget {
               final Color color;
               final String label;
               if (like.status ?? false) {
-                icon = useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp;
+                icon = useApple ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp);
                 color = primary;
                 label = '已赞';
               } else {
-                icon = useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp;
+                icon = useApple ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp);
                 color = outline;
                 label = '点赞';
               }

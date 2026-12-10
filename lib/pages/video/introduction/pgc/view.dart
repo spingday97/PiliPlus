@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -416,8 +417,8 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
           Obx(
             () => ActionItem(
               animation: introController.tripleAnimation,
-              icon: Icon(useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp),
-              selectIcon: Icon(useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp),
+              icon: Icon(useApple ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),
+              selectIcon: Icon(useApple ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp)),
               selectStatus: introController.hasLike.value,
               semanticsLabel: '点赞',
               text: NumUtils.numFormat(stat.like),
@@ -428,8 +429,8 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
           Obx(
             () => ActionItem(
               animation: introController.tripleAnimation,
-              icon: Icon(useModernIcons ? Icons.monetization_on_outlined : FontAwesomeIcons.b),
-              selectIcon: Icon(useModernIcons ? Icons.monetization_on_rounded : FontAwesomeIcons.b),
+              icon: Icon(useApple ? AppleIcons.coin : (useModernIcons ? Icons.monetization_on_outlined : FontAwesomeIcons.b)),
+              selectIcon: Icon(useApple ? AppleIcons.coinFill : (useModernIcons ? Icons.monetization_on_rounded : FontAwesomeIcons.b)),
               onTap: introController.actionCoinVideo,
               selectStatus: introController.hasCoin,
               semanticsLabel: '投币',
@@ -439,8 +440,8 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
           Obx(
             () => ActionItem(
               animation: introController.tripleAnimation,
-              icon: Icon(useModernIcons ? Icons.star_outline_rounded : FontAwesomeIcons.star),
-              selectIcon: Icon(useModernIcons ? Icons.star_rounded : FontAwesomeIcons.solidStar),
+              icon: Icon(useApple ? AppleIcons.star : (useModernIcons ? Icons.star_outline_rounded : FontAwesomeIcons.star)),
+              selectIcon: Icon(useApple ? AppleIcons.starFill : (useModernIcons ? Icons.star_rounded : FontAwesomeIcons.solidStar)),
               onTap: () => introController.showFavBottomSheet(context),
               onLongPress: () => introController.showFavBottomSheet(
                 context,
@@ -452,7 +453,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
             ),
           ),
           ActionItem(
-            icon: Icon(useModernIcons ? Icons.download_rounded : CustomIcons.download),
+            icon: Icon(useApple ? AppleIcons.download : (useModernIcons ? Icons.download_rounded : CustomIcons.download)),
             onTap: () => videoDetailCtr.onDownload(context),
             text: '缓存',
             semanticsLabel: '缓存',
@@ -465,8 +466,8 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
            ),
           Obx(
             () => ActionItem(
-              icon: Icon(useModernIcons ? Icons.watch_later_outlined : FontAwesomeIcons.clock),
-              selectIcon: Icon(useModernIcons ? Icons.watch_later_rounded : FontAwesomeIcons.solidClock),
+              icon: Icon(useApple ? AppleIcons.watchLater : (useModernIcons ? Icons.watch_later_outlined : FontAwesomeIcons.clock)),
+              selectIcon: Icon(useApple ? AppleIcons.watchLaterFill : (useModernIcons ? Icons.watch_later_rounded : FontAwesomeIcons.solidClock)),
               onTap: () =>
                   introController.handleAction(introController.viewLater),
               selectStatus: introController.hasLater.value,
@@ -475,7 +476,7 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
             ),
           ),
           ActionItem(
-            icon: Icon(useModernIcons ? Icons.share_rounded : FontAwesomeIcons.shareFromSquare),
+            icon: Icon(useApple ? AppleIcons.share : (useModernIcons ? Icons.share_rounded : FontAwesomeIcons.shareFromSquare)),
             onTap: () => introController.actionShareVideo(context),
             selectStatus: false,
             semanticsLabel: '转发',

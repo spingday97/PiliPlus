@@ -1,5 +1,6 @@
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
 
 class StatWidget extends StatelessWidget {
@@ -26,7 +27,7 @@ class StatWidget extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
-          type.iconData,
+          Pref.appleStyleUi ? type.appleIconData : type.iconData,
           semanticLabel: type.label,
           size: iconSize,
           color: color,

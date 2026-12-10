@@ -3,6 +3,7 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
 import 'package:PiliPlus/http/reply.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/neu_style.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -141,8 +142,8 @@ final useModernIcons = Pref.modernCardUi || NeuStyle.enabled;
                 : _toastNotLogin,
             child: Icon(
               isDislike
-                  ? useModernIcons ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown
-                  : useModernIcons ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown,
+                  ? (useApple ? AppleIcons.dislikeFill : (useModernIcons ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown))
+                  : (useApple ? AppleIcons.dislike : (useModernIcons ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown)),
               size: 16,
               color: isDislike ? primary : outline,
               semanticLabel: isDislike ? '已踩' : '点踩',
@@ -162,8 +163,8 @@ decoration: isLike ? (NeuStyle.enabled ? NeuStyle.inset(isDark: isDark, radius: 
               children: [
                 Icon(
                   isLike
-                      ? useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp
-                      : useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp,
+                      ? (useApple ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp))
+                      : (useApple ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),
                   size: 16,
                   color: isLike ? primary : outline,
                   semanticLabel: isLike ? '已赞' : '点赞',

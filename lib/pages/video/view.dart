@@ -16,6 +16,7 @@ import 'package:PiliPlus/services/ai/ai_service.dart';
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -1508,8 +1509,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     icon: Icon(
                       size: 22,
                       enableShowDanmaku
-                          ? CustomIcons.dm_on
-                          : CustomIcons.dm_off,
+                          ? (Pref.appleStyleUi ? AppleIcons.danmakuFill : CustomIcons.dm_on)
+                          : (Pref.appleStyleUi ? AppleIcons.dmOff : CustomIcons.dm_off),
                       color: enableShowDanmaku
                           ? colorScheme.secondary
                           : colorScheme.outline,

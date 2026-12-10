@@ -280,3 +280,6 @@ flutter:
     - family: custom_icon
       fonts:
         - asset: assets/fonts/custom_icon.ttf
+    - family: apple_icons
+      fonts:
+        - asset: assets/fonts/apple_icons.ttf
