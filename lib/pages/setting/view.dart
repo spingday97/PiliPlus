@@ -518,8 +518,8 @@ class _SettingPageState extends State<SettingPage> {
       child: InkWell(
         onTap: () => Get.toNamed('/settingsSearch'),
         borderRadius: const BorderRadius.all(Radius.circular(50)),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
