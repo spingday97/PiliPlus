@@ -634,13 +634,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final IconData icon;
     final String playStat;
     if (videoDetailController.playedTime == null) {
-      icon = Icons.play_arrow_rounded;
+      icon = AppleIcons.resolve(Icons.play_arrow_rounded);
       playStat = '立即';
     } else if (plPlayerController!.isCompleted) {
-      icon = CustomIcons.replay_rounded;
+      icon = AppleIcons.resolve(CustomIcons.replay_rounded);
       playStat = '重新';
     } else {
-      icon = Icons.play_arrow_rounded;
+      icon = AppleIcons.resolve(Icons.play_arrow_rounded);
       playStat = '继续';
     }
     final playBtn = Row(
@@ -675,7 +675,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       child: IconButton(
                         tooltip: '返回',
                         icon: Icon(
-                          FontAwesomeIcons.arrowLeft,
+                          AppleIcons.resolve(FontAwesomeIcons.arrowLeft),
                           size: 15,
                           color: colorScheme.onSurface,
                         ),
@@ -688,7 +688,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       child: IconButton(
                         tooltip: '返回主页',
                         icon: Icon(
-                          FontAwesomeIcons.house,
+                          AppleIcons.resolve(FontAwesomeIcons.house),
                           size: 15,
                           color: colorScheme.onSurface,
                         ),
@@ -717,7 +717,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                                       as HeaderControlState?)
                                   ?.showSettingSheet(),
                           icon: Icon(
-                            Icons.more_vert_outlined,
+                            AppleIcons.resolve(Icons.more_vert_outlined),
                             size: 19,
                             color: colorScheme.onSurface,
                           ),
@@ -1114,8 +1114,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   height: 34,
                   child: IconButton(
                     tooltip: '返回',
-                    icon: const Icon(
-                      FontAwesomeIcons.arrowLeft,
+                    icon: Icon(
+                      AppleIcons.resolve(FontAwesomeIcons.arrowLeft),
                       size: 15,
                       color: Colors.white,
                       shadows: [
@@ -1133,8 +1133,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   height: 34,
                   child: IconButton(
                     tooltip: '返回主页',
-                    icon: const Icon(
-                      FontAwesomeIcons.house,
+                    icon: Icon(
+                      AppleIcons.resolve(FontAwesomeIcons.house),
                       size: 15,
                       color: Colors.white,
                       shadows: [
@@ -1175,7 +1175,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   Widget _moreBtn(Color color, {List<Shadow>? shadows}) => PopupMenuButton(
     icon: Icon(
       size: 22,
-      Icons.more_vert,
+      AppleIcons.resolve(Icons.more_vert),
       color: color,
       shadows: shadows,
     ),
@@ -1528,7 +1528,7 @@ tooltip: 'AI 视频助手',
 onPressed: _openVideoAiSheet,
 icon: Icon(
   size: 20,
-Icons.auto_awesome_outlined,
+AppleIcons.resolve(Icons.auto_awesome_outlined),
 color: colorScheme.primary,
 ),
 ),
@@ -1866,7 +1866,7 @@ topRepliesProvider: () {
                 child: Row(
                   spacing: 10,
                   children: [
-                    const Icon(Icons.playlist_play, size: 24),
+                    Icon(AppleIcons.resolve(Icons.playlist_play), size: 24),
                     Expanded(
                       child: Text(
                         videoDetailController.watchLaterTitle,
@@ -1877,7 +1877,7 @@ topRepliesProvider: () {
                         ),
                       ),
                     ),
-                    const Icon(Icons.keyboard_arrow_up_rounded, size: 26),
+                    Icon(AppleIcons.resolve(Icons.keyboard_arrow_up_rounded), size: 26),
                   ],
                 ),
               ),

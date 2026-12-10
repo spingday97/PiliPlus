@@ -381,7 +381,7 @@ class HeaderControlState extends State<HeaderControl>
                     Get.back();
                     introController.viewLater();
                   },
-                  leading: const Icon(Icons.watch_later_outlined, size: 20),
+                  leading: Icon(AppleIcons.resolve(Icons.watch_later_outlined), size: 20),
                   title: const Text('添加至「稍后再看」', style: titleStyle),
                 ),
                 if (videoDetailCtr.epId == null)
@@ -391,7 +391,7 @@ class HeaderControlState extends State<HeaderControl>
                       Get.back();
                       videoDetailCtr.showNoteList(context);
                     },
-                    leading: const Icon(Icons.note_alt_outlined, size: 20),
+                    leading: Icon(AppleIcons.resolve(Icons.note_alt_outlined), size: 20),
                     title: const Text('查看笔记', style: titleStyle),
                   ),
                 if (!isFileSource)
@@ -401,8 +401,8 @@ class HeaderControlState extends State<HeaderControl>
                       Get.back();
                       videoDetailCtr.onDownload(this.context);
                     },
-                    leading: const Icon(
-                      MdiIcons.folderDownloadOutline,
+                    leading: Icon(
+                      AppleIcons.resolve(MdiIcons.folderDownloadOutline),
                       size: 20,
                     ),
                     title: const Text('缓存视频', style: titleStyle),
@@ -414,8 +414,8 @@ class HeaderControlState extends State<HeaderControl>
               Get.back();
              WidgetsBinding.instance.addPostFrameCallback((_) { if (this.context.mounted) AudioExtractSheet.show(this.context, videoDetailCtr); });
             },
-            leading: const Icon(
-              Icons.audiotrack_rounded,
+            leading: Icon(
+              AppleIcons.resolve(Icons.audiotrack_rounded),
               size: 20,
             ),
             title: const Text('提取独立音频', style: titleStyle),
@@ -429,7 +429,7 @@ class HeaderControlState extends State<HeaderControl>
                         widget.videoDetailCtr.cover.value,
                       ]);
                     },
-                    leading: const Icon(Icons.image_outlined, size: 20),
+                    leading: Icon(AppleIcons.resolve(Icons.image_outlined), size: 20),
                     title: const Text('保存封面', style: titleStyle),
                   ),
                 ListTile(
@@ -441,7 +441,7 @@ class HeaderControlState extends State<HeaderControl>
                       isFullScreen: isFullScreen,
                     );
                   },
-                  leading: const Icon(Icons.hourglass_top_outlined, size: 20),
+                  leading: Icon(AppleIcons.resolve(Icons.hourglass_top_outlined), size: 20),
                   title: const Text('定时关闭', style: titleStyle),
                   subtitle: shutdownTimerService.isActive
                       ? ShutdownPanel(
@@ -463,8 +463,8 @@ class HeaderControlState extends State<HeaderControl>
                       Get.back();
                       videoDetailCtr.editPlayUrl();
                     },
-                    leading: const Icon(
-                      Icons.link,
+                    leading: Icon(
+                      AppleIcons.resolve(Icons.link),
                       size: 20,
                     ),
                     title: const Text('播放地址', style: titleStyle),
@@ -475,14 +475,14 @@ class HeaderControlState extends State<HeaderControl>
                       Get.back();
                       videoDetailCtr.queryVideoUrl(fromReset: true);
                     },
-                    leading: const Icon(Icons.refresh_outlined, size: 20),
+                    leading: Icon(AppleIcons.resolve(Icons.refresh_outlined), size: 20),
                     title: const Text('重载视频', style: titleStyle),
                   ),
                 ],
                 PopupListTile<SuperResolutionType>(
                   dense: true,
-                  leading: const Icon(
-                    Icons.stay_current_landscape_outlined,
+                  leading: Icon(
+                    AppleIcons.resolve(Icons.stay_current_landscape_outlined),
                     size: 20,
                   ),
                   title: const Text('超分辨率', style: titleStyle),
@@ -507,7 +507,7 @@ class HeaderControlState extends State<HeaderControl>
                     Builder(
                       builder: (context) => ListTile(
                         dense: true,
-                        leading: const Icon(Icons.volume_up, size: 20),
+                        leading: Icon(AppleIcons.resolve(Icons.volume_up), size: 20),
                         title: const Text('播放器音量'),
                         subtitle: Text(
                           '当前: ${Pref.playerVolume.toStringAsFixed(0)}%',
@@ -523,7 +523,7 @@ class HeaderControlState extends State<HeaderControl>
                   ListTile(
                     dense: true,
                     title: const Text('CDN 设置', style: titleStyle),
-                    leading: const Icon(MdiIcons.cloudPlusOutline, size: 20),
+                    leading: Icon(AppleIcons.resolve(MdiIcons.cloudPlusOutline), size: 20),
                     subtitle: Text(
                       '当前：${VideoUtils.cdnService.desc}，无法播放请切换',
                       style: subTitleStyle,
@@ -555,19 +555,19 @@ class HeaderControlState extends State<HeaderControl>
                           tooltip: '向左旋转',
                           onTap: () => videoDetailCtr.rotate = videoDetailCtr
                               .calcRotate(-90),
-                          iconData: Icons.rotate_left,
+                          iconData: AppleIcons.resolve(Icons.rotate_left),
                         ),
                         ActionIconItem(
                           tooltip: '向右旋转',
                           onTap: () => videoDetailCtr.rotate = videoDetailCtr
                               .calcRotate(90),
-                          iconData: Icons.rotate_right,
+                          iconData: AppleIcons.resolve(Icons.rotate_right),
                         ),
                       ],
                       Obx(
                         () => ActionRowLineItem(
                           text: " 左右翻转 ",
-                          iconData: Icons.flip,
+                          iconData: AppleIcons.resolve(Icons.flip),
                           onTap: plPlayerController.flipX.toggle,
                           selectStatus: plPlayerController.flipX.value,
                         ),
@@ -575,7 +575,7 @@ class HeaderControlState extends State<HeaderControl>
                       Obx(
                         () => ActionRowLineItem(
                           text: " 上下翻转 ",
-                          iconData: CustomIcons.flip_rotate_90,
+                          iconData: AppleIcons.resolve(CustomIcons.flip_rotate_90),
                           onTap: plPlayerController.flipY.toggle,
                           selectStatus: plPlayerController.flipY.value,
                         ),
@@ -590,7 +590,7 @@ class HeaderControlState extends State<HeaderControl>
                             final onlyPlayAudio =
                                 plPlayerController.onlyPlayAudio.value;
                             return ActionRowLineItem(
-                              iconData: Icons.headphones,
+                              iconData: AppleIcons.resolve(Icons.headphones),
                               onTap: () {
                                 plPlayerController.onlyPlayAudio.value =
                                     !onlyPlayAudio;
@@ -614,7 +614,7 @@ class HeaderControlState extends State<HeaderControl>
                       if (PlatformUtils.isMobile)
                         Obx(
                           () => ActionRowLineItem(
-                            iconData: Icons.play_circle_outline,
+                            iconData: AppleIcons.resolve(Icons.play_circle_outline),
                             onTap:
                                 plPlayerController.setContinuePlayInBackground,
                             text: " 后台播放 ",
@@ -633,7 +633,7 @@ class HeaderControlState extends State<HeaderControl>
                       Get.back();
                       showSetVideoQa();
                     },
-                    leading: const Icon(Icons.play_circle_outline, size: 20),
+                    leading: Icon(AppleIcons.resolve(Icons.play_circle_outline), size: 20),
                     title: const Text('选择画质', style: titleStyle),
                     subtitle: Text(
                       '当前画质 ${videoDetailCtr.currentVideoQa.value?.desc}',
@@ -647,7 +647,7 @@ class HeaderControlState extends State<HeaderControl>
                         Get.back();
                         showSetAudioQa();
                       },
-                      leading: const Icon(Icons.album_outlined, size: 20),
+                      leading: Icon(AppleIcons.resolve(Icons.album_outlined), size: 20),
                       title: const Text('选择音质', style: titleStyle),
                       subtitle: Text(
                         '当前音质 ${videoDetailCtr.currentAudioQa!.desc}',
@@ -660,7 +660,7 @@ class HeaderControlState extends State<HeaderControl>
                       Get.back();
                       showSetDecodeFormats();
                     },
-                    leading: const Icon(Icons.av_timer_outlined, size: 20),
+                    leading: Icon(AppleIcons.resolve(Icons.av_timer_outlined), size: 20),
                     title: const Text('解码格式', style: titleStyle),
                     subtitle: Text(
                       '当前解码格式 ${videoDetailCtr.currentDecodeFormats.description}',
@@ -670,7 +670,7 @@ class HeaderControlState extends State<HeaderControl>
                 ],
                 PopupListTile(
                   dense: true,
-                  leading: const Icon(Icons.repeat, size: 20),
+                  leading: Icon(AppleIcons.resolve(Icons.repeat), size: 20),
                   title: const Text('播放顺序', style: titleStyle),
                   titleStyle: theme.textTheme.bodyLarge,
                   value: () {
@@ -709,7 +709,7 @@ class HeaderControlState extends State<HeaderControl>
                     Get.back();
                     showSetSubtitle();
                   },
-                  leading: const Icon(Icons.subtitles_outlined, size: 20),
+                  leading: Icon(AppleIcons.resolve(Icons.subtitles_outlined), size: 20),
                   title: const Text('字幕设置', style: titleStyle),
                 ),
                 ListTile(
@@ -743,7 +743,7 @@ class HeaderControlState extends State<HeaderControl>
                       SmartDialog.showToast('加载失败: $e');
                     }
                   },
-                  leading: const Icon(Icons.file_open_outlined, size: 20),
+                  leading: Icon(AppleIcons.resolve(Icons.file_open_outlined), size: 20),
                   title: const Text('加载字幕', style: titleStyle),
                 ),
                 if (!videoDetailCtr.isFileSource &&
@@ -754,14 +754,14 @@ class HeaderControlState extends State<HeaderControl>
                       Get.back();
                       onExportSubtitle();
                     },
-                    leading: const Icon(Icons.download_outlined, size: 20),
+                    leading: Icon(AppleIcons.resolve(Icons.download_outlined), size: 20),
                     title: const Text('保存字幕', style: titleStyle),
                   ),
                 if (plPlayerController.videoPlayerController case final player?)
                   ListTile(
                     dense: true,
                     title: const Text('播放信息', style: titleStyle),
-                    leading: const Icon(Icons.info_outline, size: 20),
+                    leading: Icon(AppleIcons.resolve(Icons.info_outline), size: 20),
                     onTap: () => showPlayerInfo(context, player: player),
                   ),
                 ListTile(
@@ -774,7 +774,7 @@ class HeaderControlState extends State<HeaderControl>
                     Get.back();
                     PageUtils.reportVideo(videoDetailCtr.aid);
                   },
-                  leading: const Icon(Icons.error_outline, size: 20),
+                  leading: Icon(AppleIcons.resolve(Icons.error_outline), size: 20),
                   title: const Text('举报', style: titleStyle),
                 ),
               ],
@@ -921,7 +921,7 @@ class HeaderControlState extends State<HeaderControl>
                         children: [
                           const Text('选择画质', style: titleStyle),
                           Icon(
-                            Icons.info_outline,
+                            AppleIcons.resolve(Icons.info_outline),
                             size: 16,
                             color: theme.colorScheme.outline,
                           ),
@@ -969,7 +969,7 @@ class HeaderControlState extends State<HeaderControl>
                       title: Text(item.newDesc!),
                       trailing: isCurr
                           ? Icon(
-                              Icons.done,
+                              AppleIcons.resolve(Icons.done),
                               color: theme.colorScheme.primary,
                             )
                           : Text(
@@ -1051,7 +1051,7 @@ class HeaderControlState extends State<HeaderControl>
                       ),
                       trailing: isCurr
                           ? Icon(
-                              Icons.done,
+                              AppleIcons.resolve(Icons.done),
                               color: theme.colorScheme.primary,
                             )
                           : null,
@@ -1120,7 +1120,7 @@ class HeaderControlState extends State<HeaderControl>
                             title: Text(format.description),
                             subtitle: Text(item, style: subTitleStyle),
                             trailing: isCurr
-                                ? Icon(Icons.done, color: colorScheme.primary)
+                                ? Icon(AppleIcons.resolve(Icons.done), color: colorScheme.primary)
                                 : null,
                           );
                         },
@@ -1179,7 +1179,7 @@ class HeaderControlState extends State<HeaderControl>
                             alignment: .middle,
                             child: Icon(
                               size: 14,
-                              MdiIcons.unfoldMoreHorizontal,
+                              AppleIcons.resolve(MdiIcons.unfoldMoreHorizontal),
                               color: secondary,
                             ),
                           ),
@@ -1513,7 +1513,7 @@ class HeaderControlState extends State<HeaderControl>
                   const Text('弹幕列表'),
                   iconButton(
                     onPressed: () => setState(() {}),
-                    icon: const Icon(Icons.refresh),
+                    icon: Icon(AppleIcons.resolve(Icons.refresh)),
                   ),
                 ],
               ),
@@ -1577,8 +1577,8 @@ class HeaderControlState extends State<HeaderControl>
                         }
                       },
                       icon: extra.isLike
-                          ? const Icon(CustomIcons.player_dm_tip_like_solid)
-                          : const Icon(CustomIcons.player_dm_tip_like),
+                          ? Icon(AppleIcons.resolve(CustomIcons.player_dm_tip_like_solid))
+                          : Icon(AppleIcons.resolve(CustomIcons.player_dm_tip_like)),
                     ),
                     if (extra.like > 0)
                       Positioned(
@@ -1602,7 +1602,7 @@ class HeaderControlState extends State<HeaderControl>
                     extra.id,
                     plPlayerController.cid!,
                   ).then((_) => item.expired = true),
-                  icon: const Icon(CustomIcons.player_dm_tip_recall),
+                  icon: Icon(AppleIcons.resolve(CustomIcons.player_dm_tip_recall)),
                 )
               else
                 iconButton(
@@ -1611,7 +1611,7 @@ class HeaderControlState extends State<HeaderControl>
                     extra: extra,
                     ctr: plPlayerController,
                   ),
-                  icon: const Icon(CustomIcons.player_dm_tip_back),
+                  icon: Icon(AppleIcons.resolve(CustomIcons.player_dm_tip_back)),
                 ),
             ],
           ),
@@ -1712,8 +1712,8 @@ class HeaderControlState extends State<HeaderControl>
                   child: IconButton(
                     tooltip: '返回',
                     style: btnStyle,
-                    icon: const Icon(
-                      FontAwesomeIcons.arrowLeft,
+                    icon: Icon(
+                      AppleIcons.resolve(FontAwesomeIcons.arrowLeft),
                       size: 15,
                       color: Colors.white,
                     ),
@@ -1729,8 +1729,8 @@ class HeaderControlState extends State<HeaderControl>
                     child: IconButton(
                       tooltip: '返回主页',
                       style: btnStyle,
-                      icon: const Icon(
-                        FontAwesomeIcons.house,
+                      icon: Icon(
+                        AppleIcons.resolve(FontAwesomeIcons.house),
                         size: 15,
                         color: Colors.white,
                       ),
@@ -1757,14 +1757,14 @@ class HeaderControlState extends State<HeaderControl>
                         onPressed: () =>
                             plPlayerController.setAlwaysOnTop(!isAlwaysOnTop),
                         icon: isAlwaysOnTop
-                            ? const Icon(
+                            ? Icon(
                                 size: 19,
-                                Icons.push_pin,
+                                AppleIcons.resolve(Icons.push_pin),
                                 color: Colors.white,
                               )
-                            : const Icon(
+                            : Icon(
                                 size: 19,
-                                Icons.push_pin_outlined,
+                                AppleIcons.resolve(Icons.push_pin_outlined),
                                 color: Colors.white,
                               ),
                       ),
@@ -1780,8 +1780,8 @@ class HeaderControlState extends State<HeaderControl>
                           tooltip: '听音频',
                           style: btnStyle,
                           onPressed: videoDetailCtr.toAudioPage,
-                          icon: const Icon(
-                            Icons.headphones_outlined,
+                          icon: Icon(
+                            AppleIcons.resolve(Icons.headphones_outlined),
                             size: 19,
                             color: Colors.white,
                           ),
@@ -1794,8 +1794,8 @@ class HeaderControlState extends State<HeaderControl>
                         tooltip: '投屏',
                         style: btnStyle,
                         onPressed: videoDetailCtr.onCast,
-                        icon: const Icon(
-                          Icons.cast,
+                        icon: Icon(
+                          AppleIcons.resolve(Icons.cast),
                           size: 19,
                           color: Colors.white,
                         ),
@@ -1810,8 +1810,8 @@ class HeaderControlState extends State<HeaderControl>
                         tooltip: '提交片段',
                         style: btnStyle,
                         onPressed: () => videoDetailCtr.onBlock(context),
-                        icon: const Icon(
-                          CustomIcons.shield_play_arrow,
+                        icon: Icon(
+                          AppleIcons.resolve(CustomIcons.shield_play_arrow),
                           size: 20,
                           color: Colors.white,
                         ),
@@ -1828,8 +1828,8 @@ class HeaderControlState extends State<HeaderControl>
                               tooltip: '片段信息',
                               style: btnStyle,
                               onPressed: videoDetailCtr.showSBDetail,
-                              icon: const Icon(
-                                MdiIcons.advertisements,
+                              icon: Icon(
+                                AppleIcons.resolve(MdiIcons.advertisements),
                                 size: 19,
                                 color: Colors.white,
                               ),
@@ -1845,8 +1845,8 @@ class HeaderControlState extends State<HeaderControl>
                       tooltip: '发弹幕',
                       style: btnStyle,
                       onPressed: videoDetailCtr.showShootDanmakuSheet,
-                      icon: const Icon(
-                        Icons.comment_outlined,
+                      icon: Icon(
+                        AppleIcons.resolve(Icons.comment_outlined),
                         size: 19,
                         color: Colors.white,
                       ),
@@ -1924,8 +1924,8 @@ class HeaderControlState extends State<HeaderControl>
                           plPlayerController.enterPip();
                         }
                       },
-                      icon: const Icon(
-                        Icons.picture_in_picture_outlined,
+                      icon: Icon(
+                        AppleIcons.resolve(Icons.picture_in_picture_outlined),
                         size: 19,
                         color: Colors.white,
                       ),
@@ -1939,7 +1939,7 @@ class HeaderControlState extends State<HeaderControl>
                     style: btnStyle,
                     onPressed: showSettingSheet,
                     icon: Icon(
-                      Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert_outlined,
+                      Pref.appleStyleUi ? AppleIcons.resolve(Icons.more_horiz_rounded) : Icons.more_vert_outlined,
                       size: 19,
                       color: Colors.white,
                     ),
@@ -1960,11 +1960,11 @@ class HeaderControlState extends State<HeaderControl>
                   child: Obx(
                     () => ActionItem(
                       expand: false,
-                      icon: const Icon(
-                        FontAwesomeIcons.thumbsUp,
+                      icon: Icon(
+                        AppleIcons.resolve(FontAwesomeIcons.thumbsUp),
                         color: Colors.white,
                       ),
-                      selectIcon: const Icon(FontAwesomeIcons.solidThumbsUp),
+                      selectIcon: Icon(AppleIcons.resolve(FontAwesomeIcons.solidThumbsUp)),
                       selectStatus: introController.hasLike.value,
                       semanticsLabel: '点赞',
                       animation: introController.tripleAnimation,
@@ -1988,11 +1988,11 @@ class HeaderControlState extends State<HeaderControl>
                     () => ActionItem(
                       expand: false,
                       animation: introController.tripleAnimation,
-                      icon: const Icon(
-                        FontAwesomeIcons.b,
+                      icon: Icon(
+                        AppleIcons.resolve(FontAwesomeIcons.b),
                         color: Colors.white,
                       ),
-                      selectIcon: const Icon(FontAwesomeIcons.b),
+                      selectIcon: Icon(AppleIcons.resolve(FontAwesomeIcons.b)),
                       onTap: introController.actionCoinVideo,
                       selectStatus: introController.hasCoin,
                       semanticsLabel: '投币',
@@ -2006,11 +2006,11 @@ class HeaderControlState extends State<HeaderControl>
                     () => ActionItem(
                       expand: false,
                       animation: introController.tripleAnimation,
-                      icon: const Icon(
-                        FontAwesomeIcons.star,
+                      icon: Icon(
+                        AppleIcons.resolve(FontAwesomeIcons.star),
                         color: Colors.white,
                       ),
-                      selectIcon: const Icon(FontAwesomeIcons.solidStar),
+                      selectIcon: Icon(AppleIcons.resolve(FontAwesomeIcons.solidStar)),
                       onTap: () => introController.showFavBottomSheet(context),
                       onLongPress: () => introController.showFavBottomSheet(
                         context,
@@ -2026,7 +2026,7 @@ class HeaderControlState extends State<HeaderControl>
                   height: btnHeight,
                   child: ActionItem(
                     expand: false,
-                    icon: const Icon(CustomIcons.download, color: Colors.white),
+                    icon: Icon(AppleIcons.resolve(CustomIcons.download), color: Colors.white),
                     onTap: () => videoDetailCtr.onDownload(context),
                     text: '缓存',
                     semanticsLabel: '缓存',
@@ -2037,8 +2037,8 @@ class HeaderControlState extends State<HeaderControl>
                   height: btnHeight,
                   child: ActionItem(
                     expand: false,
-                    icon: const Icon(
-                      FontAwesomeIcons.shareFromSquare,
+                    icon: Icon(
+                      AppleIcons.resolve(FontAwesomeIcons.shareFromSquare),
                       color: Colors.white,
                     ),
                     onTap: () => introController.actionShareVideo(context),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'dart:async';
 import 'dart:io';
@@ -424,7 +425,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: '上一集',
         icon: Icon(
-          Pref.appleStyleUi ? Icons.fast_rewind_rounded : Icons.skip_previous,
+          Pref.appleStyleUi ? AppleIcons.resolve(Icons.fast_rewind_rounded) : Icons.skip_previous,
           size: Pref.appleStyleUi ? 18 : 22,
           color: Colors.white,
         ),
@@ -441,7 +442,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: '下一集',
         icon: Icon(
-          Pref.appleStyleUi ? Icons.fast_forward_rounded : Icons.skip_next,
+          Pref.appleStyleUi ? AppleIcons.resolve(Icons.fast_forward_rounded) : Icons.skip_next,
           size: Pref.appleStyleUi ? 18 : 22,
           color: Colors.white,
         ),
@@ -476,8 +477,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               tooltip: '高能进度条',
               icon: DisabledIcon(
                 disable: !show,
-                child: const Icon(
-                  Icons.show_chart,
+                child: Icon(
+                  AppleIcons.resolve(Icons.show_chart),
                   size: 22,
                   color: Colors.white,
                 ),
@@ -538,8 +539,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               tooltip: '分段信息',
               icon: DisabledIcon(
                 disable: !videoDetailController.showVP.value,
-                child: const Icon(
-                  CustomIcons.view_headline_rotate_90,
+                child: Icon(
+                  AppleIcons.resolve(CustomIcons.view_headline_rotate_90),
                   size: 22,
                   color: Colors.white,
                 ),
@@ -563,8 +564,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         width: widgetWidth,
         height: 30,
         tooltip: '选集',
-        icon: const Icon(
-          Icons.list,
+        icon: Icon(
+          AppleIcons.resolve(Icons.list),
           size: 22,
           color: Colors.white,
         ),
@@ -660,8 +661,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               child: SizedBox(
                 width: widgetWidth,
                 height: 30,
-                child: const Icon(
-                  Icons.translate,
+                child: Icon(
+                  AppleIcons.resolve(Icons.translate),
                   size: 18,
                   color: Colors.white,
                 ),
@@ -715,13 +716,13 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 width: widgetWidth,
                 height: 30,
                 child: val == 0
-                    ? const Icon(
-                        Icons.closed_caption_off_outlined,
+                    ? Icon(
+                        AppleIcons.resolve(Icons.closed_caption_off_outlined),
                         size: 22,
                         color: Colors.white,
                       )
-                    : const Icon(
-                        Icons.closed_caption_off_rounded,
+                    : Icon(
+                        AppleIcons.resolve(Icons.closed_caption_off_rounded),
                         size: 22,
                         color: Colors.white,
                       ),
@@ -876,8 +877,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: isFullScreen ? '退出全屏' : '全屏',
         icon: isFullScreen
-            ? const Icon(Icons.fullscreen_exit, size: 24, color: Colors.white)
-            : const Icon(Icons.fullscreen, size: 24, color: Colors.white),
+            ? Icon(AppleIcons.resolve(Icons.fullscreen_exit), size: 24, color: Colors.white)
+            : Icon(AppleIcons.resolve(Icons.fullscreen), size: 24, color: Colors.white),
         onTap: () =>
             plPlayerController.triggerFullScreen(status: !isFullScreen),
         onSecondaryTap: () => plPlayerController.triggerFullScreen(
@@ -1525,10 +1526,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                       children: <Widget>[
                         Icon(
                           volume == 0.0
-                              ? Icons.volume_off
+                              ? AppleIcons.resolve(Icons.volume_off)
                               : volume < 0.5
-                              ? Icons.volume_down
-                              : Icons.volume_up,
+                              ? AppleIcons.resolve(Icons.volume_down)
+                              : AppleIcons.resolve(Icons.volume_up),
                           color: Colors.white,
                           size: 20.0,
                         ),
@@ -1574,10 +1575,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     children: <Widget>[
                       Icon(
                         _brightnessValue.value < 1.0 / 3.0
-                            ? Icons.brightness_low
+                            ? AppleIcons.resolve(Icons.brightness_low)
                             : _brightnessValue.value < 2.0 / 3.0
-                            ? Icons.brightness_medium
-                            : Icons.brightness_high,
+                            ? AppleIcons.resolve(Icons.brightness_medium)
+                            : AppleIcons.resolve(Icons.brightness_high),
                         color: Colors.white,
                         size: 18.0,
                       ),
@@ -1834,13 +1835,13 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                           return ComBtn(
                             tooltip: controlsLock ? '解锁' : '锁定',
                             icon: controlsLock
-                                ? const Icon(
-                                    FontAwesomeIcons.lock,
+                                ? Icon(
+                                    AppleIcons.resolve(FontAwesomeIcons.lock),
                                     size: 15,
                                     color: Colors.white,
                                   )
-                                : const Icon(
-                                    FontAwesomeIcons.lockOpen,
+                                : Icon(
+                                    AppleIcons.resolve(FontAwesomeIcons.lockOpen),
                                     size: 15,
                                     color: Colors.white,
                                   ),
@@ -1880,8 +1881,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                               ),
                         child: ComBtn(
                           tooltip: '截图',
-                          icon: const Icon(
-                            Icons.photo_camera,
+                          icon: Icon(
+                            AppleIcons.resolve(Icons.photo_camera),
                             size: 20,
                             color: Colors.white,
                           ),
@@ -2347,14 +2348,14 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 children: [
                   _dmActionItem(
                     extra.isLike
-                        ? const Icon(
+                        ? Icon(
                             size: 20,
-                            CustomIcons.player_dm_tip_like_solid,
+                            AppleIcons.resolve(CustomIcons.player_dm_tip_like_solid),
                             color: Colors.white,
                           )
-                        : const Icon(
+                        : Icon(
                             size: 20,
-                            CustomIcons.player_dm_tip_like,
+                            AppleIcons.resolve(CustomIcons.player_dm_tip_like),
                             color: Colors.white,
                           ),
                     onTap: () => HeaderControl.likeDanmaku(
@@ -2378,18 +2379,18 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               ),
 
               _dmActionItem(
-                const Icon(
+                Icon(
                   size: 19,
-                  CustomIcons.player_dm_tip_copy,
+                  AppleIcons.resolve(CustomIcons.player_dm_tip_copy),
                   color: Colors.white,
                 ),
                 onTap: () => Utils.copyText(item.content.text),
               ),
               if (item.content.selfSend)
                 _dmActionItem(
-                  const Icon(
+                  Icon(
                     size: 20,
-                    CustomIcons.player_dm_tip_recall,
+                    AppleIcons.resolve(CustomIcons.player_dm_tip_recall),
                     color: Colors.white,
                   ),
                   onTap: () => HeaderControl.deleteDanmaku(
@@ -2399,9 +2400,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 )
               else
                 _dmActionItem(
-                  const Icon(
+                  Icon(
                     size: 20,
-                    CustomIcons.player_dm_tip_back,
+                    AppleIcons.resolve(CustomIcons.player_dm_tip_back),
                     color: Colors.white,
                   ),
                   onTap: () => HeaderControl.reportDanmaku(
@@ -2412,9 +2413,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 ),
               if (seekOffset != null)
                 _dmActionItem(
-                  const Icon(
+                  Icon(
                     size: 18,
-                    Icons.gps_fixed_outlined,
+                    AppleIcons.resolve(Icons.gps_fixed_outlined),
                     color: Colors.white,
                   ),
                   onTap: () =>
@@ -2423,25 +2424,25 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             ],
             LiveDanmaku() => [
               _dmActionItem(
-                const Icon(
+                Icon(
                   size: 20,
-                  MdiIcons.accountOutline,
+                  AppleIcons.resolve(MdiIcons.accountOutline),
                   color: Colors.white,
                 ),
                 onTap: () => Get.toNamed('/member?mid=${extra.mid}'),
               ),
               _dmActionItem(
-                const Icon(
+                Icon(
                   size: 19,
-                  CustomIcons.player_dm_tip_copy,
+                  AppleIcons.resolve(CustomIcons.player_dm_tip_copy),
                   color: Colors.white,
                 ),
                 onTap: () => Utils.copyText(item.content.text),
               ),
               _dmActionItem(
-                const Icon(
+                Icon(
                   size: 20,
-                  CustomIcons.player_dm_tip_back,
+                  AppleIcons.resolve(CustomIcons.player_dm_tip_back),
                   color: Colors.white,
                 ),
                 onTap: () => HeaderControl.reportLiveDanmaku(

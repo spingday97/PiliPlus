@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
@@ -339,7 +340,7 @@ class _SettingPageState extends State<SettingPage> {
                         ),
                         child: IconTheme(
                           data: const IconThemeData(color: Colors.white, size: 17),
-                          child: icon,
+                          child: AppleIcons.wrapLeading(icon) ?? icon,
                         ),
                       )
                     : icon,
@@ -353,10 +354,10 @@ class _SettingPageState extends State<SettingPage> {
                   child: Text(statusPill, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: color)),
                 ),
                 const SizedBox(width: 4),
-                Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55)),
+                Icon(AppleIcons.resolve(Icons.chevron_right_rounded), size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55)),
               ])
             : (NeuStyle.enabled || isModernCard || Pref.iosStyleUi || isApple
-                ? Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55))
+                ? Icon(AppleIcons.resolve(Icons.chevron_right_rounded), size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55))
                 : null),
       ); return NeuStyle.enabled ? Container(margin: const EdgeInsets.only(bottom: 10), decoration: NeuStyle.raised(isDark: isDark, radius: 16), clipBehavior: Clip.antiAlias, child: tile) : tile;
     }
@@ -441,7 +442,7 @@ class _SettingPageState extends State<SettingPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.search_rounded, size: 17, color: theme.colorScheme.onSurfaceVariant),
+                          Icon(AppleIcons.resolve(Icons.search_rounded), size: 17, color: theme.colorScheme.onSurfaceVariant),
                           const SizedBox(width: 5),
                           Text('搜索', style: TextStyle(fontSize: 14, color: theme.colorScheme.onSurfaceVariant)),
                         ],
@@ -526,7 +527,7 @@ class _SettingPageState extends State<SettingPage> {
                 Icon(
                   size: 18,
                   applyTextScaling: true,
-                  Icons.search,
+                  AppleIcons.resolve(Icons.search),
                 ),
                 Text(
                   ' 搜索',

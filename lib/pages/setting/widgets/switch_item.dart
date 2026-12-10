@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
@@ -110,7 +111,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       subtitle: widget.subtitle != null
           ? Text(widget.subtitle!, style: subTitleStyle)
           : null,
-      leading: widget.leading,
+      leading: AppleIcons.wrapLeading(widget.leading),
       trailing: trailing,
     );
 
