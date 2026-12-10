@@ -1,4 +1,4 @@
-name: Fix (AI Vision SurfaceView PixelCopy & Black Frame Guard)
+name: Fix (AI Pet Edge Snapping in Fullscreen & Portrait)
 on:
   workflow_dispatch:
   push:
@@ -15,219 +15,129 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply SurfaceView PixelCopy & Black Frame Guard
+      - name: Fix AI Floating Overlay Edge Snapping
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. Update MainActivity.kt to capture FlutterSurfaceView via PixelCopy
-          ma = Path("android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt")
-          mt = ma.read_text(encoding="utf-8")
+          p = Path("lib/services/ai_companion/ai_floating_overlay.dart")
+          t = p.read_text(encoding="utf-8")
 
-          sv_imports = (
-              "import android.view.SurfaceView\n"
-              "import android.view.View\n"
-              "import android.view.ViewGroup\n"
-          )
-          if "android.view.SurfaceView" not in mt:
-              mt = mt.replace(
-                  "import android.view.PixelCopy\n",
-                  "import android.view.PixelCopy\n" + sv_imports,
-                  1,
-              )
+          # 1. Remove _snappedBottom field
+          t = t.replace("  bool _snappedBottom = false;\n", "", 1)
 
-          start_marker = "    private fun captureWindowJpeg(result: MethodChannel.Result) {"
-          s_idx = mt.find(start_marker)
-          assert s_idx != -1, "captureWindowJpeg not found"
-
-          new_methods = (
-              "    private fun findLargestSurfaceView(root: View): SurfaceView? {\n"
-              "        var best: SurfaceView? = null\n"
-              "        var bestArea = 0\n"
-              "        fun walk(v: View) {\n"
-              "            if (v is SurfaceView && v.visibility == View.VISIBLE && v.width > 0 && v.height > 0) {\n"
-              "                val surf = v.holder?.surface\n"
-              "                if (surf != null && surf.isValid) {\n"
-              "                    val area = v.width * v.height\n"
-              "                    if (area > bestArea) {\n"
-              "                        bestArea = area\n"
-              "                        best = v\n"
-              "                    }\n"
-              "                }\n"
-              "            }\n"
-              "            if (v is ViewGroup) {\n"
-              "                for (i in 0 until v.childCount) {\n"
-              "                    walk(v.getChildAt(i))\n"
-              "                }\n"
-              "            }\n"
-              "        }\n"
-              "        walk(root)\n"
-              "        return best\n"
-              "    }\n\n"
-              "    private fun captureWindowJpeg(result: MethodChannel.Result) {\n"
-              "        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {\n"
-              "            result.success(null)\n"
-              "            return\n"
-              "        }\n"
-              "        val view = window?.decorView ?: run {\n"
-              "            result.success(null)\n"
-              "            return\n"
-              "        }\n"
-              "        val surfaceView = findLargestSurfaceView(view)\n"
-              "        val w = surfaceView?.width?.takeIf { it > 0 } ?: view.width\n"
-              "        val h = surfaceView?.height?.takeIf { it > 0 } ?: view.height\n"
-              "        if (w <= 0 || h <= 0) {\n"
-              "            result.success(null)\n"
-              "            return\n"
-              "        }\n"
-              "        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)\n"
-              "        val listener = PixelCopy.OnPixelCopyFinishedListener { copyResult ->\n"
-              "            if (copyResult == PixelCopy.SUCCESS) {\n"
-              "                Thread {\n"
-              "                    try {\n"
-              "                        val maxSide = 960\n"
-              "                        val scaled = if (w > maxSide || h > maxSide) {\n"
-              "                            val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()\n"
-              "                            val tw = maxOf(1, (w * ratio).toInt())\n"
-              "                            val th = maxOf(1, (h * ratio).toInt())\n"
-              "                            Bitmap.createScaledBitmap(bitmap, tw, th, true)\n"
-              "                        } else {\n"
-              "                            bitmap\n"
-              "                        }\n"
-              "                        val out = ByteArrayOutputStream()\n"
-              "                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)\n"
-              "                        if (scaled !== bitmap) scaled.recycle()\n"
-              "                        bitmap.recycle()\n"
-              "                        val bytes = out.toByteArray()\n"
-              "                        runOnUiThread { result.success(bytes) }\n"
-              "                    } catch (_: Throwable) {\n"
-              "                        bitmap.recycle()\n"
-              "                        runOnUiThread { result.success(null) }\n"
-              "                    }\n"
-              "                }.start()\n"
-              "            } else {\n"
-              "                bitmap.recycle()\n"
-              "                result.success(null)\n"
-              "            }\n"
-              "        }\n"
-              "        try {\n"
-              "            val handler = Handler(Looper.getMainLooper())\n"
-              "            if (surfaceView != null) {\n"
-              "                PixelCopy.request(surfaceView, bitmap, listener, handler)\n"
-              "            } else {\n"
-              "                PixelCopy.request(window, bitmap, listener, handler)\n"
-              "            }\n"
-              "        } catch (_: Throwable) {\n"
-              "            bitmap.recycle()\n"
-              "            result.success(null)\n"
-              "        }\n"
-              "    }\n"
-              "}\n"
-          )
-          mt = mt[:s_idx] + new_methods
-          ma.write_text(mt, encoding="utf-8")
-
-          # 2. Update frame_capture_helper.dart with black-frame guard
-          fch = Path("lib/services/ai_companion/frame_capture_helper.dart")
-          fch_code = (
-              "import 'dart:io' show Platform;\n"
-              "import 'dart:ui' as ui;\n\n"
-              "import 'package:flutter/services.dart';\n\n"
-              "class FrameCaptureHelper {\n"
-              "  FrameCaptureHelper._();\n\n"
-              "  static const _channel = MethodChannel('piliplus/screen_capture');\n\n"
-              "  static Future<Uint8List?> capturePlayerOrScreen(\n"
-              "    Future<ui.Image?> Function()? mpvScreenshot,\n"
-              "  ) async {\n"
-              "    try {\n"
-              "      final img = await mpvScreenshot?.call();\n"
-              "      if (img != null) {\n"
-              "        try {\n"
-              "          if (!(await _isBlackFrame(img))) {\n"
-              "            final bytes = await _encodeResizedPng(img, maxSide: 960);\n"
-              "            if (bytes != null && bytes.isNotEmpty) {\n"
-              "              return bytes;\n"
-              "            }\n"
-              "          }\n"
-              "        } finally {\n"
-              "          img.dispose();\n"
-              "        }\n"
-              "      }\n"
-              "    } catch (_) {}\n\n"
-              "    if (Platform.isAndroid) {\n"
-              "      try {\n"
-              "        final bytes = await _channel.invokeMethod<Uint8List>('captureWindow');\n"
-              "        if (bytes != null && bytes.isNotEmpty) {\n"
-              "          return bytes;\n"
-              "        }\n"
-              "      } catch (_) {}\n"
-              "    }\n"
-              "    return null;\n"
-              "  }\n\n"
-              "  static Future<bool> _isBlackFrame(ui.Image img) async {\n"
-              "    try {\n"
-              "      final recorder = ui.PictureRecorder();\n"
-              "      final canvas = ui.Canvas(recorder);\n"
-              "      canvas.drawImageRect(\n"
-              "        img,\n"
-              "        ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),\n"
-              "        const ui.Rect.fromLTWH(0, 0, 8, 8),\n"
-              "        ui.Paint()..filterQuality = ui.FilterQuality.low,\n"
-              "      );\n"
-              "      final picture = recorder.endRecording();\n"
-              "      final tiny = await picture.toImage(8, 8);\n"
-              "      try {\n"
-              "        final data = await tiny.toByteData(format: ui.ImageByteFormat.rawRgba);\n"
-              "        if (data == null) return false;\n"
-              "        final bytes = data.buffer.asUint8List();\n"
-              "        for (int i = 0; i + 3 < bytes.length; i += 4) {\n"
-              "          if (bytes[i] > 4 || bytes[i + 1] > 4 || bytes[i + 2] > 4) {\n"
-              "            return false;\n"
-              "          }\n"
-              "        }\n"
-              "        return true;\n"
-              "      } finally {\n"
-              "        tiny.dispose();\n"
-              "        picture.dispose();\n"
-              "      }\n"
-              "    } catch (_) {\n"
-              "      return false;\n"
-              "    }\n"
-              "  }\n\n"
-              "  static Future<Uint8List?> _encodeResizedPng(\n"
-              "    ui.Image img, {\n"
-              "    int maxSide = 960,\n"
-              "  }) async {\n"
-              "    final w = img.width;\n"
-              "    final h = img.height;\n"
-              "    if (w <= maxSide && h <= maxSide) {\n"
-              "      final data = await img.toByteData(format: ui.ImageByteFormat.png);\n"
-              "      return data?.buffer.asUint8List();\n"
-              "    }\n"
-              "    final scale = maxSide / (w > h ? w : h);\n"
-              "    final tw = (w * scale).round().clamp(1, maxSide);\n"
-              "    final th = (h * scale).round().clamp(1, maxSide);\n"
-              "    final recorder = ui.PictureRecorder();\n"
-              "    final canvas = ui.Canvas(recorder);\n"
-              "    canvas.drawImageRect(\n"
-              "      img,\n"
-              "      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),\n"
-              "      ui.Rect.fromLTWH(0, 0, tw.toDouble(), th.toDouble()),\n"
-              "      ui.Paint()..filterQuality = ui.FilterQuality.medium,\n"
+          # 2. Replace _snapToEdge
+          old_snap_start = "  void _snapToEdge(double screenWidth, double velocityX, {double? screenHeight, bool isFullScreen = false}) {"
+          old_snap_end = "    _springCtrl.animateWith(sim);\n  }"
+          s_idx = t.find(old_snap_start)
+          e_idx = t.find(old_snap_end, s_idx)
+          assert s_idx != -1 and e_idx != -1, "snapToEdge block not found"
+          new_snap = (
+              "  void _snapToEdge(double screenWidth, double velocityX) {\n"
+              "    final centerX = _dx + _avatarSize / 2;\n"
+              "    final bool snapLeft = velocityX.abs() > 350\n"
+              "        ? velocityX < 0\n"
+              "        : centerX < screenWidth / 2;\n"
+              "    _snappedLeft = snapLeft;\n"
+              "    final targetX = snapLeft ? 0.0 : (screenWidth - _avatarSize).clamp(0.0, 3000.0);\n\n"
+              "    final sim = SpringSimulation(\n"
+              "      const SpringDescription(mass: 1.0, stiffness: 260.0, damping: 20.0),\n"
+              "      _dx,\n"
+              "      targetX,\n"
+              "      velocityX / 1000.0,\n"
               "    );\n"
-              "    final picture = recorder.endRecording();\n"
-              "    final resized = await picture.toImage(tw, th);\n"
-              "    try {\n"
-              "      final data = await resized.toByteData(format: ui.ImageByteFormat.png);\n"
-              "      return data?.buffer.asUint8List();\n"
-              "    } finally {\n"
-              "      resized.dispose();\n"
-              "      picture.dispose();\n"
-              "    }\n"
-              "  }\n"
-              "}\n"
+              "    _springAnim = _springCtrl;\n"
+              "    _springCtrl.animateWith(sim);\n"
+              "  }"
           )
-          fch.write_text(fch_code, encoding="utf-8")
+          t = t[:s_idx] + new_snap + t[e_idx + len(old_snap_end):]
+
+          # 3. Replace fullscreen/portrait transition & renderX/renderY block
+          old_trans_start = "          if (isFullScreenPlayer != _wasFullScreen) {"
+          old_trans_end = "          final avatarOpacity = shouldPeek"
+          ts_idx = t.find(old_trans_start)
+          te_idx = t.find(old_trans_end, ts_idx)
+          assert ts_idx != -1 and te_idx != -1, "transition block not found"
+          new_trans = (
+              "          if (isFullScreenPlayer != _wasFullScreen) {\n"
+              "            final enteringFs = isFullScreenPlayer;\n"
+              "            _wasFullScreen = enteringFs;\n"
+              "            if (enteringFs) {\n"
+              "              _portraitDy = _dy;\n"
+              "              _portraitSnappedLeft = _snappedLeft;\n"
+              "            }\n"
+              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
+              "              if (!mounted) return;\n"
+              "              _springCtrl.stop();\n"
+              "              final curSize = MediaQuery.sizeOf(context);\n"
+              "              final curPad = MediaQuery.viewPaddingOf(context);\n"
+              "              if (enteringFs) {\n"
+              "                final fsW = curSize.width > curSize.height ? curSize.width : curSize.height;\n"
+              "                final fsH = curSize.width > curSize.height ? curSize.height : curSize.width;\n"
+              "                final fsMinY = fsH * 0.14;\n"
+              "                final fsMaxY = (fsH * 0.78 - _avatarSize).clamp(fsMinY, (fsH - curPad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));\n"
+              "                _snappedLeft = _portraitSnappedLeft;\n"
+              "                setState(() {\n"
+              "                  _dx = _snappedLeft ? 0.0 : (fsW - _avatarSize).clamp(0.0, 3000.0);\n"
+              "                  _dy = _dy.clamp(fsMinY, fsMaxY);\n"
+              "                });\n"
+              "              } else {\n"
+              "                ctrl._peekReturnTimer?.cancel();\n"
+              "                ctrl.peekExpandedInFullscreen.value = false;\n"
+              "                if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;\n"
+              "                final pW = curSize.width < curSize.height ? curSize.width : curSize.height;\n"
+              "                final pH = curSize.width < curSize.height ? curSize.height : curSize.width;\n"
+              "                final pTargetX = _portraitSnappedLeft ? 0.0 : (pW - _avatarSize).clamp(0.0, 3000.0);\n"
+              "                final pMinY = curPad.top + 12.0;\n"
+              "                final pMaxY = (pH - curPad.bottom - _avatarSize - 8.0).clamp(pMinY, 3000.0);\n"
+              "                setState(() {\n"
+              "                  _dx = pTargetX;\n"
+              "                  _dy = _portraitDy.clamp(pMinY, pMaxY);\n"
+              "                  _snappedLeft = _portraitSnappedLeft;\n"
+              "                });\n"
+              "              }\n"
+              "            });\n"
+              "          }\n\n"
+              "          final shouldPeek = !isExpanded &&\n"
+              "              !isDragging &&\n"
+              "              quickText == null &&\n"
+              "              !ctrl.peekExpandedInFullscreen.value &&\n"
+              "              ctrl.mood.value == PetMood.idle;\n\n"
+              "          final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);\n"
+              "          double renderX = _dx.clamp(4.0, maxVisibleX);\n"
+              "          if (!isExpanded && !isDragging && !_springCtrl.isAnimating) {\n"
+              "            _snappedLeft = (_dx + _avatarSize / 2) < size.width / 2;\n"
+              "            renderX = _snappedLeft ? 4.0 : maxVisibleX;\n"
+              "          }\n\n"
+              "          final minY = isFullScreenPlayer ? (size.height * 0.14) : (pad.top + 12.0);\n"
+              "          final maxY = isFullScreenPlayer\n"
+              "              ? (size.height * 0.78 - _avatarSize).clamp(minY, (size.height - pad.bottom - _avatarSize - 8.0).clamp(minY, 3000.0))\n"
+              "              : (size.height - pad.bottom - _avatarSize - 8.0).clamp(minY, 3000.0);\n\n"
+              "          final double renderY = _dy.clamp(minY, maxY);\n"
+              "          if (shouldPeek && !isDragging && !_springCtrl.isAnimating) {\n"
+              "            renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize).clamp(0.0, 3000.0);\n"
+              "          }\n\n"
+          )
+          t = t[:ts_idx] + new_trans + t[te_idx:]
+
+          # 4. Update GestureDetector drag & PetAvatarWidget
+          t = t.replace(
+              "_dy = (_dy + d.delta.dy).clamp(minY, isFullScreenPlayer ? dragMaxY : maxY);",
+              "_dy = (_dy + d.delta.dy).clamp(minY, maxY);",
+              1,
+          )
+          t = t.replace(
+              "_snapToEdge(size.width, d.velocity.pixelsPerSecond.dx, screenHeight: size.height, isFullScreen: isFullScreenPlayer);",
+              "_snapToEdge(size.width, d.velocity.pixelsPerSecond.dx);",
+              1,
+          )
+          t = t.replace(
+              "PetAvatarWidget(mood: shouldPeek ? (effectiveSnappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && !effectiveSnappedBottom && _snappedLeft)",
+              "PetAvatarWidget(mood: shouldPeek ? PetMood.peek : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && _snappedLeft)",
+              1,
+          )
+
+          p.write_text(t, encoding="utf-8")
           print("PATCHED OK")
           PYEOF
       - uses: subosito/flutter-action@v2
@@ -242,14 +152,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/services/ai_companion/frame_capture_helper.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/services/ai_companion/ai_floating_overlay.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt lib/services/ai_companion/frame_capture_helper.dart
+          git add lib/services/ai_companion/ai_floating_overlay.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Fix: PixelCopy SurfaceView capture and black-frame guard"
+            git commit -m "Fix: AI pet edge-snapping in fullscreen and portrait"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger APK Build
