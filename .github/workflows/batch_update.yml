@@ -1,4 +1,4 @@
-name: Polish (Apple Settings, History Header Alignment, Live Right Pill)
+name: Fix (AI Vision PixelCopy Fallback & Expose HwDec Mode)
 on:
   workflow_dispatch:
   push:
@@ -15,550 +15,353 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply Apple Polish Refinements
+      - name: Apply AI Vision Frame Capture Fix
         run: |
           python3 - << 'PYEOF'
-          import re
           from pathlib import Path
 
-          # 1. lib/pages/setting/view.dart
-          sp = Path("lib/pages/setting/view.dart")
-          st = sp.read_text(encoding="utf-8")
+          # 1. Android PixelCopy screen capture channel in MainActivity.kt
+          ma = Path("android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt")
+          mt = ma.read_text(encoding="utf-8")
 
-          if "apple_tokens.dart" not in st:
-              st = "import 'package:PiliPlus/common/design/apple_tokens.dart';\n" + st
-
-          old_scaff = (
-              "  @override\n"
-              "  Widget build(BuildContext context) {\n"
-              "    return SimpleScaffold(\n"
-              "      appBar: AppBar(\n"
-              "        title: _isPortrait ? const Text('设置') : Text(_type.title),\n"
-              "      ),"
+          extra_imports = (
+              "import android.graphics.Bitmap\n"
+              "import android.os.Handler\n"
+              "import android.os.Looper\n"
+              "import android.view.PixelCopy\n"
+              "import java.io.ByteArrayOutputStream\n"
           )
-          new_scaff = (
-              "  @override\n"
-              "  Widget build(BuildContext context) {\n"
-              "    final isApple = Pref.appleStyleUi;\n"
-              "    return SimpleScaffold(\n"
-              "      backgroundColor: isApple ? context.appleTokens.canvasBg : null,\n"
-              "      appBar: AppBar(\n"
-              "        backgroundColor: isApple ? context.appleTokens.canvasBg : null,\n"
-              "        scrolledUnderElevation: isApple ? 0 : null,\n"
-              "        title: _isPortrait ? const Text('设置') : Text(_type.title),\n"
-              "      ),"
+          if "android.view.PixelCopy" not in mt:
+              mt = mt.replace("import java.io.File\n", "import java.io.File\n" + extra_imports, 1)
+
+          old_vr = (
+              "        voiceRecorderManager = VoiceRecorderManager(this).also {\n"
+              "            MethodChannel(\n"
+              "                flutterEngine.dartExecutor.binaryMessenger,\n"
+              "                \"piliplus/voice_recorder\",\n"
+              "            ).setMethodCallHandler(it)\n"
+              "        }\n"
           )
-          assert old_scaff in st, "old_scaff not found"
-          st = st.replace(old_scaff, new_scaff, 1)
-
-          old_cond = "    if (Pref.iosStyleUi || Pref.modernCardUi) {"
-          new_cond = "    if (Pref.appleStyleUi || Pref.iosStyleUi || Pref.modernCardUi) {"
-          assert old_cond in st, "old_cond not found"
-          st = st.replace(old_cond, new_cond, 1)
-
-          old_tile = (
-              "      final color = iconColor ?? theme.colorScheme.primary; final isDark = theme.brightness == Brightness.dark; final isModernCard = Pref.modernCardUi && !NeuStyle.enabled;\n"
-              "      final tile = ListTile(\n"
-              "        selected: selected,\n"
-              "        tileColor: selected ? theme.colorScheme.onInverseSurface : null,\n"
-              "        onTap: onTap,\n"
-              "        leading: NeuStyle.enabled ? Container(width: 36, height: 36, decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 6, offset: 2.5), child: Center(child: IconTheme(data: IconThemeData(color: color, size: 19), child: icon))) : isModernCard ? Container(width: 36, height: 36, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, color.withValues(alpha: 0.72)])), child: Center(child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: icon))) : Pref.iosStyleUi ? Container(\n"
-              "          width: 28,\n"
-              "          height: 28,\n"
-              "          decoration: BoxDecoration(\n"
-              "            color: color,\n"
-              "            borderRadius: BorderRadius.circular(7),\n"
-              "          ),\n"
-              "          child: IconTheme(\n"
-              "            data: const IconThemeData(color: Colors.white, size: 17),\n"
-              "            child: icon,\n"
-              "          ),\n"
-              "        ) : icon,\n"
-              "        title: Text(title, style: titleStyle),\n"
-              "        subtitle: subtitle == null ? null : Text(subtitle, style: subTitleStyle),\n"
-              "               trailing: statusPill != null ? Row(mainAxisSize: MainAxisSize.min, children: [Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)), child: Text(statusPill, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: color))), const SizedBox(width: 4), Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55))]) : (NeuStyle.enabled || isModernCard || Pref.iosStyleUi ? Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55)) : null),\n"
-              "      );"
+          pixel_copy_channel = (
+              "        MethodChannel(\n"
+              "            flutterEngine.dartExecutor.binaryMessenger,\n"
+              "            \"piliplus/screen_capture\",\n"
+              "        ).setMethodCallHandler { call, result ->\n"
+              "            if (call.method == \"captureWindow\") {\n"
+              "                captureWindowJpeg(result)\n"
+              "            } else {\n"
+              "                result.notImplemented()\n"
+              "            }\n"
+              "        }\n"
           )
-          new_tile = (
-              "      final color = iconColor ?? theme.colorScheme.primary;\n"
-              "      final isDark = theme.brightness == Brightness.dark;\n"
-              "      final isApple = Pref.appleStyleUi;\n"
-              "      final isModernCard = Pref.modernCardUi && !NeuStyle.enabled && !isApple;\n"
-              "      final tile = ListTile(\n"
-              "        selected: selected,\n"
-              "        tileColor: selected ? theme.colorScheme.onInverseSurface : null,\n"
-              "        onTap: onTap,\n"
-              "        leading: NeuStyle.enabled\n"
-              "            ? Container(width: 36, height: 36, decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 6, offset: 2.5), child: Center(child: IconTheme(data: IconThemeData(color: color, size: 19), child: icon)))\n"
-              "            : isModernCard\n"
-              "                ? Container(width: 36, height: 36, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, color.withValues(alpha: 0.72)])), child: Center(child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: icon)))\n"
-              "                : (isApple || Pref.iosStyleUi)\n"
-              "                    ? Container(\n"
-              "                        width: 28,\n"
-              "                        height: 28,\n"
-              "                        decoration: BoxDecoration(\n"
-              "                          color: color,\n"
-              "                          borderRadius: BorderRadius.circular(7),\n"
-              "                        ),\n"
-              "                        child: IconTheme(\n"
-              "                          data: const IconThemeData(color: Colors.white, size: 17),\n"
-              "                          child: icon,\n"
-              "                        ),\n"
-              "                      )\n"
-              "                    : icon,\n"
-              "        title: Text(title, style: titleStyle),\n"
-              "        subtitle: subtitle == null ? null : Text(subtitle, style: subTitleStyle),\n"
-              "        trailing: statusPill != null\n"
-              "            ? Row(mainAxisSize: MainAxisSize.min, children: [\n"
-              "                Container(\n"
-              "                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),\n"
-              "                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),\n"
-              "                  child: Text(statusPill, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: color)),\n"
-              "                ),\n"
-              "                const SizedBox(width: 4),\n"
-              "                Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55)),\n"
-              "              ])\n"
-              "            : (NeuStyle.enabled || isModernCard || Pref.iosStyleUi || isApple\n"
-              "                ? Icon(Icons.chevron_right_rounded, size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55))\n"
-              "                : null),\n"
-              "      );"
-          )
-          assert old_tile in st, "old_tile not found"
-          st = st.replace(old_tile, new_tile, 1)
+          assert old_vr in mt, "old_vr not found"
+          if "piliplus/screen_capture" not in mt:
+              mt = mt.replace(old_vr, old_vr + pixel_copy_channel, 1)
 
-          old_pill = "                statusPill: Pref.modernCardUi && !NeuStyle.enabled && type == SettingType.styleSetting ? (NeuStyle.enabled ? '新拟态风' : (Pref.modernCardUi ? '现代轻卡片' : '原版 MD3')) : null,"
-          new_pill = "                statusPill: type == SettingType.styleSetting ? (Pref.appleStyleUi ? 'Apple 风格' : (Pref.modernCardUi && !NeuStyle.enabled ? '现代轻卡片' : null)) : null,"
-          assert old_pill in st, "old_pill not found"
-          st = st.replace(old_pill, new_pill, 1)
-
-          old_group = (
-              "    Widget buildGroup(String title, List<Widget> children) { final isDark = theme.brightness == Brightness.dark; final isModernCard = Pref.modernCardUi && !NeuStyle.enabled;\n"
-              "      return Padding(\n"
-              "        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),\n"
-              "        child: Column(\n"
-              "          crossAxisAlignment: CrossAxisAlignment.start,\n"
-              "          children: [\n"
-              "            Padding(\n"
-              "              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),\n"
-              "              child: Text(\n"
-              "                title,\n"
-              "                style: theme.textTheme.labelLarge?.copyWith(\n"
-              "                  color: theme.colorScheme.primary,\n"
-              "                  fontWeight: FontWeight.w600,\n"
-              "                ),\n"
-              "              ),\n"
-              "            ),\n"
-              "           NeuStyle.enabled ? Column(children: children) :  Container(\n"
-              "              decoration:  BoxDecoration(\n"
-              "                color: isModernCard ? (isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white) : (theme.cardTheme.color ?? theme.colorScheme.surface),\n"
-              "                borderRadius: BorderRadius.circular(isModernCard ? 16 : 14),\n"
-              "                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04), blurRadius: 10, offset: const Offset(0, 2))],\n"
-              "              ),\n"
-              "              clipBehavior: Clip.antiAlias,\n"
-              "              child: Column(children: children),\n"
-              "            ),\n"
-              "          ],\n"
-              "        ),\n"
-              "      );\n"
-              "    }\n"
-              " return ListView(\n"
-              "      padding: EdgeInsets.only(bottom: padding.bottom + 100),\n"
-              "      children: [\n"
-              "        Padding(\n"
-              "          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),\n"
-              "          child:NeuStyle.enabled ? _buildSearchItem(theme) :  Container(\n"
-              "            decoration: BoxDecoration(\n"
-              "              color: theme.colorScheme.surface,\n"
-              "              borderRadius: BorderRadius.circular(24),\n"
-              "              border: Border.all(\n"
-              "                color: theme.colorScheme.outline.withValues(alpha: 0.12),\n"
-              "                width: 0.7,\n"
-              "              ),\n"
-              "            ),\n"
-              "            clipBehavior: Clip.antiAlias,\n"
-              "            child: _buildSearchItem(theme),\n"
-              "          ),\n"
-              "        ),"
-          )
-          new_group = (
-              "    final isApple = Pref.appleStyleUi;\n"
-              "    final tokens = isApple ? context.appleTokens : null;\n\n"
-              "    Widget buildGroup(String title, List<Widget> children) {\n"
-              "      final isDark = theme.brightness == Brightness.dark;\n"
-              "      final isModernCard = Pref.modernCardUi && !NeuStyle.enabled && !isApple;\n"
-              "      final groupedChildren = isApple\n"
-              "          ? [\n"
-              "              for (var i = 0; i < children.length; i++) ...[\n"
-              "                if (i > 0 && children[i] is! Obx)\n"
-              "                  Divider(height: 0.5, thickness: 0.5, indent: 58, color: tokens!.hairlineBorder),\n"
-              "                children[i],\n"
-              "              ],\n"
-              "            ]\n"
-              "          : children;\n"
-              "      return Padding(\n"
-              "        padding: EdgeInsets.fromLTRB(14, 0, 14, isApple ? 16 : 14),\n"
-              "        child: Column(\n"
-              "          crossAxisAlignment: CrossAxisAlignment.start,\n"
-              "          children: [\n"
-              "            Padding(\n"
-              "              padding: EdgeInsets.fromLTRB(isApple ? 12 : 4, 0, 4, isApple ? 6 : 8),\n"
-              "              child: Text(\n"
-              "                title,\n"
-              "                style: isApple\n"
-              "                    ? TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurfaceVariant)\n"
-              "                    : theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w600),\n"
-              "              ),\n"
-              "            ),\n"
-              "            NeuStyle.enabled\n"
-              "                ? Column(children: children)\n"
-              "                : Container(\n"
-              "                    decoration: isApple\n"
-              "                        ? BoxDecoration(\n"
-              "                            color: tokens!.cardBg,\n"
-              "                            borderRadius: BorderRadius.circular(14),\n"
-              "                            border: Border.all(color: tokens.hairlineBorder, width: 0.5),\n"
-              "                          )\n"
-              "                        : BoxDecoration(\n"
-              "                            color: isModernCard ? (isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white) : (theme.cardTheme.color ?? theme.colorScheme.surface),\n"
-              "                            borderRadius: BorderRadius.circular(isModernCard ? 16 : 14),\n"
-              "                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04), blurRadius: 10, offset: const Offset(0, 2))],\n"
-              "                          ),\n"
-              "                    clipBehavior: Clip.antiAlias,\n"
-              "                    child: Column(children: groupedChildren),\n"
-              "                  ),\n"
-              "          ],\n"
-              "        ),\n"
-              "      );\n"
-              "    }\n\n"
-              "    return ListView(\n"
-              "      padding: EdgeInsets.only(bottom: padding.bottom + 100),\n"
-              "      children: [\n"
-              "        Padding(\n"
-              "          padding: EdgeInsets.fromLTRB(14, isApple ? 4 : 8, 14, 14),\n"
-              "          child: isApple\n"
-              "              ? Material(\n"
-              "                  color: tokens!.groupedTrackBg,\n"
-              "                  borderRadius: BorderRadius.circular(12),\n"
-              "                  clipBehavior: Clip.antiAlias,\n"
-              "                  child: InkWell(\n"
-              "                    onTap: () => Get.toNamed('/settingsSearch'),\n"
-              "                    child: SizedBox(\n"
-              "                      height: 36,\n"
-              "                      child: Row(\n"
-              "                        mainAxisAlignment: MainAxisAlignment.center,\n"
-              "                        children: [\n"
-              "                          Icon(Icons.search_rounded, size: 17, color: theme.colorScheme.onSurfaceVariant),\n"
-              "                          const SizedBox(width: 5),\n"
-              "                          Text('搜索', style: TextStyle(fontSize: 14, color: theme.colorScheme.onSurfaceVariant)),\n"
-              "                        ],\n"
-              "                      ),\n"
-              "                    ),\n"
-              "                  ),\n"
-              "                )\n"
-              "              : NeuStyle.enabled\n"
-              "                  ? _buildSearchItem(theme)\n"
-              "                  : Container(\n"
-              "                      decoration: BoxDecoration(\n"
-              "                        color: theme.colorScheme.surface,\n"
-              "                        borderRadius: BorderRadius.circular(24),\n"
-              "                        border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.12), width: 0.7),\n"
-              "                      ),\n"
-              "                      clipBehavior: Clip.antiAlias,\n"
-              "                      child: _buildSearchItem(theme),\n"
-              "                    ),\n"
-              "        ),"
-          )
-          assert old_group in st, "old_group not found"
-          st = st.replace(old_group, new_group, 1)
-
-          old_logout = (
-              "          Obx(\n"
-              "            () => _noAccount.value\n"
-              "                ? const SizedBox.shrink()\n"
-              "                : buildTile(\n"
-              "                    icon: const Icon(Icons.logout_outlined),\n"
-              "                    iconColor: theme.colorScheme.error,\n"
-              "                    title: '退出登录',\n"
-              "                    onTap: () => _logoutDialog(context),\n"
-              "                  ),\n"
-              "          ),"
-          )
-          new_logout = (
-              "          Obx(\n"
-              "            () => _noAccount.value\n"
-              "                ? const SizedBox.shrink()\n"
-              "                : Column(\n"
-              "                    mainAxisSize: MainAxisSize.min,\n"
-              "                    children: [\n"
-              "                      if (isApple)\n"
-              "                        Divider(height: 0.5, thickness: 0.5, indent: 58, color: tokens!.hairlineBorder),\n"
-              "                      buildTile(\n"
-              "                        icon: const Icon(Icons.logout_outlined),\n"
-              "                        iconColor: theme.colorScheme.error,\n"
-              "                        title: '退出登录',\n"
-              "                        onTap: () => _logoutDialog(context),\n"
-              "                      ),\n"
-              "                    ],\n"
-              "                  ),\n"
-              "          ),"
-          )
-          assert old_logout in st, "old_logout not found"
-          st = st.replace(old_logout, new_logout, 1)
-
-          old_ai = "          buildTile(icon: const Icon(Icons.auto_awesome_outlined), iconColor: const Color(0xFF00B894), title: 'AI 助手与搭子', subtitle: 'OpenAI 兼容 / Gemini、人设与 Token 统计', onTap: () => Get.toNamed('/aiSetting')),"
-          new_ai = "          buildTile(icon: const Icon(Icons.auto_awesome_outlined), iconColor: isApple ? const Color(0xFF5856D6) : const Color(0xFF00B894), title: 'AI 助手与搭子', subtitle: 'OpenAI 兼容 / Gemini、人设与 Token 统计', onTap: () => Get.toNamed('/aiSetting')),"
-          assert old_ai in st, "old_ai not found"
-          st = st.replace(old_ai, new_ai, 1)
-          sp.write_text(st, encoding="utf-8")
-
-          # 2. lib/pages/history/view.dart
-          hp = Path("lib/pages/history/view.dart")
-          ht = hp.read_text(encoding="utf-8")
-
-          old_hscaff = "          child: SimpleScaffold(\n            appBar: MultiSelectAppBarWidget("
-          new_hscaff = "          child: SimpleScaffold(\n            backgroundColor: isApple ? context.appleTokens.canvasBg : null,\n            appBar: MultiSelectAppBarWidget("
-          assert old_hscaff in ht, "old_hscaff not found"
-          ht = ht.replace(old_hscaff, new_hscaff, 1)
-
-          old_htab_start = "                    Padding(\n                      padding: isApple || isNeu || isModern\n                          ? const .symmetric(horizontal: 14, vertical: 4)\n                          : EdgeInsets.zero,"
-          old_htab_end = "                      ),),\n                      \n                    ),"
-          s_idx = ht.index(old_htab_start)
-          e_idx = ht.index(old_htab_end, s_idx) + len(old_htab_end)
-          new_htab = (
-              "                    if (isApple)\n"
-              "                      Padding(\n"
-              "                        padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),\n"
-              "                        child: Align(\n"
-              "                          alignment: Alignment.centerLeft,\n"
-              "                          child: Container(\n"
-              "                            height: 36,\n"
-              "                            padding: const EdgeInsets.all(2.5),\n"
-              "                            decoration: BoxDecoration(\n"
-              "                              color: context.appleTokens.groupedTrackBg,\n"
-              "                              borderRadius: BorderRadius.circular(18),\n"
-              "                              border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),\n"
-              "                            ),\n"
-              "                            child: TabBar(\n"
-              "                              controller: _historyController.tabController,\n"
-              "                              isScrollable: true,\n"
-              "                              tabAlignment: TabAlignment.start,\n"
-              "                              dividerHeight: 0,\n"
-              "                              dividerColor: Colors.transparent,\n"
-              "                              indicatorSize: TabBarIndicatorSize.tab,\n"
-              "                              indicatorWeight: 0,\n"
-              "                              indicator: BoxDecoration(\n"
-              "                                color: context.appleTokens.elevatedBg,\n"
-              "                                borderRadius: BorderRadius.circular(15),\n"
-              "                                border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.5),\n"
-              "                              ),\n"
-              "                              labelColor: context.appleTokens.accent,\n"
-              "                              unselectedLabelColor: colorScheme.onSurfaceVariant,\n"
-              "                              labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),\n"
-              "                              unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),\n"
-              "                              onTap: (index) {\n"
-              "                                if (!(_historyController.tabController?.indexIsChanging ?? false)) {\n"
-              "                                  currCtr().scrollController.animToTop();\n"
-              "                                } else if (enableMultiSelect) {\n"
-              "                                  currCtr(_historyController.tabController!.previousIndex).handleSelect();\n"
+          pixel_copy_fn = (
+              "\n"
+              "    private fun captureWindowJpeg(result: MethodChannel.Result) {\n"
+              "        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {\n"
+              "            result.success(null)\n"
+              "            return\n"
+              "        }\n"
+              "        val view = window?.decorView ?: run {\n"
+              "            result.success(null)\n"
+              "            return\n"
+              "        }\n"
+              "        val w = view.width\n"
+              "        val h = view.height\n"
+              "        if (w <= 0 || h <= 0) {\n"
+              "            result.success(null)\n"
+              "            return\n"
+              "        }\n"
+              "        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)\n"
+              "        try {\n"
+              "            PixelCopy.request(\n"
+              "                window,\n"
+              "                bitmap,\n"
+              "                { copyResult ->\n"
+              "                    if (copyResult == PixelCopy.SUCCESS) {\n"
+              "                        Thread {\n"
+              "                            try {\n"
+              "                                val maxSide = 960\n"
+              "                                val scaled = if (w > maxSide || h > maxSide) {\n"
+              "                                    val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()\n"
+              "                                    val tw = maxOf(1, (w * ratio).toInt())\n"
+              "                                    val th = maxOf(1, (h * ratio).toInt())\n"
+              "                                    Bitmap.createScaledBitmap(bitmap, tw, th, true)\n"
+              "                                } else {\n"
+              "                                    bitmap\n"
               "                                }\n"
-              "                              },\n"
-              "                              tabs: [\n"
-              "                                const Tab(text: '全部'),\n"
-              "                                ...tabs.map((item) => Tab(text: item.name)),\n"
-              "                              ],\n"
-              "                            ),\n"
-              "                          ),\n"
-              "                        ),\n"
-              "                      )\n"
-              "                    else\n"
-              "                      Padding(\n"
-              "                        padding: isNeu || isModern ? const .symmetric(horizontal: 14, vertical: 4) : EdgeInsets.zero,\n"
-              "                        child: DecoratedBox(\n"
-              "                          decoration: isNeu ? NeuStyle.inset(isDark: Theme.of(context).brightness == Brightness.dark, radius: 12) : const BoxDecoration(),\n"
-              "                          child: TabBar(\n"
-              "                            controller: _historyController.tabController,\n"
-              "                            dividerHeight: 0,\n"
-              "                            indicatorSize: isNeu || isModern ? TabBarIndicatorSize.tab : TabBarIndicatorSize.label,\n"
-              "                            indicatorWeight: isNeu || isModern ? 0 : 3,\n"
-              "                            indicatorPadding: isNeu ? const .all(4) : isModern ? const .symmetric(vertical: 4) : EdgeInsets.zero,\n"
-              "                            indicator: isNeu ? NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 9, blur: 6, offset: 2) : isModern ? BoxDecoration(color: colorScheme.primary, borderRadius: .circular(18)) : null,\n"
-              "                            indicatorColor: colorScheme.primary,\n"
-              "                            labelColor: isModern ? colorScheme.onPrimary : colorScheme.primary,\n"
-              "                            unselectedLabelColor: colorScheme.onSurface,\n"
-              "                            labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),\n"
-              "                            unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),\n"
-              "                            onTap: (index) {\n"
-              "                              if (!(_historyController.tabController?.indexIsChanging ?? false)) {\n"
-              "                                currCtr().scrollController.animToTop();\n"
-              "                              } else if (enableMultiSelect) {\n"
-              "                                currCtr(_historyController.tabController!.previousIndex).handleSelect();\n"
-              "                              }\n"
-              "                            },\n"
-              "                            tabs: [\n"
-              "                              const Tab(height: 38, text: '全部'),\n"
-              "                              ...tabs.map((item) => Tab(height: 38, text: item.name)),\n"
-              "                            ],\n"
-              "                          ),\n"
-              "                        ),\n"
-              "                      ),"
-          )
-          ht = ht[:s_idx] + new_htab + ht[e_idx:]
-
-          old_mbtn = "      final menuBtn = PopupMenuButton(\n      itemBuilder: (_) => ["
-          new_mbtn = "      final menuBtn = PopupMenuButton(\n      padding: isApple ? EdgeInsets.zero : const EdgeInsets.all(8),\n      icon: isApple ? Icon(Icons.more_horiz_rounded, size: 20, color: colorScheme.onSurface) : null,\n      itemBuilder: (_) => ["
-          assert old_mbtn in ht, "old_mbtn not found"
-          ht = ht.replace(old_mbtn, new_mbtn, 1)
-
-          old_ab_start = "    if (isApple || isNeu || isModern) {\n      return AppBar("
-          old_ab_end = "          const SizedBox(width: 6),\n        ],\n      );\n    }"
-          a_s = ht.index(old_ab_start)
-          a_e = ht.index(old_ab_end, a_s) + len(old_ab_end)
-          new_ab = (
-              "    if (isApple || isNeu || isModern) {\n"
-              "      final tokens = isApple ? context.appleTokens : null;\n"
-              "      return AppBar(\n"
-              "        primary: !widget.isTab,\n"
-              "        automaticallyImplyLeading: !widget.isTab,\n"
-              "        backgroundColor: isApple ? tokens!.canvasBg : null,\n"
-              "        scrolledUnderElevation: isApple ? 0 : null,\n"
-              "        toolbarHeight: 50,\n"
-              "        titleSpacing: widget.isTab ? 18 : 0,\n"
-              "        title: Padding(\n"
-              "          padding: EdgeInsets.only(top: isApple ? 8 : 4),\n"
-              "          child: Text(\n"
-              "            '历史',\n"
-              "            style: TextStyle(\n"
-              "              fontSize: 26,\n"
-              "              fontWeight: FontWeight.w800,\n"
-              "              letterSpacing: -0.5,\n"
-              "              height: 1.1,\n"
-              "              color: colorScheme.onSurface,\n"
-              "            ),\n"
-              "          ),\n"
-              "        ),\n"
-              "        actions: [\n"
-              "          Padding(\n"
-              "            padding: EdgeInsets.only(top: isApple ? 8 : 0),\n"
-              "            child: Container(\n"
-              "              width: 38,\n"
-              "              height: 38,\n"
-              "              decoration: BoxDecoration(\n"
-              "                color: isApple ? tokens!.cardBg : colorScheme.surface,\n"
-              "                shape: BoxShape.circle,\n"
-              "                border: Border.all(\n"
-              "                  color: isApple ? tokens!.hairlineBorder : colorScheme.outline.withValues(alpha: 0.16),\n"
-              "                  width: isApple ? 0.6 : 0.8,\n"
-              "                ),\n"
-              "              ),\n"
-              "              child: IconButton(\n"
-              "                padding: EdgeInsets.zero,\n"
-              "                tooltip: '搜索',\n"
-              "                onPressed: () => Get.toNamed('/historySearch'),\n"
-              "                icon: Icon(isApple ? Icons.search_rounded : Icons.search, size: 20, color: colorScheme.onSurface),\n"
-              "              ),\n"
-              "            ),\n"
-              "          ),\n"
-              "          SizedBox(width: isApple ? 8 : 6),\n"
-              "          if (isApple)\n"
-              "            Padding(\n"
-              "              padding: const EdgeInsets.only(top: 8),\n"
-              "              child: Container(\n"
-              "                width: 38,\n"
-              "                height: 38,\n"
-              "                decoration: BoxDecoration(\n"
-              "                  color: tokens!.cardBg,\n"
-              "                  shape: BoxShape.circle,\n"
-              "                  border: Border.all(color: tokens.hairlineBorder, width: 0.6),\n"
-              "                ),\n"
-              "                child: menuBtn,\n"
-              "              ),\n"
+              "                                val out = ByteArrayOutputStream()\n"
+              "                                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)\n"
+              "                                if (scaled !== bitmap) scaled.recycle()\n"
+              "                                bitmap.recycle()\n"
+              "                                val bytes = out.toByteArray()\n"
+              "                                runOnUiThread { result.success(bytes) }\n"
+              "                            } catch (_: Throwable) {\n"
+              "                                bitmap.recycle()\n"
+              "                                runOnUiThread { result.success(null) }\n"
+              "                            }\n"
+              "                        }.start()\n"
+              "                    } else {\n"
+              "                        bitmap.recycle()\n"
+              "                        result.success(null)\n"
+              "                    }\n"
+              "                },\n"
+              "                Handler(Looper.getMainLooper()),\n"
               "            )\n"
-              "          else\n"
-              "            menuBtn,\n"
-              "          SizedBox(width: isApple ? 14 : 6),\n"
-              "        ],\n"
-              "      );\n"
-              "    }"
+              "        } catch (_: Throwable) {\n"
+              "            bitmap.recycle()\n"
+              "            result.success(null)\n"
+              "        }\n"
+              "    }\n"
           )
-          ht = ht[:a_s] + new_ab + ht[a_e:]
+          if "private fun captureWindowJpeg" not in mt:
+              idx = mt.rfind("}")
+              mt = mt[:idx] + pixel_copy_fn + "}\n"
+          ma.write_text(mt, encoding="utf-8")
 
-          ht = ht.replace("      padding: const EdgeInsets.only(bottom: 12),", "      padding: EdgeInsets.only(bottom: Pref.appleStyleUi ? 4 : 12),", 1)
-          ht = ht.replace("          SizedBox(\n            height: 146,", "          SizedBox(\n            height: Pref.appleStyleUi ? 138 : 146,", 1)
-          ht = ht.replace("            padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),", "            padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),", 1)
-          ht = ht.replace("          padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),", "          padding: const EdgeInsets.only(bottom: 6),", 1)
-          hp.write_text(ht, encoding="utf-8")
+          # 2. New helper lib/services/ai_companion/frame_capture_helper.dart
+          helper = Path("lib/services/ai_companion/frame_capture_helper.dart")
+          helper.write_text(
+              "import 'dart:io' show Platform;\n"
+              "import 'dart:ui' as ui;\n\n"
+              "import 'package:flutter/services.dart';\n\n"
+              "class FrameCaptureHelper {\n"
+              "  FrameCaptureHelper._();\n\n"
+              "  static const _channel = MethodChannel('piliplus/screen_capture');\n\n"
+              "  static Future<Uint8List?> capturePlayerOrScreen(\n"
+              "    Future<ui.Image?> Function()? mpvScreenshot,\n"
+              "  ) async {\n"
+              "    try {\n"
+              "      final img = await mpvScreenshot?.call();\n"
+              "      if (img != null) {\n"
+              "        try {\n"
+              "          final bytes = await _encodeResizedPng(img, maxSide: 960);\n"
+              "          if (bytes != null && bytes.isNotEmpty) {\n"
+              "            return bytes;\n"
+              "          }\n"
+              "        } finally {\n"
+              "          img.dispose();\n"
+              "        }\n"
+              "      }\n"
+              "    } catch (_) {}\n\n"
+              "    if (Platform.isAndroid) {\n"
+              "      try {\n"
+              "        final bytes = await _channel.invokeMethod<Uint8List>('captureWindow');\n"
+              "        if (bytes != null && bytes.isNotEmpty) {\n"
+              "          return bytes;\n"
+              "        }\n"
+              "      } catch (_) {}\n"
+              "    }\n"
+              "    return null;\n"
+              "  }\n\n"
+              "  static Future<Uint8List?> _encodeResizedPng(\n"
+              "    ui.Image img, {\n"
+              "    int maxSide = 960,\n"
+              "  }) async {\n"
+              "    final w = img.width;\n"
+              "    final h = img.height;\n"
+              "    if (w <= maxSide && h <= maxSide) {\n"
+              "      final data = await img.toByteData(format: ui.ImageByteFormat.png);\n"
+              "      return data?.buffer.asUint8List();\n"
+              "    }\n"
+              "    final scale = maxSide / (w > h ? w : h);\n"
+              "    final tw = (w * scale).round().clamp(1, maxSide);\n"
+              "    final th = (h * scale).round().clamp(1, maxSide);\n"
+              "    final recorder = ui.PictureRecorder();\n"
+              "    final canvas = ui.Canvas(recorder);\n"
+              "    canvas.drawImageRect(\n"
+              "      img,\n"
+              "      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),\n"
+              "      ui.Rect.fromLTWH(0, 0, tw.toDouble(), th.toDouble()),\n"
+              "      ui.Paint()..filterQuality = ui.FilterQuality.medium,\n"
+              "    );\n"
+              "    final picture = recorder.endRecording();\n"
+              "    final resized = await picture.toImage(tw, th);\n"
+              "    try {\n"
+              "      final data = await resized.toByteData(format: ui.ImageByteFormat.png);\n"
+              "      return data?.buffer.asUint8List();\n"
+              "    } finally {\n"
+              "      resized.dispose();\n"
+              "      picture.dispose();\n"
+              "    }\n"
+              "  }\n"
+              "}\n",
+              encoding="utf-8",
+          )
 
-          # 3. lib/pages/live/view.dart
-          lp = Path("lib/pages/live/view.dart")
+          # 3. Wire FrameCaptureHelper in lib/pages/video/view.dart
+          vp = Path("lib/pages/video/view.dart")
+          vt = vp.read_text(encoding="utf-8")
+          if "frame_capture_helper.dart" not in vt:
+              vt = "import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';\n" + vt
+          old_vcap = (
+              "        captureFrame: () async {\n"
+              "          try {\n"
+              "            final img = await videoDetailController.plPlayerController\n"
+              "                .videoPlayerController\n"
+              "                ?.screenshot();\n"
+              "            if (img == null) return null;\n"
+              "            final data = await img.toByteData(format: ui.ImageByteFormat.png);\n"
+              "            img.dispose();\n"
+              "            return data?.buffer.asUint8List();\n"
+              "          } catch (_) {\n"
+              "            return null;\n"
+              "          }\n"
+              "        },"
+          )
+          new_vcap = (
+              "        captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(\n"
+              "          () async => await videoDetailController.plPlayerController\n"
+              "              .videoPlayerController\n"
+              "              ?.screenshot(),\n"
+              "        ),"
+          )
+          assert old_vcap in vt, "old_vcap not found"
+          vt = vt.replace(old_vcap, new_vcap, 1)
+          vp.write_text(vt, encoding="utf-8")
+
+          # 4. Wire FrameCaptureHelper in lib/pages/live_room/view.dart
+          lp = Path("lib/pages/live_room/view.dart")
           lt = lp.read_text(encoding="utf-8")
-          l_s = lt.index("          const SizedBox(width: 6),\n          iconButton(")
-          l_end_marker = "            onPressed: () => Get.to(const LiveAreaPage()),\n          ),"
-          l_e = lt.index(l_end_marker, l_s) + len(l_end_marker)
-          orig_live_block = lt[l_s:l_e]
-          m_match = re.search(r"onPressed:\s*\(\)\s*=>\s*Get\.toNamed\([\s\S]*?\),\s*\),", orig_live_block)
-          assert m_match, "match callback not found"
-          match_cb = m_match.group(0).replace("onPressed:", "onTap:", 1)
-          new_live_block = (
-              "          const SizedBox(width: 6),\n"
-              "          if (Pref.appleStyleUi)\n"
-              "            Builder(\n"
-              "              builder: (context) {\n"
-              "                final tokens = context.appleTokens;\n"
-              "                Widget segBtn({required String tooltip, required IconData icon, required VoidCallback onTap, bool active = false}) => Tooltip(\n"
-              "                  message: tooltip,\n"
-              "                  child: InkWell(\n"
-              "                    onTap: onTap,\n"
-              "                    borderRadius: BorderRadius.circular(14),\n"
-              "                    child: SizedBox(\n"
-              "                      width: 30,\n"
-              "                      height: 28,\n"
-              "                      child: Icon(icon, size: 16, color: active ? tokens.accent : colorScheme.onSurfaceVariant),\n"
-              "                    ),\n"
-              "                  ),\n"
-              "                );\n"
-              "                return Container(\n"
-              "                  height: 28,\n"
-              "                  decoration: BoxDecoration(\n"
-              "                    color: tokens.cardBg,\n"
-              "                    borderRadius: BorderRadius.circular(14),\n"
-              "                    border: Border.all(color: tokens.hairlineBorder, width: 0.6),\n"
-              "                  ),\n"
-              "                  clipBehavior: Clip.antiAlias,\n"
-              "                  child: Row(\n"
-              "                    mainAxisSize: MainAxisSize.min,\n"
-              "                    children: [\n"
-              "                      segBtn(\n"
-              "                        tooltip: '切换${controller.showFirstFrame ? '封面' : '首帧'}',\n"
-              "                        icon: controller.showFirstFrame ? Icons.video_file_outlined : Icons.photo_outlined,\n"
-              "                        active: controller.showFirstFrame,\n"
-              "                        onTap: () {\n"
-              "                          controller.showFirstFrame = !controller.showFirstFrame;\n"
-              "                          setState(() {});\n"
-              "                        },\n"
-              "                      ),\n"
-              "                      Container(width: 0.5, height: 14, color: tokens.hairlineBorder),\n"
-              "                      segBtn(\n"
-              "                        tooltip: '游戏赛事',\n"
-              "                        icon: Icons.sports_esports_outlined,\n"
-              "                        " + match_cb + "\n"
-              "                      Container(width: 0.5, height: 14, color: tokens.hairlineBorder),\n"
-              "                      segBtn(\n"
-              "                        tooltip: '全部标签',\n"
-              "                        icon: Icons.grid_view_rounded,\n"
-              "                        onTap: () => Get.to(const LiveAreaPage()),\n"
-              "                      ),\n"
-              "                    ],\n"
-              "                  ),\n"
-              "                );\n"
-              "              },\n"
-              "            )\n"
-              "          else ...[\n"
-              + orig_live_block.split("const SizedBox(width: 6),\n", 1)[1]
-              + "\n          ],"
+          if "frame_capture_helper.dart" not in lt:
+              lt = "import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';\n" + lt
+          old_lcap = (
+              "captureFrame: () async {\n"
+              "          try {\n"
+              "            final img = await plPlayerController.videoPlayerController\n"
+              "                ?.screenshot();\n"
+              "            if (img == null) return null;\n"
+              "            final data = await img.toByteData(format: ui.ImageByteFormat.png);\n"
+              "            img.dispose();\n"
+              "            return data?.buffer.asUint8List();\n"
+              "          } catch (_) {\n"
+              "            return null;\n"
+              "          }\n"
+              "        },"
           )
-          lt = lt[:l_s] + new_live_block + lt[l_e:]
+          new_lcap = (
+              "captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(\n"
+              "          () async => await plPlayerController.videoPlayerController\n"
+              "              ?.screenshot(),\n"
+              "        ),"
+          )
+          assert old_lcap in lt, "old_lcap not found"
+          lt = lt.replace(old_lcap, new_lcap, 1)
           lp.write_text(lt, encoding="utf-8")
-          print("ALL 3 FILES PATCHED OK")
+
+          # 5. Auto-detect JPEG vs PNG MIME in ai_client.dart & ai_service.dart
+          ac = Path("lib/services/ai_companion/ai_client.dart")
+          act = ac.read_text(encoding="utf-8")
+          old_ac_mime = (
+              "    final b64 = await compute(_encodeBase64Isolate, imageBytes);\n"
+              "    final messages = <Map<String, dynamic>>[\n"
+              "      {'role': 'system', 'content': systemPrompt},\n"
+              "      {\n"
+              "        'role': 'user',\n"
+              "        'content': [\n"
+              "          {'type': 'text', 'text': prompt},\n"
+              "          {\n"
+              "            'type': 'image_url',\n"
+              "            'image_url': {'url': 'data:image/png;base64,$b64'},\n"
+              "          },\n"
+              "        ],\n"
+              "      },\n"
+              "    ];"
+          )
+          new_ac_mime = (
+              "    final mime = imageBytes.length >= 2 && imageBytes[0] == 0xFF && imageBytes[1] == 0xD8\n"
+              "        ? 'image/jpeg'\n"
+              "        : 'image/png';\n"
+              "    final b64 = await compute(_encodeBase64Isolate, imageBytes);\n"
+              "    final messages = <Map<String, dynamic>>[\n"
+              "      {'role': 'system', 'content': systemPrompt},\n"
+              "      {\n"
+              "        'role': 'user',\n"
+              "        'content': [\n"
+              "          {'type': 'text', 'text': prompt},\n"
+              "          {\n"
+              "            'type': 'image_url',\n"
+              "            'image_url': {'url': 'data:$mime;base64,$b64'},\n"
+              "          },\n"
+              "        ],\n"
+              "      },\n"
+              "    ];"
+          )
+          assert old_ac_mime in act, "old_ac_mime not found"
+          act = act.replace(old_ac_mime, new_ac_mime, 1)
+          ac.write_text(act, encoding="utf-8")
+
+          ais = Path("lib/services/ai/ai_service.dart")
+          aist = ais.read_text(encoding="utf-8")
+          old_ais_mime = (
+              "    if (imageBytes != null) {\n"
+              "      final b64 = base64Encode(imageBytes);\n"
+              "      messages.add({\n"
+              "        'role': 'user',\n"
+              "        'content': [\n"
+              "          {'type': 'text', 'text': currentUserText},\n"
+              "          {\n"
+              "            'type': 'image_url',\n"
+              "            'image_url': {'url': 'data:image/png;base64,$b64'},\n"
+              "          },\n"
+              "        ],\n"
+              "      });"
+          )
+          new_ais_mime = (
+              "    if (imageBytes != null) {\n"
+              "      final mime = imageBytes.length >= 2 && imageBytes[0] == 0xFF && imageBytes[1] == 0xD8\n"
+              "          ? 'image/jpeg'\n"
+              "          : 'image/png';\n"
+              "      final b64 = base64Encode(imageBytes);\n"
+              "      messages.add({\n"
+              "        'role': 'user',\n"
+              "        'content': [\n"
+              "          {'type': 'text', 'text': currentUserText},\n"
+              "          {\n"
+              "            'type': 'image_url',\n"
+              "            'image_url': {'url': 'data:$mime;base64,$b64'},\n"
+              "          },\n"
+              "        ],\n"
+              "      });"
+          )
+          assert old_ais_mime in aist, "old_ais_mime not found"
+          aist = aist.replace(old_ais_mime, new_ais_mime, 1)
+          ais.write_text(aist, encoding="utf-8")
+
+          # 6. Expose 硬解模式 (_showHwDecDialog) in lib/pages/setting/models/video_settings.dart
+          vs = Path("lib/pages/setting/models/video_settings.dart")
+          vst = vs.read_text(encoding="utf-8")
+          old_ha = (
+              "  const SwitchModel(\n"
+              "    title: '开启硬解',\n"
+              "    subtitle: '以较低功耗播放视频，若异常卡死请关闭',\n"
+              "    leading: Icon(Icons.flash_on_outlined),\n"
+              "    setKey: SettingBoxKey.enableHA,\n"
+              "    defaultVal: true,\n"
+              "  ),"
+          )
+          new_ha = (
+              "  const SwitchModel(\n"
+              "    title: '开启硬解',\n"
+              "    subtitle: '以较低功耗播放视频，若异常卡死请关闭',\n"
+              "    leading: Icon(Icons.flash_on_outlined),\n"
+              "    setKey: SettingBoxKey.enableHA,\n"
+              "    defaultVal: true,\n"
+              "  ),\n"
+              "  NormalModel(\n"
+              "    title: '硬解模式',\n"
+              "    leading: const Icon(Icons.memory_outlined),\n"
+              "    getSubtitle: () => '当前：${Pref.hardwareDecoding}（截帧异常可切 mediacodec-copy）',\n"
+              "    onTap: _showHwDecDialog,\n"
+              "  ),"
+          )
+          assert old_ha in vst, "old_ha not found"
+          vst = vst.replace(old_ha, new_ha, 1)
+          vs.write_text(vst, encoding="utf-8")
+          print("ALL 7 FILES PATCHED OK")
           PYEOF
       - uses: subosito/flutter-action@v2
         with:
@@ -572,14 +375,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/pages/setting/view.dart lib/pages/history/view.dart lib/pages/live/view.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/services/ai_companion/frame_capture_helper.dart lib/pages/video/view.dart lib/pages/live_room/view.dart lib/services/ai_companion/ai_client.dart lib/services/ai/ai_service.dart lib/pages/setting/models/video_settings.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/pages/setting/view.dart lib/pages/history/view.dart lib/pages/live/view.dart
+          git add android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt lib/services/ai_companion/frame_capture_helper.dart lib/pages/video/view.dart lib/pages/live_room/view.dart lib/services/ai_companion/ai_client.dart lib/services/ai/ai_service.dart lib/pages/setting/models/video_settings.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Polish: Apple Settings InsetGrouped, History header/height alignment, Live right pill"
+            git commit -m "Fix: AI vision PixelCopy fallback capture, frame resize/JPEG MIME, expose hwdec mode"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger APK Build
