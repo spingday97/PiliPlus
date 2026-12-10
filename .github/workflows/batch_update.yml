@@ -1,4 +1,4 @@
-name: Fix (AI Vision PixelCopy Fallback & Expose HwDec Mode)
+name: Fix (AI Vision SurfaceView PixelCopy & Black Frame Guard)
 on:
   workflow_dispatch:
   push:
@@ -15,353 +15,228 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply AI Vision Frame Capture Fix
+      - name: Apply SurfaceView PixelCopy & Black Frame Guard
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
 
-          # 1. Android PixelCopy screen capture channel in MainActivity.kt
+          # 1. Update MainActivity.kt to capture FlutterSurfaceView via PixelCopy
           ma = Path("android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt")
           mt = ma.read_text(encoding="utf-8")
 
-          extra_imports = (
-              "import android.graphics.Bitmap\n"
-              "import android.os.Handler\n"
-              "import android.os.Looper\n"
-              "import android.view.PixelCopy\n"
-              "import java.io.ByteArrayOutputStream\n"
+          sv_imports = (
+              "import android.view.SurfaceView\n"
+              "import android.view.View\n"
+              "import android.view.ViewGroup\n"
           )
-          if "android.view.PixelCopy" not in mt:
-              mt = mt.replace("import java.io.File\n", "import java.io.File\n" + extra_imports, 1)
+          if "android.view.SurfaceView" not in mt:
+              mt = mt.replace(
+                  "import android.view.PixelCopy\n",
+                  "import android.view.PixelCopy\n" + sv_imports,
+                  1,
+              )
 
-          old_vr = (
-              "        voiceRecorderManager = VoiceRecorderManager(this).also {\n"
-              "            MethodChannel(\n"
-              "                flutterEngine.dartExecutor.binaryMessenger,\n"
-              "                \"piliplus/voice_recorder\",\n"
-              "            ).setMethodCallHandler(it)\n"
-              "        }\n"
-          )
-          pixel_copy_channel = (
-              "        MethodChannel(\n"
-              "            flutterEngine.dartExecutor.binaryMessenger,\n"
-              "            \"piliplus/screen_capture\",\n"
-              "        ).setMethodCallHandler { call, result ->\n"
-              "            if (call.method == \"captureWindow\") {\n"
-              "                captureWindowJpeg(result)\n"
-              "            } else {\n"
-              "                result.notImplemented()\n"
-              "            }\n"
-              "        }\n"
-          )
-          assert old_vr in mt, "old_vr not found"
-          if "piliplus/screen_capture" not in mt:
-              mt = mt.replace(old_vr, old_vr + pixel_copy_channel, 1)
+          start_marker = "    private fun captureWindowJpeg(result: MethodChannel.Result) {"
+          end_marker = "\n}\n"
+          s_idx = mt.find(start_marker)
+          assert s_idx != -1, "captureWindowJpeg not found"
+          e_idx = mt.rfind("}")
+          assert e_idx > s_idx, "closing brace not found"
 
-          pixel_copy_fn = (
-              "\n"
-              "    private fun captureWindowJpeg(result: MethodChannel.Result) {\n"
-              "        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {\n"
-              "            result.success(null)\n"
-              "            return\n"
-              "        }\n"
-              "        val view = window?.decorView ?: run {\n"
-              "            result.success(null)\n"
-              "            return\n"
-              "        }\n"
-              "        val w = view.width\n"
-              "        val h = view.height\n"
-              "        if (w <= 0 || h <= 0) {\n"
-              "            result.success(null)\n"
-              "            return\n"
-              "        }\n"
-              "        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)\n"
-              "        try {\n"
-              "            PixelCopy.request(\n"
-              "                window,\n"
-              "                bitmap,\n"
-              "                { copyResult ->\n"
-              "                    if (copyResult == PixelCopy.SUCCESS) {\n"
-              "                        Thread {\n"
-              "                            try {\n"
-              "                                val maxSide = 960\n"
-              "                                val scaled = if (w > maxSide || h > maxSide) {\n"
-              "                                    val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()\n"
-              "                                    val tw = maxOf(1, (w * ratio).toInt())\n"
-              "                                    val th = maxOf(1, (h * ratio).toInt())\n"
-              "                                    Bitmap.createScaledBitmap(bitmap, tw, th, true)\n"
-              "                                } else {\n"
-              "                                    bitmap\n"
-              "                                }\n"
-              "                                val out = ByteArrayOutputStream()\n"
-              "                                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)\n"
-              "                                if (scaled !== bitmap) scaled.recycle()\n"
-              "                                bitmap.recycle()\n"
-              "                                val bytes = out.toByteArray()\n"
-              "                                runOnUiThread { result.success(bytes) }\n"
-              "                            } catch (_: Throwable) {\n"
-              "                                bitmap.recycle()\n"
-              "                                runOnUiThread { result.success(null) }\n"
-              "                            }\n"
-              "                        }.start()\n"
-              "                    } else {\n"
-              "                        bitmap.recycle()\n"
-              "                        result.success(null)\n"
-              "                    }\n"
-              "                },\n"
-              "                Handler(Looper.getMainLooper()),\n"
-              "            )\n"
-              "        } catch (_: Throwable) {\n"
-              "            bitmap.recycle()\n"
-              "            result.success(null)\n"
-              "        }\n"
-              "    }\n"
-          )
-          if "private fun captureWindowJpeg" not in mt:
-              idx = mt.rfind("}")
-              mt = mt[:idx] + pixel_copy_fn + "}\n"
+          new_methods = '''    private fun findLargestSurfaceView(root: View): SurfaceView? {
+        var best: SurfaceView? = null
+        var bestArea = 0
+        fun walk(v: View) {
+            if (v is SurfaceView && v.visibility == View.VISIBLE && v.width > 0 && v.height > 0) {
+                val surf = v.holder?.surface
+                if (surf != null && surf.isValid) {
+                    val area = v.width * v.height
+                    if (area > bestArea) {
+                        bestArea = area
+                        best = v
+                    }
+                }
+            }
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    walk(v.getChildAt(i))
+                }
+            }
+        }
+        walk(root)
+        return best
+    }
+
+    private fun captureWindowJpeg(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            result.success(null)
+            return
+        }
+        val view = window?.decorView ?: run {
+            result.success(null)
+            return
+        }
+        val surfaceView = findLargestSurfaceView(view)
+        val w = surfaceView?.width?.takeIf { it > 0 } ?: view.width
+        val h = surfaceView?.height?.takeIf { it > 0 } ?: view.height
+        if (w <= 0 || h <= 0) {
+            result.success(null)
+            return
+        }
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val listener = PixelCopy.OnPixelCopyFinishedListener { copyResult ->
+            if (copyResult == PixelCopy.SUCCESS) {
+                Thread {
+                    try {
+                        val maxSide = 960
+                        val scaled = if (w > maxSide || h > maxSide) {
+                            val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()
+                            val tw = maxOf(1, (w * ratio).toInt())
+                            val th = maxOf(1, (h * ratio).toInt())
+                            Bitmap.createScaledBitmap(bitmap, tw, th, true)
+                        } else {
+                            bitmap
+                        }
+                        val out = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                        if (scaled !== bitmap) scaled.recycle()
+                        bitmap.recycle()
+                        val bytes = out.toByteArray()
+                        runOnUiThread { result.success(bytes) }
+                    } catch (_: Throwable) {
+                        bitmap.recycle()
+                        runOnUiThread { result.success(null) }
+                    }
+                }.start()
+            } else {
+                bitmap.recycle()
+                result.success(null)
+            }
+        }
+        try {
+            val handler = Handler(Looper.getMainLooper())
+            if (surfaceView != null) {
+                PixelCopy.request(surfaceView, bitmap, listener, handler)
+            } else {
+                PixelCopy.request(window, bitmap, listener, handler)
+            }
+        } catch (_: Throwable) {
+            bitmap.recycle()
+            result.success(null)
+        }
+    }
+}
+'''
+          mt = mt[:s_idx] + new_methods
           ma.write_text(mt, encoding="utf-8")
 
-          # 2. New helper lib/services/ai_companion/frame_capture_helper.dart
-          helper = Path("lib/services/ai_companion/frame_capture_helper.dart")
-          helper.write_text(
-              "import 'dart:io' show Platform;\n"
-              "import 'dart:ui' as ui;\n\n"
-              "import 'package:flutter/services.dart';\n\n"
-              "class FrameCaptureHelper {\n"
-              "  FrameCaptureHelper._();\n\n"
-              "  static const _channel = MethodChannel('piliplus/screen_capture');\n\n"
-              "  static Future<Uint8List?> capturePlayerOrScreen(\n"
-              "    Future<ui.Image?> Function()? mpvScreenshot,\n"
-              "  ) async {\n"
-              "    try {\n"
-              "      final img = await mpvScreenshot?.call();\n"
-              "      if (img != null) {\n"
-              "        try {\n"
-              "          final bytes = await _encodeResizedPng(img, maxSide: 960);\n"
-              "          if (bytes != null && bytes.isNotEmpty) {\n"
-              "            return bytes;\n"
-              "          }\n"
-              "        } finally {\n"
-              "          img.dispose();\n"
-              "        }\n"
-              "      }\n"
-              "    } catch (_) {}\n\n"
-              "    if (Platform.isAndroid) {\n"
-              "      try {\n"
-              "        final bytes = await _channel.invokeMethod<Uint8List>('captureWindow');\n"
-              "        if (bytes != null && bytes.isNotEmpty) {\n"
-              "          return bytes;\n"
-              "        }\n"
-              "      } catch (_) {}\n"
-              "    }\n"
-              "    return null;\n"
-              "  }\n\n"
-              "  static Future<Uint8List?> _encodeResizedPng(\n"
-              "    ui.Image img, {\n"
-              "    int maxSide = 960,\n"
-              "  }) async {\n"
-              "    final w = img.width;\n"
-              "    final h = img.height;\n"
-              "    if (w <= maxSide && h <= maxSide) {\n"
-              "      final data = await img.toByteData(format: ui.ImageByteFormat.png);\n"
-              "      return data?.buffer.asUint8List();\n"
-              "    }\n"
-              "    final scale = maxSide / (w > h ? w : h);\n"
-              "    final tw = (w * scale).round().clamp(1, maxSide);\n"
-              "    final th = (h * scale).round().clamp(1, maxSide);\n"
-              "    final recorder = ui.PictureRecorder();\n"
-              "    final canvas = ui.Canvas(recorder);\n"
-              "    canvas.drawImageRect(\n"
-              "      img,\n"
-              "      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),\n"
-              "      ui.Rect.fromLTWH(0, 0, tw.toDouble(), th.toDouble()),\n"
-              "      ui.Paint()..filterQuality = ui.FilterQuality.medium,\n"
-              "    );\n"
-              "    final picture = recorder.endRecording();\n"
-              "    final resized = await picture.toImage(tw, th);\n"
-              "    try {\n"
-              "      final data = await resized.toByteData(format: ui.ImageByteFormat.png);\n"
-              "      return data?.buffer.asUint8List();\n"
-              "    } finally {\n"
-              "      resized.dispose();\n"
-              "      picture.dispose();\n"
-              "    }\n"
-              "  }\n"
-              "}\n",
-              encoding="utf-8",
-          )
+          # 2. Update frame_capture_helper.dart with black-frame guard
+          fch = Path("lib/services/ai_companion/frame_capture_helper.dart")
+          fch.write_text('''import 'dart:io' show Platform;
+import 'dart:ui' as ui;
 
-          # 3. Wire FrameCaptureHelper in lib/pages/video/view.dart
-          vp = Path("lib/pages/video/view.dart")
-          vt = vp.read_text(encoding="utf-8")
-          if "frame_capture_helper.dart" not in vt:
-              vt = "import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';\n" + vt
-          old_vcap = (
-              "        captureFrame: () async {\n"
-              "          try {\n"
-              "            final img = await videoDetailController.plPlayerController\n"
-              "                .videoPlayerController\n"
-              "                ?.screenshot();\n"
-              "            if (img == null) return null;\n"
-              "            final data = await img.toByteData(format: ui.ImageByteFormat.png);\n"
-              "            img.dispose();\n"
-              "            return data?.buffer.asUint8List();\n"
-              "          } catch (_) {\n"
-              "            return null;\n"
-              "          }\n"
-              "        },"
-          )
-          new_vcap = (
-              "        captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(\n"
-              "          () async => await videoDetailController.plPlayerController\n"
-              "              .videoPlayerController\n"
-              "              ?.screenshot(),\n"
-              "        ),"
-          )
-          assert old_vcap in vt, "old_vcap not found"
-          vt = vt.replace(old_vcap, new_vcap, 1)
-          vp.write_text(vt, encoding="utf-8")
+import 'package:flutter/services.dart';
 
-          # 4. Wire FrameCaptureHelper in lib/pages/live_room/view.dart
-          lp = Path("lib/pages/live_room/view.dart")
-          lt = lp.read_text(encoding="utf-8")
-          if "frame_capture_helper.dart" not in lt:
-              lt = "import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';\n" + lt
-          old_lcap = (
-              "captureFrame: () async {\n"
-              "          try {\n"
-              "            final img = await plPlayerController.videoPlayerController\n"
-              "                ?.screenshot();\n"
-              "            if (img == null) return null;\n"
-              "            final data = await img.toByteData(format: ui.ImageByteFormat.png);\n"
-              "            img.dispose();\n"
-              "            return data?.buffer.asUint8List();\n"
-              "          } catch (_) {\n"
-              "            return null;\n"
-              "          }\n"
-              "        },"
-          )
-          new_lcap = (
-              "captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(\n"
-              "          () async => await plPlayerController.videoPlayerController\n"
-              "              ?.screenshot(),\n"
-              "        ),"
-          )
-          assert old_lcap in lt, "old_lcap not found"
-          lt = lt.replace(old_lcap, new_lcap, 1)
-          lp.write_text(lt, encoding="utf-8")
+class FrameCaptureHelper {
+  FrameCaptureHelper._();
 
-          # 5. Auto-detect JPEG vs PNG MIME in ai_client.dart & ai_service.dart
-          ac = Path("lib/services/ai_companion/ai_client.dart")
-          act = ac.read_text(encoding="utf-8")
-          old_ac_mime = (
-              "    final b64 = await compute(_encodeBase64Isolate, imageBytes);\n"
-              "    final messages = <Map<String, dynamic>>[\n"
-              "      {'role': 'system', 'content': systemPrompt},\n"
-              "      {\n"
-              "        'role': 'user',\n"
-              "        'content': [\n"
-              "          {'type': 'text', 'text': prompt},\n"
-              "          {\n"
-              "            'type': 'image_url',\n"
-              "            'image_url': {'url': 'data:image/png;base64,$b64'},\n"
-              "          },\n"
-              "        ],\n"
-              "      },\n"
-              "    ];"
-          )
-          new_ac_mime = (
-              "    final mime = imageBytes.length >= 2 && imageBytes[0] == 0xFF && imageBytes[1] == 0xD8\n"
-              "        ? 'image/jpeg'\n"
-              "        : 'image/png';\n"
-              "    final b64 = await compute(_encodeBase64Isolate, imageBytes);\n"
-              "    final messages = <Map<String, dynamic>>[\n"
-              "      {'role': 'system', 'content': systemPrompt},\n"
-              "      {\n"
-              "        'role': 'user',\n"
-              "        'content': [\n"
-              "          {'type': 'text', 'text': prompt},\n"
-              "          {\n"
-              "            'type': 'image_url',\n"
-              "            'image_url': {'url': 'data:$mime;base64,$b64'},\n"
-              "          },\n"
-              "        ],\n"
-              "      },\n"
-              "    ];"
-          )
-          assert old_ac_mime in act, "old_ac_mime not found"
-          act = act.replace(old_ac_mime, new_ac_mime, 1)
-          ac.write_text(act, encoding="utf-8")
+  static const _channel = MethodChannel('piliplus/screen_capture');
 
-          ais = Path("lib/services/ai/ai_service.dart")
-          aist = ais.read_text(encoding="utf-8")
-          old_ais_mime = (
-              "    if (imageBytes != null) {\n"
-              "      final b64 = base64Encode(imageBytes);\n"
-              "      messages.add({\n"
-              "        'role': 'user',\n"
-              "        'content': [\n"
-              "          {'type': 'text', 'text': currentUserText},\n"
-              "          {\n"
-              "            'type': 'image_url',\n"
-              "            'image_url': {'url': 'data:image/png;base64,$b64'},\n"
-              "          },\n"
-              "        ],\n"
-              "      });"
-          )
-          new_ais_mime = (
-              "    if (imageBytes != null) {\n"
-              "      final mime = imageBytes.length >= 2 && imageBytes[0] == 0xFF && imageBytes[1] == 0xD8\n"
-              "          ? 'image/jpeg'\n"
-              "          : 'image/png';\n"
-              "      final b64 = base64Encode(imageBytes);\n"
-              "      messages.add({\n"
-              "        'role': 'user',\n"
-              "        'content': [\n"
-              "          {'type': 'text', 'text': currentUserText},\n"
-              "          {\n"
-              "            'type': 'image_url',\n"
-              "            'image_url': {'url': 'data:$mime;base64,$b64'},\n"
-              "          },\n"
-              "        ],\n"
-              "      });"
-          )
-          assert old_ais_mime in aist, "old_ais_mime not found"
-          aist = aist.replace(old_ais_mime, new_ais_mime, 1)
-          ais.write_text(aist, encoding="utf-8")
+  static Future<Uint8List?> capturePlayerOrScreen(
+    Future<ui.Image?> Function()? mpvScreenshot,
+  ) async {
+    try {
+      final img = await mpvScreenshot?.call();
+      if (img != null) {
+        try {
+          if (!(await _isBlackFrame(img))) {
+            final bytes = await _encodeResizedPng(img, maxSide: 960);
+            if (bytes != null && bytes.isNotEmpty) {
+              return bytes;
+            }
+          }
+        } finally {
+          img.dispose();
+        }
+      }
+    } catch (_) {}
 
-          # 6. Expose 硬解模式 (_showHwDecDialog) in lib/pages/setting/models/video_settings.dart
-          vs = Path("lib/pages/setting/models/video_settings.dart")
-          vst = vs.read_text(encoding="utf-8")
-          old_ha = (
-              "  const SwitchModel(\n"
-              "    title: '开启硬解',\n"
-              "    subtitle: '以较低功耗播放视频，若异常卡死请关闭',\n"
-              "    leading: Icon(Icons.flash_on_outlined),\n"
-              "    setKey: SettingBoxKey.enableHA,\n"
-              "    defaultVal: true,\n"
-              "  ),"
-          )
-          new_ha = (
-              "  const SwitchModel(\n"
-              "    title: '开启硬解',\n"
-              "    subtitle: '以较低功耗播放视频，若异常卡死请关闭',\n"
-              "    leading: Icon(Icons.flash_on_outlined),\n"
-              "    setKey: SettingBoxKey.enableHA,\n"
-              "    defaultVal: true,\n"
-              "  ),\n"
-              "  NormalModel(\n"
-              "    title: '硬解模式',\n"
-              "    leading: const Icon(Icons.memory_outlined),\n"
-              "    getSubtitle: () => '当前：${Pref.hardwareDecoding}（截帧异常可切 mediacodec-copy）',\n"
-              "    onTap: _showHwDecDialog,\n"
-              "  ),"
-          )
-          assert old_ha in vst, "old_ha not found"
-          vst = vst.replace(old_ha, new_ha, 1)
-          vs.write_text(vst, encoding="utf-8")
-          print("ALL 7 FILES PATCHED OK")
+    if (Platform.isAndroid) {
+      try {
+        final bytes = await _channel.invokeMethod<Uint8List>('captureWindow');
+        if (bytes != null && bytes.isNotEmpty) {
+          return bytes;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  static Future<bool> _isBlackFrame(ui.Image img) async {
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawImageRect(
+        img,
+        ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        const ui.Rect.fromLTWH(0, 0, 8, 8),
+        ui.Paint()..filterQuality = ui.FilterQuality.low,
+      );
+      final picture = recorder.endRecording();
+      final tiny = await picture.toImage(8, 8);
+      try {
+        final data = await tiny.toByteData(format: ui.ImageByteFormat.rawRgba);
+        if (data == null) return false;
+        final bytes = data.buffer.asUint8List();
+        for (int i = 0; i + 3 < bytes.length; i += 4) {
+          if (bytes[i] > 4 || bytes[i + 1] > 4 || bytes[i + 2] > 4) {
+            return false;
+          }
+        }
+        return true;
+      } finally {
+        tiny.dispose();
+        picture.dispose();
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<Uint8List?> _encodeResizedPng(
+    ui.Image img, {
+    int maxSide = 960,
+  }) async {
+    final w = img.width;
+    final h = img.height;
+    if (w <= maxSide && h <= maxSide) {
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      return data?.buffer.asUint8List();
+    }
+    final scale = maxSide / (w > h ? w : h);
+    final tw = (w * scale).round().clamp(1, maxSide);
+    final th = (h * scale).round().clamp(1, maxSide);
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawImageRect(
+      img,
+      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      ui.Rect.fromLTWH(0, 0, tw.toDouble(), th.toDouble()),
+      ui.Paint()..filterQuality = ui.FilterQuality.medium,
+    );
+    final picture = recorder.endRecording();
+    final resized = await picture.toImage(tw, th);
+    try {
+      final data = await resized.toByteData(format: ui.ImageByteFormat.png);
+      return data?.buffer.asUint8List();
+    } finally {
+      resized.dispose();
+      picture.dispose();
+    }
+  }
+}
+''', encoding="utf-8")
+          print("PATCHED OK")
           PYEOF
       - uses: subosito/flutter-action@v2
         with:
@@ -375,14 +250,14 @@ jobs:
       - name: Analyze Dart code
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/services/ai_companion/frame_capture_helper.dart lib/pages/video/view.dart lib/pages/live_room/view.dart lib/services/ai_companion/ai_client.dart lib/services/ai/ai_service.dart lib/pages/setting/models/video_settings.dart
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib/services/ai_companion/frame_capture_helper.dart
       - name: Commit and push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt lib/services/ai_companion/frame_capture_helper.dart lib/pages/video/view.dart lib/pages/live_room/view.dart lib/services/ai_companion/ai_client.dart lib/services/ai/ai_service.dart lib/pages/setting/models/video_settings.dart
+          git add android/app/src/main/kotlin/com/example/piliplus/MainActivity.kt lib/services/ai_companion/frame_capture_helper.dart
           if ! git diff --cached --quiet; then
-            git commit -m "Fix: AI vision PixelCopy fallback capture, frame resize/JPEG MIME, expose hwdec mode"
+            git commit -m "Fix: PixelCopy SurfaceView capture and black-frame guard"
             git pull --rebase --autostash && git push
           fi
       - name: Trigger APK Build
