@@ -270,6 +270,16 @@ abstract final class AppleIcons {
     MdiIcons.stickerCircleOutline: CupertinoIcons.smiley,
     MdiIcons.tuneVerticalVariant: CupertinoIcons.slider_horizontal_3,
     MdiIcons.unfoldMoreHorizontal: CupertinoIcons.chevron_up_chevron_down,
+    Icons.close: CupertinoIcons.xmark,
+    Icons.my_location: CupertinoIcons.scope,
+    Icons.notifications_active_outlined: bell,
+    Icons.notifications_off_outlined: CupertinoIcons.bell_slash,
+    Icons.vertical_align_bottom: CupertinoIcons.arrow_down_to_line,
+    Icons.vertical_align_top: CupertinoIcons.arrow_up_to_line,
+    MdiIcons.sortAscending: CupertinoIcons.sort_up,
+    MdiIcons.sortDescending: CupertinoIcons.sort_down,
+    MdiIcons.sortNumericAscending: CupertinoIcons.arrow_up_arrow_down,
+    MdiIcons.sortNumericDescending: CupertinoIcons.arrow_up_arrow_down_circle,
   };
 
   /// Maps Material / Mdi / FontAwesome / Custom icons to Apple SF / Cupertino equivalents

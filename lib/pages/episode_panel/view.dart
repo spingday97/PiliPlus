@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:async' show StreamSubscription;
 
 import 'package:PiliPlus/common/assets.dart';
@@ -724,8 +725,8 @@ class _EpisodePanelState extends State<EpisodePanel>
       iconSize: 22,
       tooltip: isFav ? '取消订阅' : '订阅',
       icon: isFav
-          ? const Icon(Icons.notifications_off_outlined)
-          : const Icon(Icons.notifications_active_outlined),
+          ? Icon(AppleIcons.resolve(Icons.notifications_off_outlined))
+          : Icon(AppleIcons.resolve(Icons.notifications_active_outlined)),
       onPressed: () => _onFavSeason(isFav),
     );
   }
@@ -742,8 +743,8 @@ class _EpisodePanelState extends State<EpisodePanel>
       iconSize: 22,
       tooltip: isReversed ? '正序播放' : '倒序播放',
       icon: isReversed
-          ? const Icon(MdiIcons.sortDescending)
-          : const Icon(MdiIcons.sortAscending),
+          ? Icon(AppleIcons.resolve(MdiIcons.sortDescending))
+          : Icon(AppleIcons.resolve(MdiIcons.sortAscending)),
       onPressed: () => {_popIfNeeded(), widget.onReverse!()},
     );
   });
@@ -756,8 +757,8 @@ class _EpisodePanelState extends State<EpisodePanel>
         iconSize: 22,
         tooltip: reversed ? '顺序' : '倒序',
         icon: reversed
-            ? const Icon(MdiIcons.sortNumericDescending)
-            : const Icon(MdiIcons.sortNumericAscending),
+            ? Icon(AppleIcons.resolve(MdiIcons.sortNumericDescending))
+            : Icon(AppleIcons.resolve(MdiIcons.sortNumericAscending)),
         onPressed: () => setState(() => _setReverse(tabIndex, !reversed)),
       );
     },
@@ -782,19 +783,19 @@ class _EpisodePanelState extends State<EpisodePanel>
         iconButton(
           iconSize: 22,
           tooltip: '跳至顶部',
-          icon: const Icon(Icons.vertical_align_top),
+          icon: Icon(AppleIcons.resolve(Icons.vertical_align_top)),
           onPressed: _jumpToTop,
         ),
         iconButton(
           iconSize: 22,
           tooltip: '跳至底部',
-          icon: const Icon(Icons.vertical_align_bottom),
+          icon: Icon(AppleIcons.resolve(Icons.vertical_align_bottom)),
           onPressed: _jumpToBottom,
         ),
         iconButton(
           iconSize: 22,
           tooltip: '跳至当前',
-          icon: const Icon(Icons.my_location),
+          icon: Icon(AppleIcons.resolve(Icons.my_location)),
           onPressed: _jumpToCurrent,
         ),
         if (_isUgc) _buildDataReverseBtn,
@@ -804,7 +805,7 @@ class _EpisodePanelState extends State<EpisodePanel>
           iconButton(
             iconSize: 22,
             tooltip: '关闭',
-            icon: const Icon(Icons.close),
+            icon: Icon(AppleIcons.resolve(Icons.close)),
             onPressed: Get.back,
           ),
       ],
