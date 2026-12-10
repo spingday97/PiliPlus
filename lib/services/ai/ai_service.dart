@@ -501,6 +501,9 @@ class AiClient {
     ];
 
     if (imageBytes != null) {
+      final mime = imageBytes.length >= 2 && imageBytes[0] == 0xFF && imageBytes[1] == 0xD8
+          ? 'image/jpeg'
+          : 'image/png';
       final b64 = base64Encode(imageBytes);
       messages.add({
         'role': 'user',
@@ -508,7 +511,7 @@ class AiClient {
           {'type': 'text', 'text': currentUserText},
           {
             'type': 'image_url',
-            'image_url': {'url': 'data:image/png;base64,$b64'},
+            'image_url': {'url': 'data:$mime;base64,$b64'},
           },
         ],
       });

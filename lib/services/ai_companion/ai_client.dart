@@ -472,6 +472,9 @@ static Future<AiStructuredReply> visionCompletion({
     _activeVisionCancelToken = cancelToken;
 
     final endpoint = config.resolveVision();
+    final mime = imageBytes.length >= 2 && imageBytes[0] == 0xFF && imageBytes[1] == 0xD8
+        ? 'image/jpeg'
+        : 'image/png';
     final b64 = await compute(_encodeBase64Isolate, imageBytes);
     final messages = <Map<String, dynamic>>[
       {'role': 'system', 'content': systemPrompt},
@@ -481,7 +484,7 @@ static Future<AiStructuredReply> visionCompletion({
           {'type': 'text', 'text': prompt},
           {
             'type': 'image_url',
-            'image_url': {'url': 'data:image/png;base64,$b64'},
+            'image_url': {'url': 'data:$mime;base64,$b64'},
           },
         ],
       },

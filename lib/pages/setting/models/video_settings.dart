@@ -28,6 +28,12 @@ List<SettingsModel> get videoSettings => [
     setKey: SettingBoxKey.enableHA,
     defaultVal: true,
   ),
+  NormalModel(
+    title: '硬解模式',
+    leading: const Icon(Icons.memory_outlined),
+    getSubtitle: () => '当前：${Pref.hardwareDecoding}（截帧异常可切 mediacodec-copy）',
+    onTap: _showHwDecDialog,
+  ),
   if (Platform.isAndroid)
     const SwitchModel(
       title: 'Android 直播使用 Media3 内核',

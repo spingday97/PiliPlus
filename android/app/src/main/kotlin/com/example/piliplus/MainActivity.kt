@@ -15,6 +15,11 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import java.io.ByteArrayOutputStream
 
 class MainActivity : AudioServiceActivity() {
     private var lifecycleChannel: MethodChannel? = null
@@ -120,6 +125,16 @@ result.success(true)
                 "piliplus/voice_recorder",
             ).setMethodCallHandler(it)
         }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "piliplus/screen_capture",
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "captureWindow") {
+                captureWindowJpeg(result)
+            } else {
+                result.notImplemented()
+            }
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -158,5 +173,62 @@ result.success(true)
             voiceRecorderManager?.dispose()
         }
         super.onDestroy()
+    }
+
+    private fun captureWindowJpeg(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            result.success(null)
+            return
+        }
+        val view = window?.decorView ?: run {
+            result.success(null)
+            return
+        }
+        val w = view.width
+        val h = view.height
+        if (w <= 0 || h <= 0) {
+            result.success(null)
+            return
+        }
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        try {
+            PixelCopy.request(
+                window,
+                bitmap,
+                { copyResult ->
+                    if (copyResult == PixelCopy.SUCCESS) {
+                        Thread {
+                            try {
+                                val maxSide = 960
+                                val scaled = if (w > maxSide || h > maxSide) {
+                                    val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()
+                                    val tw = maxOf(1, (w * ratio).toInt())
+                                    val th = maxOf(1, (h * ratio).toInt())
+                                    Bitmap.createScaledBitmap(bitmap, tw, th, true)
+                                } else {
+                                    bitmap
+                                }
+                                val out = ByteArrayOutputStream()
+                                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                                if (scaled !== bitmap) scaled.recycle()
+                                bitmap.recycle()
+                                val bytes = out.toByteArray()
+                                runOnUiThread { result.success(bytes) }
+                            } catch (_: Throwable) {
+                                bitmap.recycle()
+                                runOnUiThread { result.success(null) }
+                            }
+                        }.start()
+                    } else {
+                        bitmap.recycle()
+                        result.success(null)
+                    }
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        } catch (_: Throwable) {
+            bitmap.recycle()
+            result.success(null)
+        }
     }
 }

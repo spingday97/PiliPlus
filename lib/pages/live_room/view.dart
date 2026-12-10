@@ -1,3 +1,4 @@
+import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
@@ -187,18 +188,10 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     return null;
   }
 },
-captureFrame: () async {
-          try {
-            final img = await plPlayerController.videoPlayerController
-                ?.screenshot();
-            if (img == null) return null;
-            final data = await img.toByteData(format: ui.ImageByteFormat.png);
-            img.dispose();
-            return data?.buffer.asUint8List();
-          } catch (_) {
-            return null;
-          }
-        },
+captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(
+          () async => await plPlayerController.videoPlayerController
+              ?.screenshot(),
+        ),
       ),
     );
   }

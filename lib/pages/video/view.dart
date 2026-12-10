@@ -1,3 +1,4 @@
+import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'dart:io' show Platform;
@@ -1586,19 +1587,11 @@ topRepliesProvider: () {
   } catch (_) {}
   return out;
 },
-        captureFrame: () async {
-          try {
-            final img = await videoDetailController.plPlayerController
-                .videoPlayerController
-                ?.screenshot();
-            if (img == null) return null;
-            final data = await img.toByteData(format: ui.ImageByteFormat.png);
-            img.dispose();
-            return data?.buffer.asUint8List();
-          } catch (_) {
-            return null;
-          }
-        },
+        captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(
+          () async => await videoDetailController.plPlayerController
+              .videoPlayerController
+              ?.screenshot(),
+        ),
       ),
     );
   }
