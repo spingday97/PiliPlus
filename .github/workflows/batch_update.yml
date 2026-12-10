@@ -8,67 +8,56 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install fontTools and shapely
-        run: pip install -q fonttools shapely
-      - name: Regenerate centered apple_icons.ttf
+      - name: Patch apple_icons.dart and episode_panel/view.dart
         run: |
           python3 - << 'PYEOF'
-          import base64, zlib
-          b64 = """
-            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
-          """
-          code = zlib.decompress(base64.b64decode("".join(b64.split()))).decode("utf-8")
-          exec(compile(code, "build_apple_icons.py", "exec"), {"__name__": "__main__"})
+          import pathlib
+
+          ai_p = pathlib.Path('lib/common/widgets/apple_icons.dart')
+          ai = ai_p.read_text(encoding='utf-8')
+          anchor = "    MdiIcons.unfoldMoreHorizontal: CupertinoIcons.chevron_up_chevron_down,"
+          assert anchor in ai, "anchor missing"
+          if "Icons.my_location:" not in ai:
+              additions = """    MdiIcons.unfoldMoreHorizontal: CupertinoIcons.chevron_up_chevron_down,
+              Icons.close: CupertinoIcons.xmark,
+              Icons.my_location: CupertinoIcons.scope,
+              Icons.notifications_active_outlined: bell,
+              Icons.notifications_off_outlined: CupertinoIcons.bell_slash,
+              Icons.vertical_align_bottom: CupertinoIcons.arrow_down_to_line,
+              Icons.vertical_align_top: CupertinoIcons.arrow_up_to_line,
+              MdiIcons.sortAscending: CupertinoIcons.sort_up,
+              MdiIcons.sortDescending: CupertinoIcons.sort_down,
+              MdiIcons.sortNumericAscending: CupertinoIcons.arrow_up_arrow_down,
+              MdiIcons.sortNumericDescending: CupertinoIcons.arrow_up_arrow_down_circle,"""
+              ai_p.write_text(ai.replace(anchor, additions, 1), encoding='utf-8')
+
+          ep_p = pathlib.Path('lib/pages/episode_panel/view.dart')
+          ep = ep_p.read_text(encoding='utf-8')
+          imp = "import 'package:PiliPlus/common/widgets/apple_icons.dart';"
+          if imp not in ep:
+              ep = imp + "\n" + ep
+          repls = [
+              ("const Icon(Icons.notifications_off_outlined)", "Icon(AppleIcons.resolve(Icons.notifications_off_outlined))"),
+              ("const Icon(Icons.notifications_active_outlined)", "Icon(AppleIcons.resolve(Icons.notifications_active_outlined))"),
+              ("const Icon(MdiIcons.sortDescending)", "Icon(AppleIcons.resolve(MdiIcons.sortDescending))"),
+              ("const Icon(MdiIcons.sortAscending)", "Icon(AppleIcons.resolve(MdiIcons.sortAscending))"),
+              ("const Icon(MdiIcons.sortNumericDescending)", "Icon(AppleIcons.resolve(MdiIcons.sortNumericDescending))"),
+              ("const Icon(MdiIcons.sortNumericAscending)", "Icon(AppleIcons.resolve(MdiIcons.sortNumericAscending))"),
+              ("const Icon(Icons.vertical_align_top)", "Icon(AppleIcons.resolve(Icons.vertical_align_top))"),
+              ("const Icon(Icons.vertical_align_bottom)", "Icon(AppleIcons.resolve(Icons.vertical_align_bottom))"),
+              ("const Icon(Icons.my_location)", "Icon(AppleIcons.resolve(Icons.my_location))"),
+              ("const Icon(Icons.close)", "Icon(AppleIcons.resolve(Icons.close))"),
+          ]
+          for old, new in repls:
+              assert old in ep, f"missing {old}"
+              ep = ep.replace(old, new)
+          ep_p.write_text(ep, encoding='utf-8')
+          print("Patched apple_icons.dart and episode_panel/view.dart")
           PYEOF
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add assets/fonts/apple_icons.ttf
-          git commit -m "fix(ui): fix hmtx lsb centering for all 38 glyphs in apple_icons.ttf"
+          git add lib/common/widgets/apple_icons.dart lib/pages/episode_panel/view.dart
+          git commit -m "feat(ui): map episode panel header icons to Apple/Cupertino style"
           git push
