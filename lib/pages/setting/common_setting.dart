@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:PiliPlus/utils/neu_style.dart';
@@ -50,9 +51,35 @@ class _CommonSettingState extends State<CommonSetting> {
   @override
   Widget build(BuildContext context) {
     final showAppBar = widget.showAppBar;
+    final isApple = Pref.appleStyleUi;
+    final tokens = isApple ? context.appleTokens : null;
     return SimpleScaffold(
-      appBar: showAppBar ? AppBar(title: Text(widget.settingType.title)) : null,
-      body: Pref.iosStyleUi ? SingleChildScrollView(key: ValueKey(widget.settingType), padding: EdgeInsets.fromLTRB(16 + (showAppBar ? padding.left : 0), 10, 16 + (showAppBar ? padding.right : 0), padding.bottom + 100), child: Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 18, blur: 12, offset: 5), clipBehavior: Clip.antiAlias, child: Column(mainAxisSize: MainAxisSize.min, children: [for (int i = 0; i < settings.length; i++) ...[if (i > 0) const Divider(height: 0.5, thickness: 0.5), settings[i].widget]]))) : ListView.builder(
+      backgroundColor: isApple ? tokens!.canvasBg : null,
+      appBar: showAppBar ? AppBar(
+        backgroundColor: isApple ? tokens!.canvasBg : null,
+        scrolledUnderElevation: isApple ? 0 : null,
+        title: Text(widget.settingType.title),
+      ) : null,
+      body: isApple ? SingleChildScrollView(
+        key: ValueKey(widget.settingType),
+        padding: EdgeInsets.fromLTRB(14 + (showAppBar ? padding.left : 0), 10, 14 + (showAppBar ? padding.right : 0), padding.bottom + 100),
+        child: Container(
+          decoration: BoxDecoration(
+            color: tokens!.cardBg,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int i = 0; i < settings.length; i++) ...[
+                if (i > 0) Divider(height: 0.5, thickness: 0.5, indent: 56, color: tokens.hairlineBorder),
+                settings[i].widget,
+              ],
+            ],
+          ),
+        ),
+      ) : Pref.iosStyleUi ? SingleChildScrollView(key: ValueKey(widget.settingType), padding: EdgeInsets.fromLTRB(16 + (showAppBar ? padding.left : 0), 10, 16 + (showAppBar ? padding.right : 0), padding.bottom + 100), child: Container(decoration: NeuStyle.raised(isDark: Theme.of(context).brightness == Brightness.dark, radius: 18, blur: 12, offset: 5), clipBehavior: Clip.antiAlias, child: Column(mainAxisSize: MainAxisSize.min, children: [for (int i = 0; i < settings.length; i++) ...[if (i > 0) const Divider(height: 0.5, thickness: 0.5), settings[i].widget]]))) : ListView.builder(
         key: ValueKey(widget.settingType),
         padding: EdgeInsets.only(
           top: Pref.modernCardUi ? 8 : 0,

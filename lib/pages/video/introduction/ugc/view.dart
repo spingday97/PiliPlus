@@ -498,7 +498,75 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
         );
       },
     );
-  }  Widget _modernBentoActionGrid(BuildContext context, bool isLoading, UgcIntroController introController, VideoStat? stat) { final colorScheme = Theme.of(context).colorScheme; Widget tile({required IconData icon, required String label, required bool active, required Color bg, required Color fg, required VoidCallback onTap, VoidCallback? onLongPress}) { return Expanded(child: Material(color: active ? fg.withValues(alpha: 0.18) : bg, borderRadius: BorderRadius.circular(21), child: InkWell(borderRadius: BorderRadius.circular(21), onTap: onTap, onLongPress: onLongPress, child: SizedBox(height: 42, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 18, color: fg), const SizedBox(width: 4), Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: fg)))]))))); } return Row(children: [Obx(() { final liked = introController.hasLike.value; return tile(icon: liked ? Icons.thumb_up : Icons.thumb_up_outlined, label: !isLoading && stat != null ? NumUtils.numFormat(stat.like) : '点赞', active: liked, bg: colorScheme.primaryContainer.withValues(alpha: 0.45), fg: colorScheme.primary, onTap: () => introController.handleAction(introController.actionLikeVideo)); }), const SizedBox(width: 8), Obx(() { final coined = introController.hasCoin; return tile(icon: coined ? Icons.monetization_on : Icons.monetization_on_outlined, label: !isLoading && stat != null ? NumUtils.numFormat(stat.coin) : '投币', active: coined, bg: colorScheme.secondaryContainer.withValues(alpha: 0.55), fg: colorScheme.secondary, onTap: introController.actionCoinVideo); }), const SizedBox(width: 8), Obx(() { final faved = introController.hasFav.value; return tile(icon: faved ? Icons.star : Icons.star_outline, label: !isLoading && stat != null ? NumUtils.numFormat(stat.favorite) : '收藏', active: faved, bg: colorScheme.tertiaryContainer.withValues(alpha: 0.55), fg: colorScheme.tertiary, onTap: () => introController.showFavBottomSheet(context), onLongPress: () => introController.showFavBottomSheet(context, isLongPress: true)); }), const SizedBox(width: 8), tile(icon: Icons.more_horiz, label: '更多', active: false, bg: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7), fg: colorScheme.onSurfaceVariant, onTap: () => showModalBottomSheet(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [ListTile(leading: const Icon(Icons.download_outlined), title: const Text('离线缓存'), onTap: () { Navigator.pop(ctx); videoDetailCtr.onDownload(context); }), ListTile(leading: const Icon(Icons.watch_later_outlined), title: const Text('稍后再看'), onTap: () { Navigator.pop(ctx); introController.handleAction(introController.viewLater); }), ListTile(leading: const Icon(Icons.share_outlined), title: const Text('分享'), onTap: () { Navigator.pop(ctx); introController.actionShareVideo(context); }), ListTile(leading: const Icon(Icons.thumb_down_outlined), title: const Text('点踩'), onTap: () { Navigator.pop(ctx); introController.handleAction(introController.actionDislikeVideo); })]))))]); }
+  }  Widget _modernBentoActionGrid(BuildContext context, bool isLoading, UgcIntroController introController, VideoStat? stat) { final colorScheme = Theme.of(context).colorScheme; Widget tile({required IconData icon, required String label, required bool active, required Color bg, required Color fg, required VoidCallback onTap, VoidCallback? onLongPress}) { return Expanded(child: Material(color: active ? fg.withValues(alpha: 0.18) : bg, borderRadius: BorderRadius.circular(21), child: InkWell(borderRadius: BorderRadius.circular(21), onTap: onTap, onLongPress: onLongPress, child: SizedBox(height: 42, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 18, color: fg), const SizedBox(width: 4), Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w500, color: fg)))]))))); } return Row(children: [Obx(() { final liked = introController.hasLike.value; return tile(icon: liked ? Icons.thumb_up : Icons.thumb_up_outlined, label: !isLoading && stat != null ? NumUtils.numFormat(stat.like) : '点赞', active: liked, bg: colorScheme.primaryContainer.withValues(alpha: 0.45), fg: colorScheme.primary, onTap: () => introController.handleAction(introController.actionLikeVideo)); }), const SizedBox(width: 8), Obx(() { final coined = introController.hasCoin; return tile(icon: coined ? Icons.monetization_on : Icons.monetization_on_outlined, label: !isLoading && stat != null ? NumUtils.numFormat(stat.coin) : '投币', active: coined, bg: colorScheme.secondaryContainer.withValues(alpha: 0.55), fg: colorScheme.secondary, onTap: introController.actionCoinVideo); }), const SizedBox(width: 8), Obx(() { final faved = introController.hasFav.value; return tile(icon: faved ? Icons.star : Icons.star_outline, label: !isLoading && stat != null ? NumUtils.numFormat(stat.favorite) : '收藏', active: faved, bg: colorScheme.tertiaryContainer.withValues(alpha: 0.55), fg: colorScheme.tertiary, onTap: () => introController.showFavBottomSheet(context), onLongPress: () => introController.showFavBottomSheet(context, isLongPress: true)); }), const SizedBox(width: 8), tile(icon: Icons.more_horiz, label: '更多', active: false, bg: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7), fg: colorScheme.onSurfaceVariant, onTap: () => showModalBottomSheet(
+  context: context,
+  backgroundColor: Colors.transparent,
+  isScrollControlled: true,
+  builder: (ctx) {
+    final cs = Theme.of(ctx).colorScheme;
+    final bottomPad = MediaQuery.viewPaddingOf(ctx).bottom;
+    Widget actionRow(IconData icon, Color badgeColor, String label, VoidCallback onAct) {
+      return InkWell(
+        onTap: () { Navigator.pop(ctx); onAct(); },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: badgeColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: cs.onSurface))),
+              Icon(Icons.chevron_right_rounded, size: 18, color: cs.outline.withValues(alpha: 0.6)),
+            ],
+          ),
+        ),
+      );
+    }
+    return Container(
+      margin: EdgeInsets.fromLTRB(12, 0, 12, bottomPad + 12),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cs.outline.withValues(alpha: 0.12), width: 0.7),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 36, height: 4, decoration: BoxDecoration(color: cs.outline.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: cs.outline.withValues(alpha: 0.08), width: 0.6),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                actionRow(Icons.download_outlined, cs.primary, '离线缓存', () => videoDetailCtr.onDownload(context)),
+                Divider(height: 0.5, thickness: 0.5, indent: 60, color: cs.outline.withValues(alpha: 0.12)),
+                actionRow(Icons.watch_later_outlined, cs.secondary, '稍后再看', () => introController.handleAction(introController.viewLater)),
+                Divider(height: 0.5, thickness: 0.5, indent: 60, color: cs.outline.withValues(alpha: 0.12)),
+                actionRow(Icons.share_outlined, cs.tertiary, '分享', () => introController.actionShareVideo(context)),
+                Divider(height: 0.5, thickness: 0.5, indent: 60, color: cs.outline.withValues(alpha: 0.12)),
+                actionRow(Icons.thumb_down_outlined, cs.error, '点踩', () => introController.handleAction(introController.actionDislikeVideo)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  },
+))]); }
     
 
   Widget actionGrid(

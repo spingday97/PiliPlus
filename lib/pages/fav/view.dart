@@ -11,6 +11,8 @@ import 'package:PiliPlus/pages/fav_folder_sort/view.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:PiliPlus/common/design/apple_tokens.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
 
 class FavPage extends StatefulWidget {
@@ -52,8 +54,13 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final isApple = Pref.appleStyleUi;
+    final tokens = isApple ? context.appleTokens : null;
     return SimpleScaffold(
+      backgroundColor: isApple ? tokens!.canvasBg : null,
       appBar: AppBar(
+        backgroundColor: isApple ? tokens!.canvasBg : null,
+        scrolledUnderElevation: isApple ? 0 : null,
         title: const Text('我的收藏'),
         actions: [
           Obx(
@@ -130,34 +137,86 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
       body: ViewSafeArea(
         child: Column(
           children: [
-            TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: FavTabType.values
-                  .map((item) => Tab(text: item.title))
-                  .toList(),
-              onTap: (index) {
-                try {
-                  if (!_tabController.indexIsChanging) {
-                    switch (FavTabType.values[index]) {
-                      case FavTabType.video:
-                        _favController.scrollController.animToTop();
-                      case FavTabType.article:
-                        Get.find<FavArticleController>().scrollController
-                            .animToTop();
-                      case FavTabType.topic:
-                        Get.find<FavTopicController>().scrollController
-                            .animToTop();
-                      case FavTabType.cheese:
-                        Get.find<FavCheeseController>().scrollController
-                            .animToTop();
-                      default:
+            if (isApple)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: tokens!.groupedTrackBg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: AnimatedBuilder(
+                    animation: _tabController.animation ?? _tabController,
+                    builder: (context, _) {
+                      final curIdx = _tabController.index;
+                      return ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: FavTabType.values.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 2),
+                        itemBuilder: (context, i) {
+                          final selected = i == curIdx;
+                          return GestureDetector(
+                            onTap: () {
+                              if (i == curIdx) {
+                                try {
+                                  switch (FavTabType.values[i]) {
+                                    case FavTabType.video: _favController.scrollController.animToTop();
+                                    case FavTabType.article: Get.find<FavArticleController>().scrollController.animToTop();
+                                    case FavTabType.topic: Get.find<FavTopicController>().scrollController.animToTop();
+                                    case FavTabType.cheese: Get.find<FavCheeseController>().scrollController.animToTop();
+                                    default:
+                                  }
+                                } catch (_) {}
+                              } else {
+                                _tabController.animateTo(i);
+                              }
+                            },
+                            child: Container(
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              decoration: BoxDecoration(
+                                color: selected ? tokens.cardBg : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: selected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 4, offset: const Offset(0, 1))] : null,
+                              ),
+                              child: Text(
+                                FavTabType.values[i].title,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                                  color: selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              )
+            else
+              TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: FavTabType.values.map((item) => Tab(text: item.title)).toList(),
+                onTap: (index) {
+                  try {
+                    if (!_tabController.indexIsChanging) {
+                      switch (FavTabType.values[index]) {
+                        case FavTabType.video: _favController.scrollController.animToTop();
+                        case FavTabType.article: Get.find<FavArticleController>().scrollController.animToTop();
+                        case FavTabType.topic: Get.find<FavTopicController>().scrollController.animToTop();
+                        case FavTabType.cheese: Get.find<FavCheeseController>().scrollController.animToTop();
+                        default:
+                      }
                     }
-                  }
-                } catch (_) {}
-              },
-            ),
+                  } catch (_) {}
+                },
+              ),
             Expanded(
               child: tabBarView(
                 controller: _tabController,

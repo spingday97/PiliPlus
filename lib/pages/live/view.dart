@@ -1,3 +1,4 @@
+import 'package:PiliPlus/utils/neu_style.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/skeleton/video_card_v.dart';
@@ -147,6 +148,28 @@ class _LivePageState extends State<LivePage>
                         ),
                       );
                     }
+                    if (Pref.modernCardUi && !NeuStyle.enabled) {
+                      return GestureDetector(
+                        onTap: () => controller.onSelectArea(index, isFirst ? null : item),
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isCurr ? colorScheme.primaryContainer : colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            isFirst ? '推荐' : item.title!,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1,
+                              fontWeight: isCurr ? FontWeight.w600 : FontWeight.w500,
+                              color: isCurr ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
                     return SearchText(
                       height: 1,
                       fontSize: 14,
@@ -170,10 +193,14 @@ class _LivePageState extends State<LivePage>
             ),
           ),
           const SizedBox(width: 6),
-          if (Pref.appleStyleUi)
+          if (Pref.appleStyleUi || (Pref.modernCardUi && !NeuStyle.enabled))
             Builder(
               builder: (context) {
-                final tokens = context.appleTokens;
+                final isApple = Pref.appleStyleUi;
+                final tokens = isApple ? context.appleTokens : null;
+                final activeClr = isApple ? tokens!.accent : colorScheme.primary;
+                final bgClr = isApple ? tokens!.cardBg : colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
+                final bdClr = isApple ? tokens!.hairlineBorder : colorScheme.outline.withValues(alpha: 0.14);
                 Widget segBtn({required String tooltip, required IconData icon, required VoidCallback onTap, bool active = false}) => Tooltip(
                   message: tooltip,
                   child: InkWell(
@@ -182,16 +209,16 @@ class _LivePageState extends State<LivePage>
                     child: SizedBox(
                       width: 30,
                       height: 28,
-                      child: Icon(icon, size: 16, color: active ? tokens.accent : colorScheme.onSurfaceVariant),
+                      child: Icon(icon, size: 16, color: active ? activeClr : colorScheme.onSurfaceVariant),
                     ),
                   ),
                 );
                 return Container(
                   height: 28,
                   decoration: BoxDecoration(
-                    color: tokens.cardBg,
+                    color: bgClr,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: tokens.hairlineBorder, width: 0.6),
+                    border: Border.all(color: bdClr, width: 0.6),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Row(
@@ -206,7 +233,7 @@ class _LivePageState extends State<LivePage>
                           setState(() {});
                         },
                       ),
-                      Container(width: 0.5, height: 14, color: tokens.hairlineBorder),
+                      Container(width: 0.5, height: 14, color: bdClr),
                       segBtn(
                         tooltip: '游戏赛事',
                         icon: Icons.sports_esports_outlined,
@@ -219,7 +246,7 @@ class _LivePageState extends State<LivePage>
               },
             ),
           ),
-                      Container(width: 0.5, height: 14, color: tokens.hairlineBorder),
+                      Container(width: 0.5, height: 14, color: bdClr),
                       segBtn(
                         tooltip: '全部标签',
                         icon: Icons.grid_view_rounded,

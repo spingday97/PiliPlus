@@ -1,6 +1,8 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:PiliPlus/common/design/apple_tokens.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HttpError extends StatelessWidget {
@@ -39,17 +41,34 @@ class HttpError extends StatelessWidget {
           ),
         ),
         if (onReload != null)
-          FilledButton.tonal(
-            onPressed: onReload,
-            style: FilledButton.styleFrom(
-              tapTargetSize: .padded,
-              backgroundColor: theme.colorScheme.primary.withAlpha(20),
+          if (Pref.appleStyleUi)
+            GestureDetector(
+              onTap: onReload,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+                decoration: BoxDecoration(
+                  color: context.appleTokens.cardBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: context.appleTokens.hairlineBorder, width: 0.6),
+                ),
+                child: Text(
+                  btnText ?? '点击重试',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: context.appleTokens.accent),
+                ),
+              ),
+            )
+          else
+            FilledButton.tonal(
+              onPressed: onReload,
+              style: FilledButton.styleFrom(
+                tapTargetSize: .padded,
+                backgroundColor: theme.colorScheme.primary.withAlpha(20),
+              ),
+              child: Text(
+                btnText ?? '点击重试',
+                style: TextStyle(color: theme.colorScheme.primary),
+              ),
             ),
-            child: Text(
-              btnText ?? '点击重试',
-              style: TextStyle(color: theme.colorScheme.primary),
-            ),
-          ),
         if (safeArea)
           SizedBox(height: 40 + MediaQuery.viewPaddingOf(context).bottom),
       ],

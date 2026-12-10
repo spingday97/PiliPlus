@@ -176,8 +176,9 @@ else if (Pref.iosStyleUi || Pref.modernCardUi)
 else
                     _buildActions(secondary),
                     for (final tab in controller.mineTabs)
-                      switch (tab) {
-                        .favorite => Obx(_buildFav),
+                      if (!(Pref.appleStyleUi && tab == .favorite))
+                        switch (tab) {
+                          .favorite => Obx(_buildFav),
                         .history => Obx(_buildHistory),
                         .later => Obx(_buildLater),
                         .sub => Obx(_buildSub),
@@ -229,6 +230,12 @@ else
           iconBg: const Color(0xFF007AFF),
           title: '观看记录',
           onTap: () => Get.toNamed('/history'),
+        ),
+        AppleGroupedRow(
+          icon: Icons.star_rounded,
+          iconBg: const Color(0xFFFFCC00),
+          title: '我的收藏',
+          onTap: () => Get.toNamed('/fav'),
         ),
         AppleGroupedRow(
           icon: Icons.download_rounded,
