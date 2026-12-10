@@ -30,13 +30,48 @@ abstract final class Update {
   }
   
   static const List<String> _githubMirrors = [
+    'https' '://' 'ghfast.top/',
+    'https' '://' 'gh-proxy.com/',
+    'https' '://' 'ghproxy.net/',
+    'https' '://' 'gh.llkk.cc/',
     '',
-    'https://gh-proxy.com/',
-    'https://ghfast.top/',
   ];
 
+  static final Dio _probeDio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 4),
+      receiveTimeout: const Duration(seconds: 4),
+      followRedirects: true,
+      headers: {'user-agent': BrowserUa.mob},
+    ),
+  );
+
+  static Future<List<String>> _rankMirrors(String targetUrl) async {
+    final results = await Future.wait(
+      _githubMirrors.map((prefix) async {
+        final reqUrl = prefix.isEmpty ? targetUrl : '$prefix$targetUrl';
+        final sw = Stopwatch()..start();
+        try {
+          final resp = await _probeDio.head<void>(
+            reqUrl,
+            options: Options(
+              validateStatus: (s) => s != null && s < 400,
+            ),
+          );
+          if (resp.statusCode != null && resp.statusCode! < 400) {
+            return (prefix, sw.elapsedMilliseconds);
+          }
+        } catch (_) {}
+        return (prefix, 999999);
+      }),
+    );
+    results.sort((a, b) => a.$2.compareTo(b.$2));
+    return results.map((e) => e.$1).toList();
+  }
+
   static Future<String?> _getWithMirrors(String targetUrl) async {
-    for (final prefix in _githubMirrors) {
+    final ranked = await _rankMirrors(targetUrl);
+    for (final prefix in ranked) {
       try {
         final reqUrl = prefix.isEmpty ? targetUrl : '$prefix$targetUrl';
         final resp = await _atomDio.get<String>(reqUrl);
@@ -260,33 +295,54 @@ static Future<void> checkUpdate([bool isAuto = true]) async {
               });
               var downloaded = false;
               var cancelled = false;
-              for (final prefix in _githubMirrors) {
+              final rankedMirrors = await _rankMirrors(url);
+              for (int idx = 0; idx < rankedMirrors.length; idx++) {
+                if (cancelToken?.isCancelled == true) {
+                  cancelled = true;
+                  break;
+                }
+                final prefix = rankedMirrors[idx];
+                final hasNext = idx + 1 < rankedMirrors.length;
                 final dlUrl = prefix.isEmpty ? url : '$prefix$url';
+                final attemptToken = CancelToken();
+                cancelToken?.whenCancel.then((_) {
+                  if (!attemptToken.isCancelled) attemptToken.cancel('user');
+                });
+                final sw = Stopwatch()..start();
+                var lastUiMs = 0;
                 try {
                   if (file.existsSync()) file.deleteSync();
                   await Dio(
                     BaseOptions(
                       followRedirects: true,
-                      connectTimeout: const Duration(seconds: 12),
-                      receiveTimeout: const Duration(minutes: 10),
+                      connectTimeout: const Duration(seconds: 8),
+                      receiveTimeout: const Duration(seconds: 15),
                     ),
                   ).download(
                     dlUrl,
                     savePath,
-                    cancelToken: cancelToken,
+                    cancelToken: attemptToken,
                     onReceiveProgress: (received, total) {
-                      if (cancelToken?.isCancelled == true) return;
-                      setState(() {
-                        receivedBytes = received;
-                        totalBytes = total;
-                        progress = total > 0 ? received / total : 0;
-                      });
+                      if (cancelToken?.isCancelled == true || attemptToken.isCancelled) return;
+                      if (hasNext && sw.elapsedMilliseconds >= 6000 && received < 180 * 1024 && (total <= 0 || total > 1024 * 1024)) {
+                        attemptToken.cancel('slow');
+                        return;
+                      }
+                      final nowMs = sw.elapsedMilliseconds;
+                      if (nowMs - lastUiMs >= 120 || (total > 0 && received >= total)) {
+                        lastUiMs = nowMs;
+                        setState(() {
+                          receivedBytes = received;
+                          totalBytes = total;
+                          progress = total > 0 ? received / total : 0;
+                        });
+                      }
                     },
                   );
                   downloaded = true;
                   break;
                 } on DioException catch (e) {
-                  if (CancelToken.isCancel(e)) {
+                  if (cancelToken?.isCancelled == true || e.error == 'user') {
                     cancelled = true;
                     break;
                   }

@@ -892,6 +892,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
   bool _wasFullScreen = false;
   bool _initializedPos = false;
   bool _snappedLeft = false;
+  bool _snappedBottom = false;
 
   late final AnimationController _springCtrl;
   Animation<double>? _springAnim;
@@ -934,12 +935,24 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
     super.dispose();
   }
 
-  void _snapToEdge(double screenWidth, double velocityX) {
+  void _snapToEdge(double screenWidth, double velocityX, {double? screenHeight, bool isFullScreen = false}) {
     final centerX = _dx + _avatarSize / 2;
     final bool snapLeft = velocityX.abs() > 350
         ? velocityX < 0
         : centerX < screenWidth / 2;
     _snappedLeft = snapLeft;
+    if (isFullScreen && screenHeight != null && (_dy + _avatarSize) >= screenHeight * 0.82) {
+      _snappedBottom = true;
+      final ctrl = AiFloatingController.instance;
+      ctrl.peekExpandedInFullscreen.value = false;
+      if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;
+      setState(() {
+        _dx = _dx.clamp(12.0, (screenWidth - _avatarSize - 12.0).clamp(12.0, 3000.0));
+        _dy = (screenHeight - _avatarSize + 6.0).clamp(0.0, 3000.0);
+      });
+      return;
+    }
+    _snappedBottom = false;
     final targetX = snapLeft ? 0.0 : (screenWidth - _avatarSize).clamp(0.0, 3000.0);
 
     final sim = SpringSimulation(
@@ -1006,13 +1019,14 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
               _springCtrl.stop();
+              _snappedBottom = false;
               final curSize = MediaQuery.sizeOf(context);
               final curPad = MediaQuery.viewPaddingOf(context);
               if (enteringFs) {
                 final fsW = curSize.width > curSize.height ? curSize.width : curSize.height;
                 final fsH = curSize.width > curSize.height ? curSize.height : curSize.width;
                 final fsMinY = fsH * 0.14;
-                final fsMaxY = (fsH * 0.78 - _avatarSize).clamp(fsMinY, (fsH - curPad.bottom - _avatarSize - 8).clamp(fsMinY, 3000.0));
+                final fsMaxY = (fsH * 0.70 - _avatarSize).clamp(fsMinY, 3000.0);
                 _snappedLeft = _portraitSnappedLeft;
                 setState(() {
                   _dx = _snappedLeft ? 0.0 : (fsW - _avatarSize).clamp(0.0, 3000.0);
@@ -1042,21 +1056,30 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
               !ctrl.peekExpandedInFullscreen.value &&
               ctrl.mood.value == PetMood.idle;
 
+          final effectiveSnappedBottom = isFullScreenPlayer && _snappedBottom;
           final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);
           double renderX = _dx.clamp(4.0, maxVisibleX);
-          if (!isExpanded && !isDragging && !_springCtrl.isAnimating) {
+          if (!effectiveSnappedBottom && !isExpanded && !isDragging && !_springCtrl.isAnimating) {
             _snappedLeft = (_dx + _avatarSize / 2) < size.width / 2;
             renderX = _snappedLeft ? 4.0 : maxVisibleX;
           }
 
           final minY = isFullScreenPlayer ? (size.height * 0.14) : (pad.top + 12.0);
+          final dragMaxY = (size.height - pad.bottom - _avatarSize - 4.0).clamp(minY, 3000.0);
           final maxY = isFullScreenPlayer
-              ? (size.height * 0.78 - _avatarSize).clamp(minY, (size.height - pad.bottom - _avatarSize - 8.0).clamp(minY, 3000.0))
+              ? (effectiveSnappedBottom
+                  ? (size.height - _avatarSize + 6.0).clamp(minY, 3000.0)
+                  : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))
               : (size.height - pad.bottom - _avatarSize - 8.0).clamp(minY, 3000.0);
 
-          final double renderY = _dy.clamp(minY, maxY);
+          double renderY = _dy.clamp(minY, maxY);
           if (shouldPeek && !isDragging && !_springCtrl.isAnimating) {
-            renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize).clamp(0.0, 3000.0);
+            if (effectiveSnappedBottom) {
+              renderX = _dx.clamp(12.0, (size.width - _avatarSize - 12.0).clamp(12.0, 3000.0));
+              renderY = (size.height - _avatarSize + 6.0).clamp(0.0, 3000.0);
+            } else {
+              renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize).clamp(0.0, 3000.0);
+            }
           }
 
           final avatarOpacity = shouldPeek
@@ -1142,16 +1165,16 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     onPanUpdate: (d) {
                       setState(() {
                         _dx = (_dx + d.delta.dx).clamp(0.0, size.width - _avatarSize);
-                        _dy = (_dy + d.delta.dy).clamp(minY, maxY);
+                        _dy = (_dy + d.delta.dy).clamp(minY, isFullScreenPlayer ? dragMaxY : maxY);
                       });
                     },
                     onPanEnd: (d) {
                       ctrl.endDrag();
-                      _snapToEdge(size.width, d.velocity.pixelsPerSecond.dx);
+                      _snapToEdge(size.width, d.velocity.pixelsPerSecond.dx, screenHeight: size.height, isFullScreen: isFullScreenPlayer);
                     },
                     onPanCancel: () {
                       ctrl.endDrag();
-                      _snapToEdge(size.width, 0);
+                      _snapToEdge(size.width, 0, screenHeight: size.height, isFullScreen: isFullScreenPlayer);
                     },
                     onTap: () {
                       if (shouldPeek) {
@@ -1167,7 +1190,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        ctrl.usePetAvatar.value ? PetAvatarWidget(mood: shouldPeek ? PetMood.peek : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && _snappedLeft) : Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xCC1B1F2A), shape: BoxShape.circle, border: Border.all(color: isExpanded ? const Color(0xFF60A5FA) : const Color(0x55FFFFFF), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]), child: Icon(isExpanded ? Icons.close_rounded : Icons.auto_awesome_rounded, size: 20, color: Colors.white)),
+                        ctrl.usePetAvatar.value ? PetAvatarWidget(mood: shouldPeek ? (effectiveSnappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && !effectiveSnappedBottom && _snappedLeft) : Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xCC1B1F2A), shape: BoxShape.circle, border: Border.all(color: isExpanded ? const Color(0xFF60A5FA) : const Color(0x55FFFFFF), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]), child: Icon(isExpanded ? Icons.close_rounded : Icons.auto_awesome_rounded, size: 20, color: Colors.white)),
                         if (ctrl.busy.value)
                           const Positioned(
                             right: 6,
