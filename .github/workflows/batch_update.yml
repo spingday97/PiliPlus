@@ -178,7 +178,7 @@ jobs:
           pathlib.Path('lib/common/widgets/apple_icons.dart').write_bytes(base64.b64decode(dart_b64))
 
           patch_z64 = (
-                'eNrtHVlv28j5nb9ikn2QiKq0nWPjyHADrxOlAZKNsfZiH5xAoMiRNQ3JYTlDK94gQFu0i6KLPQr0QrFA0X1o9ykteqHoIv01Tez8i84MSYk3h5RkS0D0YEsz
+                'eNrtHVlv28j5nb9ikn2QiKq0nWPjyHADrxOlAZKNsfZiH5xAoMiRNQ3JYTlDK94gQFu0i6KLPQr0QrFA0X1o9ykteqHoIv01Tez8i84MSYk3h5RkS0D0YEsz'
               '33z3NTOUjWwXexS4Oh1ZaKAoHzx8eAC2o8/aHvvdbmktVVFMOOTDxqg/RBZse9Dqc6guINTrAA+6lm5AGzqUdIGFCD2kvmvBQzHLfjx+3AHwKfX0PhIkIyg+'
               'xQi2VbWrAPZy2QfBxBqISIhx4hmcL82DutmnDFMbOgY2kXO03fLp8LubjEcON8QeYBQAclLkxCx/oaEAcDDlQAzvdIq/3mGjBDKd6EMKPTBEHqEgQMI4dmAC'
               'mA8QxhfDohHXQlQMtJ9A6ELHJNsHng/VxArBn/m0I5YKLh3fhp5OYVusVZPchAzzKY1QnQkyRtwkIUOtHPAJX1ogSFuQ4yJ/B7QeOS01d8WAKfZJYibQeKul'
