@@ -1,343 +1,87 @@
-name: Release v2.4.2 (Mirror Racing & Fullscreen Bottom Snap Fix)
+name: Batch Update Apple Icons
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/batch_update.yml'
-
-permissions:
-  contents: write
-  actions: write
-
 jobs:
   update:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Apply v2.4.2 Updates
+      - name: Apply Apple icons update
         run: |
-          python3 - << 'PYEOF'
-          from pathlib import Path
-
-          # 1. Optimize lib/utils/update.dart (concurrent HEAD mirror racing + stall fallback)
-          up = Path("lib/utils/update.dart")
-          ut = up.read_text(encoding="utf-8")
-
-          m_start = ut.find("  static const List<String> _githubMirrors = [")
-          m_end_marker = "    return null;\n  }"
-          m_end = ut.find(m_end_marker, m_start)
-          assert m_start != -1 and m_end != -1, "mirrors block not found"
-
-          new_mirrors = (
-              "  static const List<String> _githubMirrors = [\n"
-              "    'https' '://' 'ghfast.top/',\n"
-              "    'https' '://' 'gh-proxy.com/',\n"
-              "    'https' '://' 'ghproxy.net/',\n"
-              "    'https' '://' 'gh.llkk.cc/',\n"
-              "    '',\n"
-              "  ];\n\n"
-              "  static final Dio _probeDio = Dio(\n"
-              "    BaseOptions(\n"
-              "      connectTimeout: const Duration(seconds: 4),\n"
-              "      receiveTimeout: const Duration(seconds: 4),\n"
-              "      followRedirects: true,\n"
-              "      headers: {'user-agent': BrowserUa.mob},\n"
-              "    ),\n"
-              "  );\n\n"
-              "  static Future<List<String>> _rankMirrors(String targetUrl) async {\n"
-              "    final results = await Future.wait(\n"
-              "      _githubMirrors.map((prefix) async {\n"
-              "        final reqUrl = prefix.isEmpty ? targetUrl : '$prefix$targetUrl';\n"
-              "        final sw = Stopwatch()..start();\n"
-              "        try {\n"
-              "          final resp = await _probeDio.head<void>(\n"
-              "            reqUrl,\n"
-              "            options: Options(\n"
-              "              validateStatus: (s) => s != null && s < 400,\n"
-              "            ),\n"
-              "          );\n"
-          "          if (resp.statusCode != null && resp.statusCode! < 400) {\n"
-              "            return (prefix, sw.elapsedMilliseconds);\n"
-              "          }\n"
-              "        } catch (_) {}\n"
-              "        return (prefix, 999999);\n"
-              "      }),\n"
-              "    );\n"
-              "    results.sort((a, b) => a.$2.compareTo(b.$2));\n"
-              "    return results.map((e) => e.$1).toList();\n"
-              "  }\n\n"
-              "  static Future<String?> _getWithMirrors(String targetUrl) async {\n"
-              "    final ranked = await _rankMirrors(targetUrl);\n"
-              "    for (final prefix in ranked) {\n"
-              "      try {\n"
-              "        final reqUrl = prefix.isEmpty ? targetUrl : '$prefix$targetUrl';\n"
-              "        final resp = await _atomDio.get<String>(reqUrl);\n"
-              "        if (resp.statusCode == 200 && (resp.data?.isNotEmpty ?? false)) {\n"
-              "          return resp.data;\n"
-              "        }\n"
-              "      } catch (_) {}\n"
-              "    }\n"
-              "    return null;\n"
-              "  }"
-          )
-          ut = ut[:m_start] + new_mirrors + ut[m_end + len(m_end_marker):]
-
-          dl_start = ut.find("              var downloaded = false;")
-          dl_end_marker = "                } catch (_) {}\n              }"
-          dl_end = ut.find(dl_end_marker, dl_start)
-          assert dl_start != -1 and dl_end != -1, "dl loop not found"
-
-          new_dl_loop = (
-              "              var downloaded = false;\n"
-              "              var cancelled = false;\n"
-              "              final rankedMirrors = await _rankMirrors(url);\n"
-              "              for (int idx = 0; idx < rankedMirrors.length; idx++) {\n"
-              "                if (cancelToken?.isCancelled == true) {\n"
-              "                  cancelled = true;\n"
-              "                  break;\n"
-              "                }\n"
-              "                final prefix = rankedMirrors[idx];\n"
-              "                final hasNext = idx + 1 < rankedMirrors.length;\n"
-              "                final dlUrl = prefix.isEmpty ? url : '$prefix$url';\n"
-              "                final attemptToken = CancelToken();\n"
-              "                cancelToken?.whenCancel.then((_) {\n"
-              "                  if (!attemptToken.isCancelled) attemptToken.cancel('user');\n"
-              "                });\n"
-              "                final sw = Stopwatch()..start();\n"
-              "                var lastUiMs = 0;\n"
-              "                try {\n"
-              "                  if (file.existsSync()) file.deleteSync();\n"
-              "                  await Dio(\n"
-              "                    BaseOptions(\n"
-              "                      followRedirects: true,\n"
-              "                      connectTimeout: const Duration(seconds: 8),\n"
-              "                      receiveTimeout: const Duration(seconds: 15),\n"
-              "                    ),\n"
-              "                  ).download(\n"
-              "                    dlUrl,\n"
-              "                    savePath,\n"
-              "                    cancelToken: attemptToken,\n"
-              "                    onReceiveProgress: (received, total) {\n"
-              "                      if (cancelToken?.isCancelled == true || attemptToken.isCancelled) return;\n"
-              "                      if (hasNext && sw.elapsedMilliseconds >= 6000 && received < 180 * 1024 && (total <= 0 || total > 1024 * 1024)) {\n"
-              "                        attemptToken.cancel('slow');\n"
-              "                        return;\n"
-              "                      }\n"
-              "                      final nowMs = sw.elapsedMilliseconds;\n"
-              "                      if (nowMs - lastUiMs >= 120 || (total > 0 && received >= total)) {\n"
-              "                        lastUiMs = nowMs;\n"
-              "                        setState(() {\n"
-              "                          receivedBytes = received;\n"
-              "                          totalBytes = total;\n"
-              "                          progress = total > 0 ? received / total : 0;\n"
-              "                        });\n"
-              "                      }\n"
-              "                    },\n"
-              "                  );\n"
-              "                  downloaded = true;\n"
-              "                  break;\n"
-              "                } on DioException catch (e) {\n"
-              "                  if (cancelToken?.isCancelled == true || e.error == 'user') {\n"
-              "                    cancelled = true;\n"
-              "                    break;\n"
-              "                  }\n"
-              "                } catch (_) {}\n"
-              "              }"
-          )
-          ut = ut[:dl_start] + new_dl_loop + ut[dl_end + len(dl_end_marker):]
-          up.write_text(ut, encoding="utf-8")
-
-          # 2. Restore & fix fullscreen bottom-snapping in lib/services/ai_companion/ai_floating_overlay.dart
-          ao = Path("lib/services/ai_companion/ai_floating_overlay.dart")
-          at = ao.read_text(encoding="utf-8")
-
-          if "bool _snappedBottom = false;" not in at:
-              at = at.replace(
-                  "  bool _snappedLeft = false;\n",
-                  "  bool _snappedLeft = false;\n  bool _snappedBottom = false;\n",
-                  1,
-              )
-
-          s_idx = at.find("  void _snapToEdge(double screenWidth, double velocityX)")
-          e_idx = at.find("    _springCtrl.animateWith(sim);\n  }", s_idx)
-          assert s_idx != -1 and e_idx != -1, "snapToEdge not found"
-          new_snap = (
-              "  void _snapToEdge(double screenWidth, double velocityX, {double? screenHeight, bool isFullScreen = false}) {\n"
-              "    final centerX = _dx + _avatarSize / 2;\n"
-              "    final bool snapLeft = velocityX.abs() > 350\n"
-              "        ? velocityX < 0\n"
-              "        : centerX < screenWidth / 2;\n"
-              "    _snappedLeft = snapLeft;\n"
-              "    if (isFullScreen && screenHeight != null && (_dy + _avatarSize) >= screenHeight * 0.82) {\n"
-              "      _snappedBottom = true;\n"
-              "      final ctrl = AiFloatingController.instance;\n"
-              "      ctrl.peekExpandedInFullscreen.value = false;\n"
-              "      if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;\n"
-              "      setState(() {\n"
-              "        _dx = _dx.clamp(12.0, (screenWidth - _avatarSize - 12.0).clamp(12.0, 3000.0));\n"
-              "        _dy = (screenHeight - _avatarSize + 6.0).clamp(0.0, 3000.0);\n"
-              "      });\n"
-              "      return;\n"
-              "    }\n"
-              "    _snappedBottom = false;\n"
-              "    final targetX = snapLeft ? 0.0 : (screenWidth - _avatarSize).clamp(0.0, 3000.0);\n\n"
-              "    final sim = SpringSimulation(\n"
-              "      const SpringDescription(mass: 1.0, stiffness: 260.0, damping: 20.0),\n"
-              "      _dx,\n"
-              "      targetX,\n"
-              "      velocityX / 1000.0,\n"
-              "    );\n"
-              "    _springAnim = _springCtrl;\n"
-              "    _springCtrl.animateWith(sim);\n"
-              "  }"
-          )
-          at = at[:s_idx] + new_snap + at[e_idx + len("    _springCtrl.animateWith(sim);\n  }"):]
-
-          ts_idx = at.find("          if (isFullScreenPlayer != _wasFullScreen) {")
-          te_idx = at.find("          final avatarOpacity = shouldPeek", ts_idx)
-          assert ts_idx != -1 and te_idx != -1, "trans block not found"
-          new_trans = (
-              "          if (isFullScreenPlayer != _wasFullScreen) {\n"
-              "            final enteringFs = isFullScreenPlayer;\n"
-              "            _wasFullScreen = enteringFs;\n"
-              "            if (enteringFs) {\n"
-              "              _portraitDy = _dy;\n"
-              "              _portraitSnappedLeft = _snappedLeft;\n"
-              "            }\n"
-              "            WidgetsBinding.instance.addPostFrameCallback((_) {\n"
-              "              if (!mounted) return;\n"
-              "              _springCtrl.stop();\n"
-              "              _snappedBottom = false;\n"
-              "              final curSize = MediaQuery.sizeOf(context);\n"
-              "              final curPad = MediaQuery.viewPaddingOf(context);\n"
-              "              if (enteringFs) {\n"
-              "                final fsW = curSize.width > curSize.height ? curSize.width : curSize.height;\n"
-              "                final fsH = curSize.width > curSize.height ? curSize.height : curSize.width;\n"
-              "                final fsMinY = fsH * 0.14;\n"
-              "                final fsMaxY = (fsH * 0.70 - _avatarSize).clamp(fsMinY, 3000.0);\n"
-              "                _snappedLeft = _portraitSnappedLeft;\n"
-              "                setState(() {\n"
-              "                  _dx = _snappedLeft ? 0.0 : (fsW - _avatarSize).clamp(0.0, 3000.0);\n"
-              "                  _dy = _dy.clamp(fsMinY, fsMaxY);\n"
-              "                });\n"
-              "              } else {\n"
-              "                ctrl._peekReturnTimer?.cancel();\n"
-              "                ctrl.peekExpandedInFullscreen.value = false;\n"
-              "                if (!ctrl.isDragging.value) ctrl.mood.value = PetMood.idle;\n"
-              "                final pW = curSize.width < curSize.height ? curSize.width : curSize.height;\n"
-              "                final pH = curSize.width < curSize.height ? curSize.height : curSize.width;\n"
-              "                final pTargetX = _portraitSnappedLeft ? 0.0 : (pW - _avatarSize).clamp(0.0, 3000.0);\n"
-              "                final pMinY = curPad.top + 12.0;\n"
-              "                final pMaxY = (pH - curPad.bottom - _avatarSize - 8.0).clamp(pMinY, 3000.0);\n"
-              "                setState(() {\n"
-              "                  _dx = pTargetX;\n"
-              "                  _dy = _portraitDy.clamp(pMinY, pMaxY);\n"
-              "                  _snappedLeft = _portraitSnappedLeft;\n"
-              "                });\n"
-              "              }\n"
-              "            });\n"
-              "          }\n\n"
-              "          final shouldPeek = !isExpanded &&\n"
-              "              !isDragging &&\n"
-              "              quickText == null &&\n"
-              "              !ctrl.peekExpandedInFullscreen.value &&\n"
-              "              ctrl.mood.value == PetMood.idle;\n\n"
-              "          final effectiveSnappedBottom = isFullScreenPlayer && _snappedBottom;\n"
-              "          final maxVisibleX = (size.width - _avatarSize - 4).clamp(4.0, 3000.0);\n"
-              "          double renderX = _dx.clamp(4.0, maxVisibleX);\n"
-              "          if (!effectiveSnappedBottom && !isExpanded && !isDragging && !_springCtrl.isAnimating) {\n"
-              "            _snappedLeft = (_dx + _avatarSize / 2) < size.width / 2;\n"
-              "            renderX = _snappedLeft ? 4.0 : maxVisibleX;\n"
-              "          }\n\n"
-              "          final minY = isFullScreenPlayer ? (size.height * 0.14) : (pad.top + 12.0);\n"
-              "          final dragMaxY = (size.height - pad.bottom - _avatarSize - 4.0).clamp(minY, 3000.0);\n"
-              "          final maxY = isFullScreenPlayer\n"
-              "              ? (effectiveSnappedBottom\n"
-              "                  ? (size.height - _avatarSize + 6.0).clamp(minY, 3000.0)\n"
-              "                  : (size.height * 0.78 - _avatarSize).clamp(minY, dragMaxY))\n"
-              "              : (size.height - pad.bottom - _avatarSize - 8.0).clamp(minY, 3000.0);\n\n"
-              "          double renderY = _dy.clamp(minY, maxY);\n"
-              "          if (shouldPeek && !isDragging && !_springCtrl.isAnimating) {\n"
-              "            if (effectiveSnappedBottom) {\n"
-              "              renderX = _dx.clamp(12.0, (size.width - _avatarSize - 12.0).clamp(12.0, 3000.0));\n"
-              "              renderY = (size.height - _avatarSize + 6.0).clamp(0.0, 3000.0);\n"
-              "            } else {\n"
-              "              renderX = _snappedLeft ? 0.0 : (size.width - _avatarSize).clamp(0.0, 3000.0);\n"
-              "            }\n"
-              "          }\n\n"
-          )
-          at = at[:ts_idx] + new_trans + at[te_idx:]
-
-          at = at.replace(
-              "_dy = (_dy + d.delta.dy).clamp(minY, maxY);",
-              "_dy = (_dy + d.delta.dy).clamp(minY, isFullScreenPlayer ? dragMaxY : maxY);",
-              1,
-          )
-          at = at.replace(
-              "_snapToEdge(size.width, d.velocity.pixelsPerSecond.dx);",
-              "_snapToEdge(size.width, d.velocity.pixelsPerSecond.dx, screenHeight: size.height, isFullScreen: isFullScreenPlayer);",
-              1,
-          )
-          at = at.replace(
-              "_snapToEdge(size.width, 0);",
-              "_snapToEdge(size.width, 0, screenHeight: size.height, isFullScreen: isFullScreenPlayer);",
-              1,
-          )
-          at = at.replace(
-              "PetAvatarWidget(mood: shouldPeek ? PetMood.peek : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && _snappedLeft)",
-              "PetAvatarWidget(mood: shouldPeek ? (effectiveSnappedBottom ? PetMood.peekBottom : PetMood.peek) : ctrl.mood.value, size: _avatarSize, lowPower: lowPower, freezeAnimation: lowPower, flipX: shouldPeek && !effectiveSnappedBottom && _snappedLeft)",
-              1,
-          )
-          ao.write_text(at, encoding="utf-8")
-
-          # 3. Bump pubspec.yaml version 2.4.1+1 -> 2.4.2+1
-          ps = Path("pubspec.yaml")
-          pst = ps.read_text(encoding="utf-8")
-          assert "version: 2.4.1+1" in pst, "version: 2.4.1+1 not found"
-          pst = pst.replace("version: 2.4.1+1", "version: 2.4.2+1", 1)
-          ps.write_text(pst, encoding="utf-8")
-
-          # 4. Update release_notes.md
-          rn = Path("release_notes.md")
-          rn_text = (
-              "## v2.4.2 更新说明\n\n"
-              "### 在线更新通道提速\n"
-              "- **并发测速竞速选源**：检查更新与下载安装包前先并发探测多个镜像与直连节点，按实时延迟自动优选最快通道。\n"
-              "- **低速熔断自动换源**：遇到连接卡顿或前几秒速度过慢时自动切换下一备选镜像，并对进度刷新做节流优化。\n\n"
-              "### Apple 风格与现代轻卡片打磨\n"
-              "- **Apple 风格全面补齐**：设置一级与全部二级子页面统一为 `InsetGrouped` 圆角分组卡片；「我的收藏」（含追番/追剧/笔记分段与空状态按钮）、历史记录、直播分区栏均已移除 MD3 残留；「我的」页面将「我的收藏」合并进「我的内容」分组。\n"
-              "- **现代轻卡片优化**：优化视频详情页「更多」悬浮圆角弹窗与直播页分区胶囊。\n\n"
-              "### AI 搭子识图与桌宠修复\n"
-              "- **Android 原生截帧兜底**：接入 `FlutterSurfaceView` `PixelCopy` 截帧与 `8×8` 全黑帧检测，修复硬解与直播间「看一眼画面」黑屏问题，并在音视频设置中开放「硬解模式」选项。\n"
-              "- **全屏底部吸附与横竖屏切换修复**：保留并修复全屏拖到底部的 `peek_bottom` 贴边探头吸附，同时修复进入全屏误触底部以及切回竖屏时的坐标错位。\n"
-          )
-          rn.write_text(rn_text, encoding="utf-8")
-          print("ALL V2.4.2 UPDATES OK")
-          PYEOF
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version-file: pubspec.yaml
-          channel: 'stable'
-          cache: true
-      - name: Apply Patch
-        continue-on-error: true
-        shell: pwsh
-        run: lib/scripts/patch.ps1 android
-      - name: Analyze Dart code
-        run: |
-          flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib/utils/update.dart lib/services/ai_companion/ai_floating_overlay.dart
-      - name: Commit and push changes
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/utils/update.dart lib/services/ai_companion/ai_floating_overlay.dart pubspec.yaml release_notes.md
-          if ! git diff --cached --quiet; then
-            git commit -m "Feat: v2.4.2 mirror racing, restore fullscreen bottom snap, update release notes"
-            git pull --rebase --autostash && git push
-          fi
-      - name: Trigger APK Build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run build.yml --ref main
+          python3 - << 'EOF'
+          import base64
+          open('assets/fonts/apple_icons.ttf', 'wb').write(base64.b64decode('AAEAAAAKAIAAAwAgT1MvMi3gPv8AAAEoAAAAYGNtYXAADOlqAAABvAAAADRnbHlmdCMWAwAAAiQAACjMaGVhZDF9vrwAAACsAAAANmhoZWEG3AO0AAAA5AAAACRobXR4A+gAAAAAAYgAAAA0bG9jYXY2gBUAAAHwAAAANG1heHAAHwE6AAABCAAAACBuYW1lxs4JDQAAKvAAAABscG9zdFjG6gAAACtcAAABKgABAAAAAQAAvR81f18PPPUAAQPoAAAAAOdAPZAAAAAA50A9kAAw/7sDuAMBAAAAAwACAAAAAAAAAAEAAANS/2oAAAPoAAAAYAOIAAEAAAAAAAAAAAAAAAAAAAABAAEAAAAZATgABQAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwPoAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAPz8/PwAA6QDpFwNS/2oAAANSAJYAAAAAAAAAAAAAAAAAAAAgAAAD6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAMAAAAUAAMAAQAAABQABAAgAAAABAAEAAEAAOkX//8AAOkA//8XAQABAAAAAAAAAAAAugE5AkUDQQQvBNgGNwcsB8sIaQkQCaoKpwuHC/0M+w2PDn8PKBAdEW4SABMtFGYABABF//YDowLGAEcAawCXAJoAAAEfDhURFQ8OIyEjLw41ETU/DjMhBQ8HER8HIT8HES8HBT8IMx8JFQ8JIy8INREXNycCyCQHIwcgBhwFGAMSAgsBBAQBCwISAxgFHAYgByMHJAT+YAQkByMHIAYcBRgDEgILAQQEAQsCEgMYBRwGIAcjByQEAaD+YR8cGxcTDggDAwgOExcbHB8Bnh8cGxcTDggDAwgOExcbHB/+wwECAwMEBQUFBQYFBQXZBAQDAgIBAQICAwQE2QUFBQYFBQUFBAMDAgFGdHQCxgMCCgMRBBgEHQYgBiQGJQP+7AMlBiQGIAYdBBgEEQMKAgMDAgoDEQQYBB0GIAYkBiUDARQDJQYkBiAGHQQYBBEDCgIDRgQIDhMXGh0f/vAfHRoXEw4IBAQIDhMXGh0fARAfHRoXEw4IBJMFBQUEBAMCAQEBAgOJAwQFBQUFBgUFBQUEA4kDAgEBAQIDBAQFBQUFARTTSUkAAgBoABkDgAKjACMAZgAAAR8GEQ8HIS8HET8HIQEVFRcVFRcXFRczFxc7BzczNzczNzc1NzU1NzU1JzU1JzUnJyMnJyMnKwcHByMHFQcHFRUHFRUC6SMhHBcSCgQEChIXHCEjJf5gJSMhHBcSCgQEChIXHCEjJQGg/tkBAQEBAQEBAQECAQEBAQEBAdkBAQEBAQEBAQEBAQHZAQEBAQEBAQIBAQEBAQEBAQECnwoSFxwhIyT+7CQjIRwXEgoEBAoSFxwhIyQBFCQjIRwXEgoE/jEBAQEBAQEBAQEBAQGKAQEBAQEBAgEBAQECAQEBAQEBigEBAQEBAQEBAQEBAQAEADD/1AO4Ap0AKQCCALcA4QAAAR8HFRUPCCEvCDU1PwczIQEfDRURFQ8OIyEPAyMvCDU1IyMvDjURNT8OMyEzBQ8FER8HMx8JFT8EIT8HES8HIQcFHwYVFQ8IIS8INTU/BzMhMwJFBQUFBAQDAgEBAgMEBAUFBQb+1AYFBQUEBAMCAQECAwQEBQUFBgEsAQUHFAYSBhAFDAQKAwYBAgIBBgMKBAwFEAYSBhQHFAT+d6sEBQYFBgUFBAQEAwIBBgQUBxQGEgYQBQwECgMGAQICAQYDCgQMBRAGEgYUBxQDAnEE/XEMCgkGBAEBBAYJCgwNDygGBQUFBAQDAgEBfAQFBQUBkw8NDAoJBgQBAQQGCQoMDQ/9kg8CMgUFBAQDAgEBAgMEBAUFBQb+PgYFBQUEBAMCAQECAwQEBQUFBgHCBgFHAgIDAwUEBQYFBgUFBQQEAwIBAQEBAgMEBAUFBQYFBgUEBQMDAgIBVAIGAgoEDQUPBhIHEwcUBP7DAxQHFAYSBhAFDAQKAwYBAm8DAQIBAQMCBAQFBQUGUQIBBgMKBAwFEAYSBhQHFAMBPQQUBxMHEgYPBQ0ECgIGAgJMBwgLDAwQ/scPDQwKCQYEAQEBAgMEBAUFBQYzUQICAQEBBAYJCgwNDwE5EAwMCwgHAwICeQIDAwUEBQYFBgUFBQQEAwIBAQEBAgMEBAUFBQYFBgUEBQMDAgIAAAMARf/qA6MChwB8AKYA0AAAARczMxcXMxczHwgVFxcVFxURFQcVBwcVDwsjBwcjByMhBwcjBysFJyMvBDUnNSc9AiMjJyMnJyMvCzUnJzUnNRE1NzU3NzU/CDM3Mzc3MzM3MyEDISMPBxUVHwghPwg1NS8HNyEjDwcVFR8IIT8INTUvBwMuFAIBEwIBEgEBEAEBDQEBCQEGAQICAQYBCQEBDQEBEAEBEgECEwECFAL+cbABAgEBAgEBAgEBAgEBAQEBAQEbAhQCARMCARIBARABAQ0BAQkBBgECAgEGAQkBAQ0BARABARIBAhMBAhQBAnHt/tQGBQUFBAQDAgEBAgMEBAUFBQYBLAYFBQUEBAMCAQECAwQEBQUFkP4+BgUFBQQEAwIBAQIDBAQFBQUGAcIGBQUFBAQDAgEBAgMEBAUFBQKHAgYBCgENAQEQAQESAgETAgEUAv7DARQCARMCARIBARABAQ0BAQkBBgECcgEBAQEBAQEBAQECAQECZgIBBgEJAQENAQEQAQESAQITAQIUAQE9AhQBAhMBAhIBARABAQ0BCgEGAv7AAgIDAwUEBQYFBgUFBQQEAwIBAQEBAgMEBAUFBQYFBgUEBQMDAgKWAgIDAwUEBQYFBgUFBQQEAwIBAQEBAgMEBAUFBQYFBgUEBQMDAgIAAAMAUf/6A20C5wB7AKsAxwAAEx8FPwozHwwHFQczHw4VBxUHHQIPCyMhLwMjDwYrAi8QET8QMzMXFREVByE/BSc/Ai8EIyMvCDc3NS8DIw8CAw8DJw8FER8FMz8FES8F8g4FBA0EAocDBwURBAYUBQYWBQYVBQYRBQQNAwIHAQEBFqsGGQUFFwQFEgQCDQIBBQEDLgIHAwoFDQYQBxEIEgT+bAUGBQQBAQQEDQQFDgRDBQ4EBQ0EBAsEAwgDAgUCAQEBAQECBQIDCAMECwQEDQUEDgVDBA4FBA0EBA0FBA4FQ1kBAYEMCgkHBgIBAS8CAwcKDRHSBgUFBQQEAwIBAQEcAwYJCQoKCQOMBAMFA5gHBAQDAgEBAgMEBAc+BwUEAgIBAQICBAUHAcgCAQEGAgH5BAoFDwMDCAEBAQEGAgMMBAQRBQYUBgYVBoYBBAECCwMDEgQEFwUFGQUFGgPrAwYGBhAHDwYNBQkDBgICAQECAwECAgYBAQICAQEGAgIJAwMMBAQNBAUOBAEcBA4FBA0EBAwDAwkCAgYBAQJVBP7kBAYBBAUHCQQGBvASDg0KBgMBAwMDBAUFBgUGrQ0KCAYCBAg/vwFBAQBAwEBAwQFB/7qBwUEAwEBAQEDBAUHARYHBQQDAQEAAgBsABYDWgLUABsAiQAAEx8EEQ8FIy8FET8FMxc3NTc1Ezc1PwUzNzMzNzczMxcXMx8LHQQHOwIXMxczFzMfBBUXFRcVFxUXDwMXHQIHFQcVDwojIwcjISsCJyMvBTUnNSc1Ed8PDAkGAgIGCQwPDykPDg0JBgICBgkMDw8pVAEBjgEIAQEQAgECFAIBAhYBAgIVAQICEQIBAQ0BAQEGARnBAgEZAQIBFwIBARICAQ0BBQEBAgEuAQEHAQoBAg0BAg8CARECAhIC/mwBAgECAQIBAQEBAQEBAacGCQwOD/7kDw4MCQYCAgYJDA4PARwPDgwJBgILAgECAQEHAQEJAQIOAQEJAQEBBgEBDAEBAhEBAgIUAgIBFgEBngQBDAEBEgEBAhYBAgIYAgIBGQLuBgICAQICEAICDwEBDQEBCQEBBgIBAQEBAQIBAQIBAgIBdgAEAFH/uwOXAwEAYQCRASsBNwAAAQcVDxIjByMnIy8SNSc1NzU/EjM3MxczHxIVFxUxLwsPCx8LPwslPwYzMzUjIy8HNTU/CDM1NT8HMzMfBxUVMx8IFRUPByMjFTMzHwcdAg8IKwIvBjUPBy8INTUjFQ8JLwg9Ahc/BDM3NSMVNwOXBAoBEAIWAxsDIQQlBCoELQQvBTEFMgQyBTEFLwQtBCoEJQQhAxsDFgIQAQoEBAoBEAIWAxsDIQQlBCoELQQvBTEFMgQyBTEFLwQtBCoEJQQhAxsDFgIQAQoESgkPFBkeIiYpKy0tLS0rKSYiHhkUDwkDAwkPFBkeIiYpKy0tLS0rKSYiHhkUDwkD/fADAwMEBQUGBW9aBgUFBQQEAwIBAQIDBAQFBQUGWgECAwQEBQUFBgYFBQUEBAMCAVoGBQUFBAQDAgEBAgMEBAUFBQZabwUGBQUEAwMDAQECAwMDMgYFBgYdBgUFBQQEAwIBAwQEBQUFBgYFBQUEBAMCAUsBAQIDBAQFBQUGBQYFBQQDAwMB3wQFBQUGEBtLAwFcMgUxBS8ELQQqBCUEIQMbAxYCEAEKBAQKARACFgMbAyEEJQQqBC0ELwUxBTIEMgUxBS8ELQQqBCUEIQMbAxYCEAEKBAQKARACFgMbAyEEJQQqBC0ELwUxBTICLS0rKSYiHhkUDwkDAwkPFBkeIiYpKy0tLS0rKSYiHhkUDwkDAwkPFBkeIiYpKy0tAwUEBQMDAgJHAgIDAwUEBQYFBgUFBQQEAwIBATAFBgUEBQMDAgICAgMDBQQFBgUwAQECAwQEBQUFBgUGBQQFAwMCAkcCAgMDBQQFBgWOBQUFBQQDKgMDAgICAwMFBAUCAwQFAwMCAQEBAQIDAwUEBgUFkJAFBQYEBQMDAgEBAQECAwMFBAYFBbQFpAQDAgEBF1mDBAADAFH/uwOXAwEALwDJANUAAAEPCi8LPwsfCwUVFR8IPwk1MxUVHwg/BxUfBjsCPwg9Ai8HIyM1MzM/BzU1LwgjNTUvByMjDwcVFSMPCBUVHwczMxUjIw8HFzUzFQcjDwUDkwsRGB8kKS4xNDU3NzU0MS4pJB8YEQsEBAsRGB8kKS4xNDU3NzU0MS4pJB8YEQsE/agBAwMDBAUFBgUGBQUFBAQDAgEBSwECAwQEBQUFBgYFBQUEBAMBAgMEBAUFBQYdBgYFBjIDAwMCAQEDAwMEBQUGBW9aBgUFBQQEAwIBAQIDBAQFBQUGWgECAwQEBQUFBgYFBQUEBAMCAVoGBQUFBAQDAgEBAgMEBAUFBQZabwUGBQUEAwMDAdhLGxAGBQUFBAQBJzU0MS4pJB8YEQsEBAsRGB8kKS4xNDU3NzU0MS4pJB8YEQsEBAsRGB8kKS4xNDU3CLQFBQYEBQMDAgEBAQECAwMFBAYFBZCQBQUGBAUDAwIBAQEBAgMDBQQDAgUEBQMDAgICAwMqAwQFBQUFjgUGBQQFAwMCAkcCAgMDBQQFBgUGBQUFBAQDAgEBMAUGBQQFAwMCAgICAwMFBAUGBTABAQIDBAQFBQUGBQYFBAUDAwICRwICAwMFBAUGrINZFwEBAgMEBAAAAgBs//sDfALoAFQAgQAAAT8GMx8RFQ8FFxcVDwgjIy8CDwIjIy8INTc3LwU1PwoPCB8FFQcHPwMzHwMnJzU/BS8HAdQCAwQFBQUFBgUFBQUEAwJf6QYFBQQEAwICAQEBAwMErzIBAQIDAwQEBQUFBgUFBcvLBQUFBgUFBQQEAwMCAQEyrwQDAwEBAQICAwQEBQUG6X9GAwMEBAUFBa6CBAMCAgEBJZcFBQUGBQUFlyUBAQICAwSCrgUFBQQEAwMC0wQFBAMCAgEBAgIDBAUE1xgBAQMDBAQFBQYFBgUFBASc5gUFBgUFBAQDAwEBAgJ2dgICAQEDAwQEBQUGBQXmnAQEBQUGBQYFBQQEAwMBARhxoAUEBAMDAQESdAQFBAUGBQWrWAICAQECAlirBQUGBQQFBHQSAQEDAwQEBQAAAQB8AAoDbALYAIEAAAE/BjM3MzczMxczFzMfCTMfCBUXHQMHFQ8FFxcdAgcVDwcjByMHIycjJyMnJwcHIwcjByMnIycjLwc1Jz0CNzcvBTUnPQM3NT8IMzc3AeIBAQEBAgECAgECAgICAgIBAgIBAgEBAQFi8wECAgIBAgECAQEBAQEBAQEBAbYzAQEBAQEBAgECAQICAgIBAgICAgHT0wECAgICAQICAgIBAgECAQEBAQEBM7YBAQEBAQEBAQEBAgECAQICAgHzAswCAQIBAgEBAQEBAQEBAgECAQLfGAEBAQEBAQECAQICAgECAgICAgECAgEBo+4CAgIBAgICAQIBAgEBAQEBAQEBe3sBAQEBAQEBAQIBAgECAgIBAgIC7qMBAQICAQICAgICAQICAgECAQEBAQEBARgAAAIAMP/UA7gCnQBYAI0AAAEzHw4VERUPDiMhDwMjLwg1NSMjLw41ETU/DjMXDwcRHwczHwkVPwQhPwcRLwcDLAQUBxQGEgYQBQwECgMGAQICAQYDCgQMBRAGEgYUBxQE/nerBAUGBQYFBQQEBAMCAQYEFAcUBhIGEAUMBAoDBgECAgEGAwoEDAUQBhIGFAcUAwIPDQwKCQYEAQEEBgkKDA0PKAYFBQUEBAMCAQF8BAUFBQGTDw0MCgkGBAEBBAYJCgwNDwKdAgIGAgoEDQUPBhIHEwcUBP7DAxQHFAYSBhAFDAQKAwYBAm8DAQIBAQMCBAQFBQUGUQIBBgMKBAwFEAYSBhQHFAMBPQQUBxMHEgYPBQ0ECgIGAgJHAgMHCAsMDBD+xw8NDAoJBgQBAQECAwQEBQUFBjNRAgIBAQEEBgkKDA0PATkQDAwLCAcDAgABAEX/6gOjAocAfAAAATMXMzMXFzMXMx8IFRcXFRcVERUHFQcHFQ8LIwcHIwcjIQcHIwcrBScjLwQ1JzUnPQIjIycjJycjLws1Jyc1JzURNTc1Nzc1PwgzNzM3NzMzNzMDLAIUAgETAgESAQEQAQENAQEJAQYBAgIBBgEJAQENAQEQAQESAQITAQIUAv5xsAECAQECAQECAQECAQEBAQEBARsCFAIBEwIBEgEBEAEBDQEBCQEGAQICAQYBCQEBDQEBEAEBEgECEwECFAEChwIGAQoBDQEBEAEBEgIBEwIBFAL+wwEUAgETAgESAQEQAQENAQEJAQYBAnIBAQEBAQEBAQEBAgEBAmYCAQYBCQEBDQEBEAEBEgECEwECFAEBPQIUAQITAQISAQEQAQENAQoBBgIAAAIAg//YA2UC8ACRAN0AABMPBBUfBSE/BTUvBSMjLwc1NT8HOwIfEBUPESEvETU/EDsCHwcVFQ8HIyMFDwYjIy8HNREPBCMjLwg/CTMzHwkPCCMjLwQRFfQOCwkGAgIGCQsOEQHeEQ4LCQYCAgYJCw4RUQUGBQQFAwMCAgICAwMFBAUGBVQEGAUEFgQEEwQDDgMCCQEBAwEBAwEBCQIDDgMEEwQEFgQFGAT+HAQYBQQWBAQTBAMOAwIJAQEDAQEDAQEJAgMOAwQTBAQWBAUYBFQFBgUEBQMDAgICAgMDBQQFBgVRARECAwQEBQUFBgYFBQUEBAMCAWIFBAUGBQYFBQUEBAMCAQEBAQIDBJ4EBQUFBgYFBQUEngQDAgEBAQECAwQEBQUFBgUGBQQFYgGDBQkMDRHxEQ0MCQYCAgYJDA0R8RENDAkFAwECAwQEBQUFBgYFBQUEBAMCAQMBAQoCAg8DAxMEBBYFBBgF9gQYBAUWBAQTAwMPAwIJAQEDAQEDAQEJAgMPAwMTBAQWBQQYBPYFGAQFFgQEEwMDDwICCgEBAwECAwQEBQUFBgYFBQUEBAMCAagFBAUDAwICAgIDAwUEBQYFAY5iAwMCAgICAwMFBAUGBQYFBQUEnwMDAgICAgMDnwQFBQUGBQYFBAUDAwICAgIDA2L+cgUAAwBR/7sDlwMBAGEAkQDEAAABBxUPEiMHIycjLxI1JzU3NT8SMzczFzMfEhUXFTEvCw8LHws/CwcfBRUPCCMvCT0CPwczMx8HFRUDlwQKARACFgMbAyEEJQQqBC0ELwUxBTIEMgUxBS8ELQQqBCUEIQMbAxYCEAEKBAQKARACFgMbAyEEJQQqBC0ELwUxBTIEMgUxBS8ELQQqBCUEIQMbAxYCEAEKBEoJDxQZHiImKSstLS0tKykmIh4ZFA8JAwMJDxQZHiImKSstLS0tKykmIh4ZFA8JA7wEBAQCAgEBAQMDBAQFBQYFBgUFjgQEAwMCAQECAwQEBQUFBgYFBQUEBAMCAQFcMgUxBS8ELQQqBCUEIQMbAxYCEAEKBAQKARACFgMbAyEEJQQqBC0ELwUxBTIEMgUxBS8ELQQqBCUEIQMbAxYCEAEKBAQKARACFgMbAyEEJQQqBC0ELwUxBTICLS0rKSYiHhkUDwkDAwkPFBkeIiYpKy0tLS0rKSYiHhkUDwkDAwkPFBkeIiYpKy0tPQMEBQUFBQYFBgUEBAQCAgEBAQNTAwQEBAUFBtAGBQUFBAQDAgEBAgMEBAUFBQa8AAIAUf+7A5cDAQAvAGIAAAEPCi8LPwsfCyU1LwcjIw8HHQIfCTM/CDUvBgOTCxEYHyQpLjE0NTc3NTQxLikkHxgRCwQECxEYHyQpLjE0NTc3NTQxLikkHxgRCwT+gAECAwQEBQUFBgYFBQUEBAMCAQECAwMEBI4FBQYFBgUFBAQDAwEBAQICBAQEfQEnNTQxLikkHxgRCwQECxEYHyQpLjE0NTc3NTQxLikkHxgRCwQECxEYHyQpLjE0NTfIBgUFBQQEAwIBAQIDBAQFBQUG0AYFBQQEBANTAwEBAQICBAQEBQYFBgUFBQUEA0kAAwBR/7sDlwMBAGEAkQDdAAABBxUPEiMHIycjLxI1JzU3NT8SMzczFzMfEhUXFTEvCw8LHws/Cyc/AjMzHwcVFQ8IIyMvCDU1PwczMx8EETU/BzMzHwcVETcDlwQKARACFgMbAyEEJQQqBC0ELwUxBTIEMgUxBS8ELQQqBCUEIQMbAxYCEAEKBAQKARACFgMbAyEEJQQqBC0ELwUxBTIEMgUxBS8ELQQqBCUEIQMbAxYCEAEKBEoJDxQZHiImKSstLS0tKykmIh4ZFA8JAwMJDxQZHiImKSstLS0tKykmIh4ZFA8JA+MFBQUGBQYFBAUDAwICAgIDA44EBQUFBgYFBQUEjgMDAgICAgMDBQQFBgUGBQUFBFIBAgMEBAUFBQYGBQUFBAQDAgFSAVwyBTEFLwQtBCoEJQQhAxsDFgIQAQoEBAoBEAIWAxsDIQQlBCoELQQvBTEFMgQyBTEFLwQtBCoEJQQhAxsDFgIQAQoEBAoBEAIWAxsDIQQlBCoELQQvBTEFMgItLSspJiIeGRQPCQMDCQ8UGR4iJikrLS0tLSspJiIeGRQPCQMDCQ8UGR4iJikrLS0EAwIBAQIDBAQFBQUGBgUFBQSOAwMCAgICAwOOBAUFBQYGBQUFBAQDAgEBAgMEUQEZBgUFBQQEAwIBAQIDBAQFBQUG/udRAAIAUf+7A5cDAQAvAHsAAAEPCi8LPwsfCwURNS8HIyMPBxURLwQjIw8HFRUfCDMzPwg1NS8HIyMPAwOTCxEYHyQpLjE0NTc3NTQxLikkHxgRCwQECxEYHyQpLjE0NTc3NTQxLikkHxgRCwT+gAECAwQEBQUFBgYFBQUEBAMCAVIEBQUFBgUGBQQFAwMCAgICAwOOBAUFBQYGBQUFBI4DAwICAgIDAwUEBQYFBgUFBQQBJzU0MS4pJB8YEQsEBAsRGB8kKS4xNDU3NzU0MS4pJB8YEQsEBAsRGB8kKS4xNDU3UQEZBgUFBQQEAwIBAQIDBAQFBQUG/udRBAMCAQECAwQEBQUFBgYFBQUEjgMDAgICAgMDjgQFBQUGBgUFBQQEAwIBAQIDBAAAAwBR/9UDbQLCAHsAqwDHAAABPwMhMx8LHQIXFRcVDw4jFxUXDwwjLwoPBSsCLxARPxA7Ah8GExcXMz8DNScnPwgzMz8ELwI3LwUhFxURFQcfAxMDPwQRLwUjDwURHwUzASAEBQYFAZQEEggRBxAGDQUKAwcCLgMBBQECDQIEEgUEFwUFGQarFgEBAQcCAw0EBREGBRUGBRYGBRQGBBEFBwOHAgQNBAUOBEMFDgQFDQQECwQDCAMCBQIBAQEBAQECBQIDCAMECwQEDQUEDgVDBA4FBA0EBAHECQoKCQkGAxwBAQECAwQEBQUFBtIRDQoHAwIvAQECBgcJCgz+fwECAwUDBIzuBQQCAgEBAgIEBQc+BwQEAwIBAQIDBAQHPgKzAwIBAQICBgMJBQ0GDwcQBgYGA+sDGgUFGQUFFwQEEgMDCwIBBAGGBhUGBhQGBREEBAwDAgYBAQEBCAMDDwUKBPkBAgYBAQICAQEGAgIJAwMMBAQNBAUOBAEcBA4FBA0EBAwDAwkCAgYBAQICAQEGAgIB/XUIBAIGCAoNrQYFBgUFBAMDAwEDBgoNDhLwBgYECQcFBAEGBP7kBAsBBAQF/vwBEAEDBAUHARYHBQQDAQEBAQMEBQf+6gcFBAMBAQAAAgBs/+gDWgKmAG0AiQAAATU3NTc1PwUzNzsCITMXMzMfChUXFRcdAgcfAwcVBxUHFQcVDwQjByMHIwcrAhcdBA8LIwcHIyMnJyMjJyMvBTUnAzUnNSc1By8FET8FMx8FEQ8FASQBAQEBAQEBAgECAQIBAZQCEgICEQECDwIBDQIBCgEHAQEuAQIBAQUBDQECEgEBAhcBAgEZAQLBGQEGAQEBDQEBAhECAgEVAgIBFgIBAhQCAQIQAQEIAY4BAX0PDwwJBgICBgkNDg8pDw8MCQYCAgYJDA8PApYCAgECAQECAQEBAQECBgEBCQEBDQEBDwICEAICAQICBu4CGQECAhgCAgEWAgEBEgEBDAEEngEBFgECAhQCAgERAgEBDAEBBgEBAQkBAQ4CAQkBAQEHAQIBAgINAgYJDA4PARwPDgwJBgICBgkMDg/+5A8ODAkGAgAFAFH/uwOXAwEAEwAnAIkAuQDNAAABDwIvBD8EHwQHFw8CLwQ/BB8EBwUVDxIjByMnIy8SNSc1NzU/EjM3MxczHxIVFxUxFS8KDwsfCz8LJw8DLwQ/BB8EBwF3Cw8QEA4MBwMDBwwOEBAPCwgCAp8LDxAQDwsIAgIICw8QEA8LCAICAW0KARACFgMbAyEEJQQqBC0ELwUxBTIEMgUxBS8ELQQqBCUEIQMbAxYCEAEKBAQKARACFgMbAyEEJQQqBC0ELwUxBTIEMgUxBS8ELQQqBCUEIQMbAxYCEAEKBFMPFBkeIiYpKy0tLS0rKSYiHhkUDwkDAwkPFBkeIiYpKy0tLS0rKSYiHhkUDwkDA4gMDhAQDwsIAgIICw8QEA4MBwMDAT8LCAICCAsPEBAPCwgCAggLDxAQDwsIAgIICw8QEA8LCAICCAsPEBAkBTEFLwQtBCoEJQQhAxsDFgIQAQoEBAoBEAIWAxsDIQQlBCoELQQvBTEFMgQyBTEFLwQtBCoEJQQhAxsDFgIQAQoEBAoBEAIWAxsDIQQlBCoELQQvBTEFMgICXCspJiIeGRQPCQMDCQ8UGR4iJikrLS0tLSspJiIeGRQPCQMDCQ8UGR4iJikrLS0tTAsIAgIICw8QEA8LCAICCAsPEBAABAA4ADQDsAKIAG4AngD+AS4AABM/FzM3MxczHxgPGCMHIycjLxgxHws/Cy8LDwsFBxUPEiMHIycjLxI1JzU3NT8SMzczFzMfEhUXLwsPCx8LPws5AQIDIgMiASICIgEiAiICIgIiAyIDIgQiBCIEIgQiBCIDIgMiAiICIgIiASICIgEiAyIDAgEBAQECAyIDIgEiAiIBIgIiAiICIgMiAyIEIgQiBCIEIgQiAyIDIgIiAiICIgEiAiIBIgMiAwIBAWEgISAhICAfHx8eHh4eHx8fICAhICEgEREgISAhICAfHx8eHh4eHx8fICAhICEgEQIMAQQBBQIHAgkDCwMNAw4EDwQPBRAEEQQRBBAFDwQPBA4DDQMLAwkCBwIFAQQBAQQBBQIHAgkDCwMNAw4EDwQPBRAEEQQRBBAFDwQPBA4DDQMLAwkCBwIFAQQBRwMDBQcICQkLCwsMDAsLCwkJCAcFAwMBAQMDBQcICQkLCwsMDAsLCwkJCAcFAwMBAWQFBQUuBCQCIQEdAhoBGAEUAREBDQIJAQYCAgYBCQINAREBFAEYARoCHQEhAiQELgUFBQYGBQUFLgQkAiEBHQIaARgBFAERAQ0CCQEGAgIGAQkCDQERARQBGAEaAh0BIQIkBC4FBQYFGCIgHBoWEhAMCAUCAgUIDBASFhocICIYGCIgHBoWEhAMCAUCAgUIDBASFhocICIYAhEEEAUPBA8EDgMNAwsDCQIHAgUBBAEBBAEFAgcCCQMLAw0DDgQPBA8FEAQRBBEEEAUPBA8EDgMNAwsDCQIHAgUBBAEBBAEFAgcCCQMLAw0DDgQPBA8FEAQRCgsLCwkJCAcFAwMBAQMDBQcICQkLCwsMDAsLCwkJCAcFAwMBAQMDBQcICQkLCwsMAAACAE7/5QOaAtsATAB0AAABPwkzMx8MFQ8GAQ8DIy8DAS8GNT8MMzMfCBMBNzcvBA8KIyMvCg8EFxcB9AwDBCoFBTcFBj0GBj0FBjUFBSkDAxcCAQQBEQEtAgME/rsFBQUGBgYFBQX+uwQDAi0BEQEEAQIXAwMpBQU1BgU9BgY9BgU3BQUqBAMMAScpDwMTIisxMiwjFwMDBAUFEwYGBgYTBQUEAwMXIywyMSsiEwMPKQJZGwUFLAQDHQICCQwBAx4DBC8FBTkGBT4GBjsDgQUFBP7cBAICAQECAgQBJAQFBYEDOwYGPgUGOQUFLwQDHgMBDAkCAh0DBCwFBf3EAQh4NDIvJRkJBxgkMwUEBAMCBwICBwIDBAQFMyQYBwkZJS8yNHgAAwBqAA8DfgLXAMgA6AEIAAATFzMfDR0CDw8rAi8NNScnNTc3NT8ENTU/EjMfEhUVHwQVFxcVBwcVDw0rAi8PPQI/DTM3NzMXMzUvCQ8JFTM3MwcHMRUPBhUfBTM/BTUvBQUPBBUfBTM/BTUvBjUxJyPdDwUEDgUDDAQDCQMCBgEBAgIBAQYCAwkDBAwDBQ4EBQ8EEQUPBAUOBAQMAwMKAgIGAgIBAQICBgICAgQBDQEVAhwEIgQpBS0FMgU0BjUGNQY0BTIFLQUpBCIEHAIVAQ0BBAICAgYCAgEBAgIGAgIKAwMMBAQOBQQPBREEDwUEDgUDDAQDCQMCBgEBAgIBAQYCAwkDBAwDBQ4EBQ8EEQUBBAsSGSAkKSwvMDAvLCkkIBkSCwQBBREPCAEBAgMEBAIBAgQFBQgMCQUFAwMBAQMDBQUJAjMFBQMDAQEDAwUFCQwIBQUEAgECBAQDAgEBCAwBVwICBgICCgMDDAQEDgUEDwWOBA8FBA4FAwwEAwkDAgYBAQICAQEGAgMJAwQMAwUOBAUPBI4FDwQFDgQEAi8DNQY0BTIFLQUpBCIEHAIVAQ0BBAQBDQEVAhwEIgQpBS0FMgU0BjUDLwIEBA4FBA8FjgQPBQQOBQMMBAMJAwIGAQECAgEBBgIDCQMEDAMFDgQFDwSOBQ8EBQ4EBAwDAwoCAgYCAgEBBjEvLCkkIBkSCwQECxIZICQpLC8xBgFHARoGBQUFBAQBaQkFBQMDAQEDAwUFCYkIBQUEAgEBAgQFBQiJCQUFAwMBAQMDBQUJaQEEBAUFBQYaAQADADD/1AO4As8AfwC3AQoAAAEfCxURFQ8OHwUPCS8FIQ8DIy8INTUjIy8ONRE1PwwvBD8JHwUhMxcXAx8FFRUXMz8HES8HIRchMx8HFRUPCCMXMzMXBS8INTU/BzMzJyMvCDU1PwczMycjDwcRHwczHwkVPwQzJwNfBhIGEAUMBAoDBgECAgEGAwoEDAUQBhIGFAcKIAQDAgEBAQECAwQEBQUFBgUGBQQFUf7MqwQFBgUGBQUEBAQDAgEGBBQHFAYSBhAFDAQKAwYBAgIBBgMKBAwFEAYSBgMCAwIBAQEBAgMEBAUFBQYFBgUEBScCRQQUB/wFBAQDAgGSNw8NDAoJBgQBAQQGCQoMDQ/+A3kBLgYFBQUEBAMCAQECAwQEBQUFBudPAgYF/skGBQUFBAQDAgEBAgMEBAUFBQbGT3cGBQUFBAQDAgEBAgMEBAUFBQYweQ0PDQwKCQYEAQEEBgkKDA0PKAYFBQUEBAMCAQF8BAUFBfhwApMCCgQNBQ8GEgcTBxQE/sMDFAcUBhIGEAUMBAoDBgEBIAUEBQYFBgUFBQQEAwIBAQEBAgMEUW8DAQIBAQMCBAQFBQUGUQIBBgMKBAwFEAYSBhQHFAMBPQQUBxMHEgYPBQ0ECgIBAwQFBgUGBQUFBAQDAgEBAQECAwQnAgL+qgMDBQQFBgUCkgEEBgkKDA0PATkQDAwLCAcDAnkCAgMDBQQFBgUGBQUFBAQDAgEBTwJFAQECAwQEBQUFBgUGBQQFAwMCAk8BAQIDBAQFBQUGBQYFBAUDAwICeQIDBwgLDAwQ/scPDQwKCQYEAQEBAgMEBAUFBQYzUQICAQFwAAAABAA2AAEAAAAAAAEACwAAAAEAAAAAAAIABwALAAMAAQQJAAEAFgASAAMAAQQJAAIADgAoYXBwbGVfaWNvbnNSZWd1bGFyAGEAcABwAGwAZQBfAGkAYwBvAG4AcwBSAGUAZwB1AGwAYQByAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAAQIBAwEEAQUBBgEHAQgBCQEKAQsBDAENAQ4BDwEQAREBEgETARQBFQEWARcBGAEZBHBsYXkJcGxheV9maWxsB2Rhbm1ha3UMZGFubWFrdV9maWxsBGxpa2UJbGlrZV9maWxsBGNvaW4JY29pbl9maWxsBHN0YXIJc3Rhcl9maWxsB2NvbW1lbnQMY29tbWVudF9maWxsBXNoYXJlC3dhdGNoX2xhdGVyEHdhdGNoX2xhdGVyX2ZpbGwIZG93bmxvYWQNZG93bmxvYWRfZmlsbAdkaXNsaWtlDGRpc2xpa2VfZmlsbARtb3JlA2V5ZQVoZWFydApoZWFkcGhvbmVzBmRtX29mZgAA'))
+          open('lib/common/widgets/apple_icons.dart', 'wb').write(base64.b64decode('Ly8gaWdub3JlX2Zvcl9maWxlOiBjb25zdGFudF9pZGVudGlmaWVyX25hbWVzCgppbXBvcnQgJ3BhY2thZ2U6Zmx1dHRlci93aWRnZXRzLmRhcnQnIHNob3cgSWNvbkRhdGE7CgphYnN0cmFjdCBmaW5hbCBjbGFzcyBBcHBsZUljb25zIHsKICBzdGF0aWMgY29uc3QgX2tGb250RmFtID0gJ2FwcGxlX2ljb25zJzsKCiAgc3RhdGljIGNvbnN0IEljb25EYXRhIHBsYXkgPSBJY29uRGF0YSgweGU5MDAsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIHBsYXlGaWxsID0gSWNvbkRhdGEoMHhlOTAxLCBmb250RmFtaWx5OiBfa0ZvbnRGYW0pOwogIHN0YXRpYyBjb25zdCBJY29uRGF0YSBkYW5tYWt1ID0gSWNvbkRhdGEoMHhlOTAyLCBmb250RmFtaWx5OiBfa0ZvbnRGYW0pOwogIHN0YXRpYyBjb25zdCBJY29uRGF0YSBkYW5tYWt1RmlsbCA9IEljb25EYXRhKDB4ZTkwMywgZm9udEZhbWlseTogX2tGb250RmFtKTsKICBzdGF0aWMgY29uc3QgSWNvbkRhdGEgbGlrZSA9IEljb25EYXRhKDB4ZTkwNCwgZm9udEZhbWlseTogX2tGb250RmFtKTsKICBzdGF0aWMgY29uc3QgSWNvbkRhdGEgbGlrZUZpbGwgPSBJY29uRGF0YSgweGU5MDUsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIGNvaW4gPSBJY29uRGF0YSgweGU5MDYsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIGNvaW5GaWxsID0gSWNvbkRhdGEoMHhlOTA3LCBmb250RmFtaWx5OiBfa0ZvbnRGYW0pOwogIHN0YXRpYyBjb25zdCBJY29uRGF0YSBzdGFyID0gSWNvbkRhdGEoMHhlOTA4LCBmb250RmFtaWx5OiBfa0ZvbnRGYW0pOwogIHN0YXRpYyBjb25zdCBJY29uRGF0YSBzdGFyRmlsbCA9IEljb25EYXRhKDB4ZTkwOSwgZm9udEZhbWlseTogX2tGb250RmFtKTsKICBzdGF0aWMgY29uc3QgSWNvbkRhdGEgY29tbWVudCA9IEljb25EYXRhKDB4ZTkwYSwgZm9udEZhbWlseTogX2tGb250RmFtKTsKICBzdGF0aWMgY29uc3QgSWNvbkRhdGEgY29tbWVudEZpbGwgPSBJY29uRGF0YSgweGU5MGIsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIHNoYXJlID0gSWNvbkRhdGEoMHhlOTBjLCBmb250RmFtaWx5OiBfa0ZvbnRGYW0pOwogIHN0YXRpYyBjb25zdCBJY29uRGF0YSB3YXRjaExhdGVyID0gSWNvbkRhdGEoMHhlOTBkLCBmb250RmFtaWx5OiBfa0ZvbnRGYW0pOwogIHN0YXRpYyBjb25zdCBJY29uRGF0YSB3YXRjaExhdGVyRmlsbCA9IEljb25EYXRhKDB4ZTkwZSwgZm9udEZhbWlseTogX2tGb250RmFtKTsKICBzdGF0aWMgY29uc3QgSWNvbkRhdGEgZG93bmxvYWQgPSBJY29uRGF0YSgweGU5MGYsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIGRvd25sb2FkRmlsbCA9IEljb25EYXRhKDB4ZTkxMCwgZm9udEZhbWlseTogX2tGb250RmFtKTsKICBzdGF0aWMgY29uc3QgSWNvbkRhdGEgZGlzbGlrZSA9IEljb25EYXRhKDB4ZTkxMSwgZm9udEZhbWlseTogX2tGb250RmFtKTsKICBzdGF0aWMgY29uc3QgSWNvbkRhdGEgZGlzbGlrZUZpbGwgPSBJY29uRGF0YSgweGU5MTIsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIG1vcmUgPSBJY29uRGF0YSgweGU5MTMsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIGV5ZSA9IEljb25EYXRhKDB4ZTkxNCwgZm9udEZhbWlseTogX2tGb250RmFtKTsKICBzdGF0aWMgY29uc3QgSWNvbkRhdGEgaGVhcnQgPSBJY29uRGF0YSgweGU5MTUsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIGhlYWRwaG9uZXMgPSBJY29uRGF0YSgweGU5MTYsIGZvbnRGYW1pbHk6IF9rRm9udEZhbSk7CiAgc3RhdGljIGNvbnN0IEljb25EYXRhIGRtT2ZmID0gSWNvbkRhdGEoMHhlOTE3LCBmb250RmFtaWx5OiBfa0ZvbnRGYW0pOwp9Cg=='))
+          open('lib/models/common/stat_type.dart', 'wb').write(base64.b64decode('aW1wb3J0ICdwYWNrYWdlOlBpbGlQbHVzL2NvbW1vbi93aWRnZXRzL2FwcGxlX2ljb25zLmRhcnQnOwppbXBvcnQgJ3BhY2thZ2U6bWF0ZXJpYWxfdWkvbWF0ZXJpYWxfdWkuZGFydCcgc2hvdyBJY29uRGF0YSwgSWNvbnM7CgplbnVtIFN0YXRUeXBlIHsKICB2aWV3KEljb25zLnJlbW92ZV9yZWRfZXllX291dGxpbmVkLCBBcHBsZUljb25zLmV5ZSwgJ+ingueciycpLAogIGRhbm1ha3UoSWNvbnMuc3VidGl0bGVzX291dGxpbmVkLCBBcHBsZUljb25zLmRhbm1ha3UsICflvLnluZUnKSwKICBsaWtlKEljb25zLnRodW1iX3VwX291dGxpbmVkLCBBcHBsZUljb25zLmxpa2UsICfngrnotZ4nKSwKICByZXBseShJY29ucy5jb21tZW50X291dGxpbmVkLCBBcHBsZUljb25zLmNvbW1lbnQsICfor4TorronKSwKICBmb2xsb3coSWNvbnMuZmF2b3JpdGVfYm9yZGVyLCBBcHBsZUljb25zLmhlYXJ0LCAn5YWz5rOoJyksCiAgcGxheShJY29ucy5wbGF5X2NpcmNsZV9vdXRsaW5lZCwgQXBwbGVJY29ucy5wbGF5LCAn5pKt5pS+JyksCiAgbGlzdGVuKEljb25zLmhlYWRzZXRfb3V0bGluZWQsIEFwcGxlSWNvbnMuaGVhZHBob25lcywgJ+aSreaUvicpLAogIDsKCiAgZmluYWwgSWNvbkRhdGEgaWNvbkRhdGE7CiAgZmluYWwgSWNvbkRhdGEgYXBwbGVJY29uRGF0YTsKICBmaW5hbCBTdHJpbmcgbGFiZWw7CiAgY29uc3QgU3RhdFR5cGUodGhpcy5pY29uRGF0YSwgdGhpcy5hcHBsZUljb25EYXRhLCB0aGlzLmxhYmVsKTsKfQo='))
+          p = open('pubspec.yaml').read()
+          if 'family: apple_icons' not in p:
+              old_f = '    - family: custom_icon\n      fonts:\n        - asset: assets/fonts/custom_icon.ttf'
+              new_f = old_f + '\n    - family: apple_icons\n      fonts:\n        - asset: assets/fonts/apple_icons.ttf'
+              assert old_f in p
+              open('pubspec.yaml', 'w').write(p.replace(old_f, new_f, 1))
+          sd = open('lib/common/widgets/stat/stat.dart').read()
+          if 'storage_pref.dart' not in sd:
+              sd = sd.replace("import 'package:PiliPlus/utils/num_utils.dart';", "import 'package:PiliPlus/utils/num_utils.dart';\nimport 'package:PiliPlus/utils/storage_pref.dart';", 1)
+          sd = sd.replace('type.iconData,', 'Pref.appleStyleUi ? type.appleIconData : type.iconData,', 1)
+          open('lib/common/widgets/stat/stat.dart', 'w').write(sd)
+          ugc = open('lib/pages/video/introduction/ugc/view.dart').read()
+          if 'apple_icons.dart' not in ugc:
+              ugc = ugc.replace("import 'package:PiliPlus/common/widgets/custom_icon.dart';", "import 'package:PiliPlus/common/widgets/apple_icons.dart';\nimport 'package:PiliPlus/common/widgets/custom_icon.dart';", 1)
+          ugc = ugc.replace('final colorScheme = Theme.of(context).colorScheme;', 'final useApple = Pref.appleStyleUi; final colorScheme = Theme.of(context).colorScheme;', 1)
+          ugc = ugc.replace('liked ? Icons.thumb_up : Icons.thumb_up_outlined', 'useApple ? (liked ? AppleIcons.likeFill : AppleIcons.like) : (liked ? Icons.thumb_up : Icons.thumb_up_outlined)', 1)
+          ugc = ugc.replace('coined ? Icons.monetization_on : Icons.monetization_on_outlined', 'useApple ? (coined ? AppleIcons.coinFill : AppleIcons.coin) : (coined ? Icons.monetization_on : Icons.monetization_on_outlined)', 1)
+          ugc = ugc.replace('faved ? Icons.star : Icons.star_outline', 'useApple ? (faved ? AppleIcons.starFill : AppleIcons.star) : (faved ? Icons.star : Icons.star_outline)', 1)
+          ugc = ugc.replace("tile(icon: Icons.more_horiz, label: '更多'", "tile(icon: useApple ? AppleIcons.more : Icons.more_horiz, label: '更多'", 1)
+          ugc = ugc.replace("actionRow(Icons.download_outlined, cs.primary, '离线缓存'", "actionRow(useApple ? AppleIcons.download : Icons.download_outlined, cs.primary, '离线缓存'", 1)
+          ugc = ugc.replace("actionRow(Icons.watch_later_outlined, cs.secondary, '稍后再看'", "actionRow(useApple ? AppleIcons.watchLater : Icons.watch_later_outlined, cs.secondary, '稍后再看'", 1)
+          ugc = ugc.replace("actionRow(Icons.share_outlined, cs.tertiary, '分享'", "actionRow(useApple ? AppleIcons.share : Icons.share_outlined, cs.tertiary, '分享'", 1)
+          ugc = ugc.replace("actionRow(Icons.thumb_down_outlined, cs.error, '点踩'", "actionRow(useApple ? AppleIcons.dislike : Icons.thumb_down_outlined, cs.error, '点踩'", 1)
+          ugc = ugc.replace('icon: Icon(useModern ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp),\n              selectIcon: Icon(useModern ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp),', 'icon: Icon(useApple ? AppleIcons.like : (useModern ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),\n              selectIcon: Icon(useApple ? AppleIcons.likeFill : (useModern ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp)),', 1)
+          ugc = ugc.replace('icon: Icon(useModern ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown),\n              selectIcon: Icon(useModern ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown),', 'icon: Icon(useApple ? AppleIcons.dislike : (useModern ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown)),\n              selectIcon: Icon(useApple ? AppleIcons.dislikeFill : (useModern ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown)),', 1)
+          ugc = ugc.replace('icon: Icon(useModern ? Icons.monetization_on_outlined : FontAwesomeIcons.b),\n              selectIcon: Icon(useModern ? Icons.monetization_on_rounded : FontAwesomeIcons.b),', 'icon: Icon(useApple ? AppleIcons.coin : (useModern ? Icons.monetization_on_outlined : FontAwesomeIcons.b)),\n              selectIcon: Icon(useApple ? AppleIcons.coinFill : (useModern ? Icons.monetization_on_rounded : FontAwesomeIcons.b)),', 1)
+          ugc = ugc.replace('icon: Icon(useModern ? Icons.star_outline_rounded : FontAwesomeIcons.star),\n              selectIcon: Icon(useModern ? Icons.star_rounded : FontAwesomeIcons.solidStar),', 'icon: Icon(useApple ? AppleIcons.star : (useModern ? Icons.star_outline_rounded : FontAwesomeIcons.star)),\n              selectIcon: Icon(useApple ? AppleIcons.starFill : (useModern ? Icons.star_rounded : FontAwesomeIcons.solidStar)),', 1)
+          ugc = ugc.replace('icon: Icon(useModern ? Icons.download_rounded : CustomIcons.download),', 'icon: Icon(useApple ? AppleIcons.download : (useModern ? Icons.download_rounded : CustomIcons.download)),', 1)
+          ugc = ugc.replace('icon: Icon(useModern ? Icons.watch_later_outlined : FontAwesomeIcons.clock),\n              selectIcon: Icon(useModern ? Icons.watch_later_rounded : FontAwesomeIcons.solidClock),', 'icon: Icon(useApple ? AppleIcons.watchLater : (useModern ? Icons.watch_later_outlined : FontAwesomeIcons.clock)),\n              selectIcon: Icon(useApple ? AppleIcons.watchLaterFill : (useModern ? Icons.watch_later_rounded : FontAwesomeIcons.solidClock)),', 1)
+          ugc = ugc.replace('icon: Icon(useModern ? Icons.share_rounded : FontAwesomeIcons.shareFromSquare),', 'icon: Icon(useApple ? AppleIcons.share : (useModern ? Icons.share_rounded : FontAwesomeIcons.shareFromSquare)),', 1)
+          ugc = ugc.replace('icon: const Icon(Icons.more_horiz_rounded),', 'icon: const Icon(AppleIcons.more),', 1)
+          open('lib/pages/video/introduction/ugc/view.dart', 'w').write(ugc)
+          pgc = open('lib/pages/video/introduction/pgc/view.dart').read()
+          if 'apple_icons.dart' not in pgc:
+              pgc = pgc.replace("import 'package:PiliPlus/common/widgets/custom_icon.dart';", "import 'package:PiliPlus/common/widgets/apple_icons.dart';\nimport 'package:PiliPlus/common/widgets/custom_icon.dart';", 1)
+          pgc = pgc.replace('final useModernIcons = Pref.modernCardUi || Pref.appleStyleUi;', 'final useApple = Pref.appleStyleUi; final useModernIcons = Pref.modernCardUi || useApple;', 1)
+          pgc = pgc.replace('icon: Icon(useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp),\n              selectIcon: Icon(useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp),', 'icon: Icon(useApple ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),\n              selectIcon: Icon(useApple ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp)),', 1)
+          pgc = pgc.replace('icon: Icon(useModernIcons ? Icons.monetization_on_outlined : FontAwesomeIcons.b),\n              selectIcon: Icon(useModernIcons ? Icons.monetization_on_rounded : FontAwesomeIcons.b),', 'icon: Icon(useApple ? AppleIcons.coin : (useModernIcons ? Icons.monetization_on_outlined : FontAwesomeIcons.b)),\n              selectIcon: Icon(useApple ? AppleIcons.coinFill : (useModernIcons ? Icons.monetization_on_rounded : FontAwesomeIcons.b)),', 1)
+          pgc = pgc.replace('icon: Icon(useModernIcons ? Icons.star_outline_rounded : FontAwesomeIcons.star),\n              selectIcon: Icon(useModernIcons ? Icons.star_rounded : FontAwesomeIcons.solidStar),', 'icon: Icon(useApple ? AppleIcons.star : (useModernIcons ? Icons.star_outline_rounded : FontAwesomeIcons.star)),\n              selectIcon: Icon(useApple ? AppleIcons.starFill : (useModernIcons ? Icons.star_rounded : FontAwesomeIcons.solidStar)),', 1)
+          pgc = pgc.replace('icon: Icon(useModernIcons ? Icons.download_rounded : CustomIcons.download),', 'icon: Icon(useApple ? AppleIcons.download : (useModernIcons ? Icons.download_rounded : CustomIcons.download)),', 1)
+          pgc = pgc.replace('icon: Icon(useModernIcons ? Icons.watch_later_outlined : FontAwesomeIcons.clock),\n              selectIcon: Icon(useModernIcons ? Icons.watch_later_rounded : FontAwesomeIcons.solidClock),', 'icon: Icon(useApple ? AppleIcons.watchLater : (useModernIcons ? Icons.watch_later_outlined : FontAwesomeIcons.clock)),\n              selectIcon: Icon(useApple ? AppleIcons.watchLaterFill : (useModernIcons ? Icons.watch_later_rounded : FontAwesomeIcons.solidClock)),', 1)
+          pgc = pgc.replace('icon: Icon(useModernIcons ? Icons.share_rounded : FontAwesomeIcons.shareFromSquare),', 'icon: Icon(useApple ? AppleIcons.share : (useModernIcons ? Icons.share_rounded : FontAwesomeIcons.shareFromSquare)),', 1)
+          open('lib/pages/video/introduction/pgc/view.dart', 'w').write(pgc)
+          ap = open('lib/pages/dynamics/widgets/action_panel.dart').read()
+          if 'apple_icons.dart' not in ap:
+              ap = ap.replace("import 'package:PiliPlus/utils/num_utils.dart';", "import 'package:PiliPlus/common/widgets/apple_icons.dart';\nimport 'package:PiliPlus/utils/num_utils.dart';", 1)
+          ap = ap.replace('final useModernIcons = Pref.modernCardUi || Pref.appleStyleUi;', 'final useApple = Pref.appleStyleUi; final useModernIcons = Pref.modernCardUi || useApple;', 1)
+          ap = ap.replace('useModernIcons ? Icons.repeat_rounded :   FontAwesomeIcons.shareFromSquare,', 'useApple ? AppleIcons.share : (useModernIcons ? Icons.repeat_rounded : FontAwesomeIcons.shareFromSquare),', 1)
+          ap = ap.replace('useModernIcons ? Icons.chat_bubble_outline_rounded :    FontAwesomeIcons.comment,', 'useApple ? AppleIcons.comment : (useModernIcons ? Icons.chat_bubble_outline_rounded : FontAwesomeIcons.comment),', 1)
+          ap = ap.replace('icon = useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp;', 'icon = useApple ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp);', 1)
+          ap = ap.replace('icon = useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp;', 'icon = useApple ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp);', 1)
+          open('lib/pages/dynamics/widgets/action_panel.dart', 'w').write(ap)
+          zg = open('lib/pages/video/reply/widgets/zan_grpc.dart').read()
+          if 'apple_icons.dart' not in zg:
+              zg = zg.replace("import 'package:PiliPlus/utils/num_utils.dart';", "import 'package:PiliPlus/common/widgets/apple_icons.dart';\nimport 'package:PiliPlus/utils/num_utils.dart';", 1)
+          zg = zg.replace('final useModernIcons = Pref.modernCardUi || Pref.appleStyleUi;', 'final useApple = Pref.appleStyleUi; final useModernIcons = Pref.modernCardUi || useApple;', 1)
+          zg = zg.replace('? useModernIcons ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown\n                  : useModernIcons ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown,', '? (useApple ? AppleIcons.dislikeFill : (useModernIcons ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown))\n                  : (useApple ? AppleIcons.dislike : (useModernIcons ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown)),', 1)
+          zg = zg.replace('? useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp\n                      : useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp,', '? (useApple ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp))\n                      : (useApple ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),', 1)
+          open('lib/pages/video/reply/widgets/zan_grpc.dart', 'w').write(zg)
+          vv = open('lib/pages/video/view.dart').read()
+          if 'apple_icons.dart' not in vv:
+              vv = vv.replace("import 'package:PiliPlus/common/widgets/custom_icon.dart';", "import 'package:PiliPlus/common/widgets/apple_icons.dart';\nimport 'package:PiliPlus/common/widgets/custom_icon.dart';", 1)
+          vv = vv.replace('? CustomIcons.dm_on\n                          : CustomIcons.dm_off,', '? (Pref.appleStyleUi ? AppleIcons.danmakuFill : CustomIcons.dm_on)\n                          : (Pref.appleStyleUi ? AppleIcons.dmOff : CustomIcons.dm_off),', 1)
+          open('lib/pages/video/view.dart', 'w').write(vv)
+          EOF
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'feat: add Apple SF-style icon font and apply to Apple UI' || exit 0
+          git push
