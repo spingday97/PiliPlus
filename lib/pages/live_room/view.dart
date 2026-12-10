@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';
 import 'dart:io';
 import 'dart:math';
@@ -1015,14 +1016,18 @@ captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(
                         style: IconButton.styleFrom(padding: .zero),
                         onPressed: liveController.toggleDanmaku,
                         icon: enableShowLiveDanmaku
-                            ? const Icon(
+                            ? Icon(
                                 size: 22,
-                                CustomIcons.dm_on,
+                                Pref.appleStyleUi
+                                    ? AppleIcons.danmaku
+                                    : CustomIcons.dm_on,
                                 color: baseWhite,
                               )
-                            : const Icon(
+                            : Icon(
                                 size: 22,
-                                CustomIcons.dm_off,
+                                Pref.appleStyleUi
+                                    ? AppleIcons.dmOff
+                                    : CustomIcons.dm_off,
                                 color: baseWhite,
                               ),
                       ),

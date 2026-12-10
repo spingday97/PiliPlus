@@ -29,4 +29,18 @@ abstract final class AppleIcons {
   static const IconData heart = IconData(0xe915, fontFamily: _kFontFam);
   static const IconData headphones = IconData(0xe916, fontFamily: _kFontFam);
   static const IconData dmOff = IconData(0xe917, fontFamily: _kFontFam);
+  static const IconData home = IconData(0xe918, fontFamily: _kFontFam);
+  static const IconData homeFill = IconData(0xe919, fontFamily: _kFontFam);
+  static const IconData dynamic = IconData(0xe91a, fontFamily: _kFontFam);
+  static const IconData dynamicFill = IconData(0xe91b, fontFamily: _kFontFam);
+  static const IconData person = IconData(0xe91c, fontFamily: _kFontFam);
+  static const IconData personFill = IconData(0xe91d, fontFamily: _kFontFam);
+  static const IconData search = IconData(0xe91e, fontFamily: _kFontFam);
+  static const IconData bell = IconData(0xe91f, fontFamily: _kFontFam);
+  static const IconData refresh = IconData(0xe920, fontFamily: _kFontFam);
+  static const IconData ellipsis = IconData(0xe921, fontFamily: _kFontFam);
+  static const IconData settings = IconData(0xe922, fontFamily: _kFontFam);
+  static const IconData subscriptions = IconData(0xe923, fontFamily: _kFontFam);
+  static const IconData history = IconData(0xe924, fontFamily: _kFontFam);
+  static const IconData dmSettings = IconData(0xe925, fontFamily: _kFontFam);
 }

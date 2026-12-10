@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:io';
 import 'dart:math';
 
@@ -298,7 +300,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                 // ),
                 Expanded(
                   child: textIconButton(
-                    icon: CustomIcons.share_node,
+                    icon: Pref.appleStyleUi ? AppleIcons.share : CustomIcons.share_node,
                     text: '分享',
                     onPressed: () => ShareUtils.shareText(controller.shareUrl),
                   ),
@@ -306,8 +308,8 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                 Expanded(
                   child: Builder(
                     builder: (context) => textIconButton(
-                      icon: FontAwesomeIcons.thumbsUp,
-                      activatedIcon: FontAwesomeIcons.solidThumbsUp,
+                      icon: Pref.appleStyleUi ? AppleIcons.like : FontAwesomeIcons.thumbsUp,
+                      activatedIcon: Pref.appleStyleUi ? AppleIcons.likeFill : FontAwesomeIcons.solidThumbsUp,
                       text: '点赞',
                       count: item.wishCount,
                       status: item.wishListen ?? false,

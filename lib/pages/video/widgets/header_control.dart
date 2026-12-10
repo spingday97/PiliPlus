@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:async' show Timer;
 import 'dart:convert' show utf8;
 import 'dart:io' show Platform;
@@ -690,7 +691,7 @@ class HeaderControlState extends State<HeaderControl>
                     Get.back();
                     showDanmakuPool();
                   },
-                  leading: const Icon(CustomIcons.dm_on, size: 20),
+                  leading: Icon(Pref.appleStyleUi ? AppleIcons.danmaku : CustomIcons.dm_on, size: 20),
                   title: const Text('弹幕列表', style: titleStyle),
                 ),
                 ListTile(
@@ -699,7 +700,7 @@ class HeaderControlState extends State<HeaderControl>
                     Get.back();
                     showSetDanmaku();
                   },
-                  leading: const Icon(CustomIcons.dm_settings, size: 20),
+                  leading: Icon(Pref.appleStyleUi ? AppleIcons.dmSettings : CustomIcons.dm_settings, size: 20),
                   title: const Text('弹幕设置', style: titleStyle),
                 ),
                 ListTile(
@@ -1872,14 +1873,18 @@ class HeaderControlState extends State<HeaderControl>
                             }
                           },
                           icon: enableShowDanmaku
-                              ? const Icon(
+                              ? Icon(
                                   size: 20,
-                                  CustomIcons.dm_on,
+                                  Pref.appleStyleUi
+                                      ? AppleIcons.danmaku
+                                      : CustomIcons.dm_on,
                                   color: Colors.white,
                                 )
-                              : const Icon(
+                              : Icon(
                                   size: 20,
-                                  CustomIcons.dm_off,
+                                  Pref.appleStyleUi
+                                      ? AppleIcons.dmOff
+                                      : CustomIcons.dm_off,
                                   color: Colors.white,
                                 ),
                         );
@@ -1894,9 +1899,11 @@ class HeaderControlState extends State<HeaderControl>
                     tooltip: '弹幕设置',
                     style: btnStyle,
                     onPressed: showSetDanmaku,
-                    icon: const Icon(
+                    icon: Icon(
                       size: 20,
-                      CustomIcons.dm_settings,
+                      Pref.appleStyleUi
+                          ? AppleIcons.dmSettings
+                          : CustomIcons.dm_settings,
                       color: Colors.white,
                     ),
                   ),

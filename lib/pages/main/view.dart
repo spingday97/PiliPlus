@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:io';
 
 import 'package:PiliPlus/common/style.dart';
@@ -396,7 +398,9 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget _buildIcon({required NavigationBarType type, bool selected = false}) {
-    final icon = selected ? type.selectIcon : type.icon;
+    final icon = Pref.appleStyleUi
+        ? (selected ? type.appleSelectIcon : type.appleIcon)
+        : (selected ? type.selectIcon : type.icon);
     return type == .dynamics
         ? Obx(
             () {
@@ -422,8 +426,8 @@ class _MainAppState extends PopScopeState<MainApp>
         msgBadge(_mainController),
         IconButton(
           tooltip: '搜索',
-          icon: const Icon(
-            Icons.search_outlined,
+          icon: Icon(
+            Pref.appleStyleUi ? AppleIcons.search : Icons.search_outlined,
             semanticLabel: '搜索',
           ),
           onPressed: () => Get.toNamed('/search'),

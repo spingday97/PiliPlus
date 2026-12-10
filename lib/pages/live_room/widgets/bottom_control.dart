@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
@@ -94,14 +96,18 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                   height: 30,
                   tooltip: "${enableShowLiveDanmaku ? '关闭' : '开启'}弹幕",
                   icon: enableShowLiveDanmaku
-                      ? const Icon(
+                      ? Icon(
                           size: 18,
-                          CustomIcons.dm_on,
+                          Pref.appleStyleUi
+                              ? AppleIcons.danmaku
+                              : CustomIcons.dm_on,
                           color: Colors.white,
                         )
-                      : const Icon(
+                      : Icon(
                           size: 18,
-                          CustomIcons.dm_off,
+                          Pref.appleStyleUi
+                              ? AppleIcons.dmOff
+                              : CustomIcons.dm_off,
                           color: Colors.white,
                         ),
                   onTap: () {
@@ -120,9 +126,11 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
             ComBtn(
               height: 30,
               tooltip: '弹幕设置',
-              icon: const Icon(
+              icon: Icon(
                 size: 18,
-                CustomIcons.dm_settings,
+                Pref.appleStyleUi
+                    ? AppleIcons.dmSettings
+                    : CustomIcons.dm_settings,
                 color: Colors.white,
               ),
               onTap: () => showSetDanmaku(isLive: true),

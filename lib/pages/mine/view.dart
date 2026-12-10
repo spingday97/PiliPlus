@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/apple/apple_grouped_section.dart';
 import 'dart:async';
 import 'dart:io';
@@ -226,37 +227,37 @@ else
       margin: const EdgeInsets.fromLTRB(14, 6, 14, 10),
       children: [
         AppleGroupedRow(
-          icon: Icons.history_rounded,
+          icon: AppleIcons.history,
           iconBg: const Color(0xFF007AFF),
           title: '观看记录',
           onTap: () => Get.toNamed('/history'),
         ),
         AppleGroupedRow(
-          icon: Icons.star_rounded,
+          icon: AppleIcons.starFill,
           iconBg: const Color(0xFFFFCC00),
           title: '我的收藏',
           onTap: () => Get.toNamed('/fav'),
         ),
         AppleGroupedRow(
-          icon: Icons.download_rounded,
+          icon: AppleIcons.downloadFill,
           iconBg: const Color(0xFF34C759),
           title: '我的下载',
           onTap: () => Get.toNamed('/download'),
         ),
         AppleGroupedRow(
-          icon: Icons.watch_later_rounded,
+          icon: AppleIcons.watchLaterFill,
           iconBg: const Color(0xFFFF9500),
           title: '稍后再看',
           onTap: () => Get.toNamed('/later'),
         ),
         AppleGroupedRow(
-          icon: Icons.subscriptions_rounded,
+          icon: AppleIcons.subscriptions,
           iconBg: const Color(0xFFAF52DE),
           title: '我的订阅',
           onTap: () => Get.toNamed('/subscription'),
         ),
         AppleGroupedRow(
-          icon: Icons.settings_rounded,
+          icon: AppleIcons.settings,
           iconBg: const Color(0xFF8E8E93),
           title: '系统设置',
           onTap: () => Get.toNamed('/setting'),
@@ -590,7 +591,7 @@ else
     return PopupMenuButton<String>(
       tooltip: '更多操作',
       icon: Icon(
-        Pref.appleStyleUi ? Icons.more_horiz_rounded : Icons.more_vert,
+        Pref.appleStyleUi ? AppleIcons.ellipsis : Icons.more_vert,
         size: 22,
         color: hasCustomBg ? Colors.white : theme.colorScheme.onSurface,
         shadows: hasCustomBg
@@ -624,24 +625,32 @@ else
       },
       itemBuilder: (_) => [
         if (!_mainController.hasHome)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'search',
             child: Row(
               spacing: 10,
               children: [
-                Icon(Icons.search, size: 20),
-                Text('搜索'),
+                Icon(
+                  Pref.appleStyleUi ? AppleIcons.search : Icons.search,
+                  size: 20,
+                ),
+                const Text('搜索'),
               ],
             ),
           ),
         if (GStorage.reply != null)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'reply',
             child: Row(
               spacing: 10,
               children: [
-                Icon(Icons.message_outlined, size: 20),
-                Text('评论记录'),
+                Icon(
+                  Pref.appleStyleUi
+                      ? AppleIcons.comment
+                      : Icons.message_outlined,
+                  size: 20,
+                ),
+                const Text('评论记录'),
               ],
             ),
           ),
@@ -701,13 +710,18 @@ else
               ],
             ),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'setting',
           child: Row(
             spacing: 10,
             children: [
-              Icon(Icons.settings_outlined, size: 20),
-              Text('设置'),
+              Icon(
+                Pref.appleStyleUi
+                    ? AppleIcons.settings
+                    : Icons.settings_outlined,
+                size: 20,
+              ),
+              const Text('设置'),
             ],
           ),
         ),
@@ -1106,7 +1120,7 @@ else
           trailing: IconButton(
             tooltip: '刷新',
             onPressed: tabCtr.onRefresh,
-            icon: const Icon(Icons.refresh, size: 20),
+            icon: Icon(Pref.appleStyleUi ? AppleIcons.refresh : Icons.refresh, size: 20),
           ),
         ),
         child,

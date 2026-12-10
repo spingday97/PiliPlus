@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_app_bar.dart';
@@ -274,8 +276,18 @@ class _DynTopicPageState extends State<DynTopicPage>
                     ),
                     onPressed: _controller.onLike,
                     icon: _controller.isLike.value
-                        ? const Icon(FontAwesomeIcons.solidThumbsUp, size: 13)
-                        : const Icon(FontAwesomeIcons.thumbsUp, size: 13),
+                        ? Icon(
+                            Pref.appleStyleUi
+                                ? AppleIcons.likeFill
+                                : FontAwesomeIcons.solidThumbsUp,
+                            size: 13,
+                          )
+                        : Icon(
+                            Pref.appleStyleUi
+                                ? AppleIcons.like
+                                : FontAwesomeIcons.thumbsUp,
+                            size: 13,
+                          ),
                     label: Text(
                       NumUtils.numFormat(response.topicItem!.like),
                       style: const TextStyle(fontSize: 13),
@@ -298,8 +310,18 @@ class _DynTopicPageState extends State<DynTopicPage>
                     ),
                     onPressed: _controller.onFav,
                     icon: _controller.isFav.value
-                        ? const Icon(FontAwesomeIcons.solidStar, size: 13)
-                        : const Icon(FontAwesomeIcons.star, size: 13),
+                        ? Icon(
+                            Pref.appleStyleUi
+                                ? AppleIcons.starFill
+                                : FontAwesomeIcons.solidStar,
+                            size: 13,
+                          )
+                        : Icon(
+                            Pref.appleStyleUi
+                                ? AppleIcons.star
+                                : FontAwesomeIcons.star,
+                            size: 13,
+                          ),
                     label: Text(
                       NumUtils.numFormat(response.topicItem!.fav),
                       style: const TextStyle(fontSize: 13),

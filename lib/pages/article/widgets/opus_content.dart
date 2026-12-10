@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/assets.dart';
@@ -136,7 +138,9 @@ class OpusContent extends StatelessWidget {
                 icon = WidgetSpan(
                   alignment: .middle,
                   child: Icon(
-                    FontAwesomeIcons.comment,
+                    Pref.appleStyleUi
+                        ? AppleIcons.comment
+                        : FontAwesomeIcons.comment,
                     color: color,
                     size: 16,
                   ),

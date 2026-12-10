@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:math';
 
 import 'package:PiliPlus/common/style.dart';
@@ -518,7 +520,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                         final forward = stats.forward;
                         return textIconButton(
                           text: '转发',
-                          icon: FontAwesomeIcons.shareFromSquare,
+                          icon: Pref.appleStyleUi ? AppleIcons.share : FontAwesomeIcons.shareFromSquare,
                           stat: forward,
                           onPressed: () {
                             if (controller.opusData == null &&
@@ -571,8 +573,8 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   // ),
                   Expanded(
                     child: textIconButton(
-                      icon: FontAwesomeIcons.star,
-                      activatedIcon: FontAwesomeIcons.solidStar,
+                      icon: Pref.appleStyleUi ? AppleIcons.star : FontAwesomeIcons.star,
+                      activatedIcon: Pref.appleStyleUi ? AppleIcons.starFill : FontAwesomeIcons.solidStar,
                       text: '收藏',
                       stat: stats.favorite,
                       onPressed: controller.onFav,
@@ -580,7 +582,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   ),
                   Expanded(
                     child: textIconButton(
-                      icon: FontAwesomeIcons.comment,
+                      icon: Pref.appleStyleUi ? AppleIcons.comment : FontAwesomeIcons.comment,
                       text: '评论',
                       stat: stats.comment,
                       onPressed: _jumpToComment,
@@ -588,8 +590,8 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   ),
                   Expanded(
                     child: textIconButton(
-                      icon: FontAwesomeIcons.thumbsUp,
-                      activatedIcon: FontAwesomeIcons.solidThumbsUp,
+                      icon: Pref.appleStyleUi ? AppleIcons.like : FontAwesomeIcons.thumbsUp,
+                      activatedIcon: Pref.appleStyleUi ? AppleIcons.likeFill : FontAwesomeIcons.solidThumbsUp,
                       text: '点赞',
                       stat: stats.like,
                       onPressed: controller.onLike,

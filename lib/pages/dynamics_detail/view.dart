@@ -1,3 +1,5 @@
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -568,7 +570,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                     builder: (btnContext) {
                       final forward = moduleStat?.forward;
                       return textIconButton(
-                        icon: FontAwesomeIcons.shareFromSquare,
+                        icon: Pref.appleStyleUi ? AppleIcons.share : FontAwesomeIcons.shareFromSquare,
                         text: '转发',
                         stat: forward,
                         onPressed: (_) => showModalBottomSheet(
@@ -600,7 +602,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                 ),
                 Expanded(
                   child: textIconButton(
-                    icon: CustomIcons.share_node,
+                    icon: Pref.appleStyleUi ? AppleIcons.share : CustomIcons.share_node,
                     text: '分享',
                     stat: null,
                     onPressed: (_) => ShareUtils.shareText(
@@ -610,7 +612,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                 ),
                 Expanded(
                   child: textIconButton(
-                    icon: FontAwesomeIcons.comment,
+                    icon: Pref.appleStyleUi ? AppleIcons.comment : FontAwesomeIcons.comment,
                     text: '评论',
                     stat: moduleStat?.comment,
                     onPressed: _jumpToComment,
@@ -620,8 +622,8 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                   child: Builder(
                     builder: (context) {
                       return textIconButton(
-                        icon: FontAwesomeIcons.thumbsUp,
-                        activatedIcon: FontAwesomeIcons.solidThumbsUp,
+                        icon: Pref.appleStyleUi ? AppleIcons.like : FontAwesomeIcons.thumbsUp,
+                        activatedIcon: Pref.appleStyleUi ? AppleIcons.likeFill : FontAwesomeIcons.solidThumbsUp,
                         text: '点赞',
                         stat: moduleStat?.like,
                         onPressed: (iconColor) => RequestUtils.onLikeDynamic(

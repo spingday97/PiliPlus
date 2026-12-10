@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/design/apple_tokens.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
@@ -178,7 +179,7 @@ class _HomePageState extends CommonPageState<HomePage>
             child: IconButton(
               padding: EdgeInsets.zero,
               icon: Icon(
-                isApple ? Icons.search_rounded : Icons.search,
+                isApple ? AppleIcons.search : Icons.search,
                 size: 20,
                 color: _colorScheme.onSurface,
               ),
@@ -271,7 +272,7 @@ class _HomePageState extends CommonPageState<HomePage>
               children: [
                 const SizedBox(width: 14),
                 Icon(
-                  Icons.search_outlined,
+                  Pref.appleStyleUi ? AppleIcons.search : Icons.search_outlined,
                   color: _colorScheme.onSecondaryContainer,
                   semanticLabel: '搜索',
                 ),
@@ -394,7 +395,7 @@ Widget msgBadge(MainController mainController) {
                 ? const Alignment(0.0, -0.85)
                 : const Alignment(1.0, -0.85),
             label: isNumBadge && count != null ? Text(count) : null,
-            child: Icon(Pref.appleStyleUi ? Icons.notifications_none_rounded : Icons.notifications_none),
+            child: Icon(Pref.appleStyleUi ? AppleIcons.bell : Icons.notifications_none),
           ),
         );
       }
