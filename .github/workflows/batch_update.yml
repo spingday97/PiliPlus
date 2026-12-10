@@ -8,74 +8,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Apply Tier 3 Apple/Cupertino Icons patch
+      - name: Fix const Padding in lib/pages/setting/view.dart
         run: |
           python3 - << 'PYEOF'
-          import base64, zlib
-          b64 = """
-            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
-          """
-          code = zlib.decompress(base64.b64decode("".join(b64.split()))).decode("utf-8")
-          exec(compile(code, "apply_apple_icons_tier3_ci.py", "exec"), {"__name__": "__main__"})
+          import pathlib
+          p = pathlib.Path('lib/pages/setting/view.dart')
+          t = p.read_text(encoding='utf-8')
+          old = "        child: const Padding(\n          padding: EdgeInsets.symmetric(vertical: 8),"
+          new = "        child: Padding(\n          padding: const EdgeInsets.symmetric(vertical: 8),"
+          assert old in t, "target block not found"
+          p.write_text(t.replace(old, new, 1), encoding='utf-8')
+          print("Fixed const Padding in lib/pages/setting/view.dart")
           PYEOF
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add pubspec.yaml lib/common/widgets/apple_icons.dart lib/pages/setting/ lib/pages/video/ lib/plugin/pl_player/
-          git commit -m "feat(ui): map fullscreen player, player sheet & all setting submenu icons to Apple/Cupertino style"
+          git add lib/pages/setting/view.dart
+          git commit -m "fix(ui): remove const from Padding wrapping AppleIcons.resolve in setting/view.dart"
           git push
