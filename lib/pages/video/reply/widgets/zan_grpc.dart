@@ -142,8 +142,8 @@ final useModernIcons = Pref.modernCardUi || NeuStyle.enabled;
                 : _toastNotLogin,
             child: Icon(
               isDislike
-                  ? (useApple ? AppleIcons.dislikeFill : (useModernIcons ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown))
-                  : (useApple ? AppleIcons.dislike : (useModernIcons ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown)),
+                  ? (Pref.appleStyleUi ? AppleIcons.dislikeFill : (useModernIcons ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown))
+                  : (Pref.appleStyleUi ? AppleIcons.dislike : (useModernIcons ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown)),
               size: 16,
               color: isDislike ? primary : outline,
               semanticLabel: isDislike ? '已踩' : '点踩',
@@ -163,8 +163,8 @@ decoration: isLike ? (NeuStyle.enabled ? NeuStyle.inset(isDark: isDark, radius: 
               children: [
                 Icon(
                   isLike
-                      ? (useApple ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp))
-                      : (useApple ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),
+                      ? (Pref.appleStyleUi ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp))
+                      : (Pref.appleStyleUi ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),
                   size: 16,
                   color: isLike ? primary : outline,
                   semanticLabel: isLike ? '已赞' : '点赞',

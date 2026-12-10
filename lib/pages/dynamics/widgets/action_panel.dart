@@ -58,7 +58,7 @@ class ActionPanel extends StatelessWidget {
                   ),
                 ),
                 icon: Icon(
-                useApple ? AppleIcons.share : (useModernIcons ? Icons.repeat_rounded : FontAwesomeIcons.shareFromSquare),
+                Pref.appleStyleUi ? AppleIcons.share : (useModernIcons ? Icons.repeat_rounded : FontAwesomeIcons.shareFromSquare),
                   size: 16,
                   color: outline,
                   semanticLabel: "转发",
@@ -81,7 +81,7 @@ class ActionPanel extends StatelessWidget {
               viewComment: true,
             ),
             icon: Icon(
-           useApple ? AppleIcons.comment : (useModernIcons ? Icons.chat_bubble_outline_rounded : FontAwesomeIcons.comment),
+           Pref.appleStyleUi ? AppleIcons.comment : (useModernIcons ? Icons.chat_bubble_outline_rounded : FontAwesomeIcons.comment),
               size: 16,
               color: outline,
               semanticLabel: "评论",
@@ -99,11 +99,11 @@ class ActionPanel extends StatelessWidget {
               final Color color;
               final String label;
               if (like.status ?? false) {
-                icon = useApple ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp);
+                icon = Pref.appleStyleUi ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp);
                 color = primary;
                 label = '已赞';
               } else {
-                icon = useApple ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp);
+                icon = Pref.appleStyleUi ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp);
                 color = outline;
                 label = '点赞';
               }
