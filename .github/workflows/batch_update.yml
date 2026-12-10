@@ -37,205 +37,197 @@ jobs:
               )
 
           start_marker = "    private fun captureWindowJpeg(result: MethodChannel.Result) {"
-          end_marker = "\n}\n"
           s_idx = mt.find(start_marker)
           assert s_idx != -1, "captureWindowJpeg not found"
-          e_idx = mt.rfind("}")
-          assert e_idx > s_idx, "closing brace not found"
 
-          new_methods = '''    private fun findLargestSurfaceView(root: View): SurfaceView? {
-        var best: SurfaceView? = null
-        var bestArea = 0
-        fun walk(v: View) {
-            if (v is SurfaceView && v.visibility == View.VISIBLE && v.width > 0 && v.height > 0) {
-                val surf = v.holder?.surface
-                if (surf != null && surf.isValid) {
-                    val area = v.width * v.height
-                    if (area > bestArea) {
-                        bestArea = area
-                        best = v
-                    }
-                }
-            }
-            if (v is ViewGroup) {
-                for (i in 0 until v.childCount) {
-                    walk(v.getChildAt(i))
-                }
-            }
-        }
-        walk(root)
-        return best
-    }
-
-    private fun captureWindowJpeg(result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            result.success(null)
-            return
-        }
-        val view = window?.decorView ?: run {
-            result.success(null)
-            return
-        }
-        val surfaceView = findLargestSurfaceView(view)
-        val w = surfaceView?.width?.takeIf { it > 0 } ?: view.width
-        val h = surfaceView?.height?.takeIf { it > 0 } ?: view.height
-        if (w <= 0 || h <= 0) {
-            result.success(null)
-            return
-        }
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val listener = PixelCopy.OnPixelCopyFinishedListener { copyResult ->
-            if (copyResult == PixelCopy.SUCCESS) {
-                Thread {
-                    try {
-                        val maxSide = 960
-                        val scaled = if (w > maxSide || h > maxSide) {
-                            val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()
-                            val tw = maxOf(1, (w * ratio).toInt())
-                            val th = maxOf(1, (h * ratio).toInt())
-                            Bitmap.createScaledBitmap(bitmap, tw, th, true)
-                        } else {
-                            bitmap
-                        }
-                        val out = ByteArrayOutputStream()
-                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
-                        if (scaled !== bitmap) scaled.recycle()
-                        bitmap.recycle()
-                        val bytes = out.toByteArray()
-                        runOnUiThread { result.success(bytes) }
-                    } catch (_: Throwable) {
-                        bitmap.recycle()
-                        runOnUiThread { result.success(null) }
-                    }
-                }.start()
-            } else {
-                bitmap.recycle()
-                result.success(null)
-            }
-        }
-        try {
-            val handler = Handler(Looper.getMainLooper())
-            if (surfaceView != null) {
-                PixelCopy.request(surfaceView, bitmap, listener, handler)
-            } else {
-                PixelCopy.request(window, bitmap, listener, handler)
-            }
-        } catch (_: Throwable) {
-            bitmap.recycle()
-            result.success(null)
-        }
-    }
-}
-'''
+          new_methods = (
+              "    private fun findLargestSurfaceView(root: View): SurfaceView? {\n"
+              "        var best: SurfaceView? = null\n"
+              "        var bestArea = 0\n"
+              "        fun walk(v: View) {\n"
+              "            if (v is SurfaceView && v.visibility == View.VISIBLE && v.width > 0 && v.height > 0) {\n"
+              "                val surf = v.holder?.surface\n"
+              "                if (surf != null && surf.isValid) {\n"
+              "                    val area = v.width * v.height\n"
+              "                    if (area > bestArea) {\n"
+              "                        bestArea = area\n"
+              "                        best = v\n"
+              "                    }\n"
+              "                }\n"
+              "            }\n"
+              "            if (v is ViewGroup) {\n"
+              "                for (i in 0 until v.childCount) {\n"
+              "                    walk(v.getChildAt(i))\n"
+              "                }\n"
+              "            }\n"
+              "        }\n"
+              "        walk(root)\n"
+              "        return best\n"
+              "    }\n\n"
+              "    private fun captureWindowJpeg(result: MethodChannel.Result) {\n"
+              "        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {\n"
+              "            result.success(null)\n"
+              "            return\n"
+              "        }\n"
+              "        val view = window?.decorView ?: run {\n"
+              "            result.success(null)\n"
+              "            return\n"
+              "        }\n"
+              "        val surfaceView = findLargestSurfaceView(view)\n"
+              "        val w = surfaceView?.width?.takeIf { it > 0 } ?: view.width\n"
+              "        val h = surfaceView?.height?.takeIf { it > 0 } ?: view.height\n"
+              "        if (w <= 0 || h <= 0) {\n"
+              "            result.success(null)\n"
+              "            return\n"
+              "        }\n"
+              "        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)\n"
+              "        val listener = PixelCopy.OnPixelCopyFinishedListener { copyResult ->\n"
+              "            if (copyResult == PixelCopy.SUCCESS) {\n"
+              "                Thread {\n"
+              "                    try {\n"
+              "                        val maxSide = 960\n"
+              "                        val scaled = if (w > maxSide || h > maxSide) {\n"
+              "                            val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()\n"
+              "                            val tw = maxOf(1, (w * ratio).toInt())\n"
+              "                            val th = maxOf(1, (h * ratio).toInt())\n"
+              "                            Bitmap.createScaledBitmap(bitmap, tw, th, true)\n"
+              "                        } else {\n"
+              "                            bitmap\n"
+              "                        }\n"
+              "                        val out = ByteArrayOutputStream()\n"
+              "                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)\n"
+              "                        if (scaled !== bitmap) scaled.recycle()\n"
+              "                        bitmap.recycle()\n"
+              "                        val bytes = out.toByteArray()\n"
+              "                        runOnUiThread { result.success(bytes) }\n"
+              "                    } catch (_: Throwable) {\n"
+              "                        bitmap.recycle()\n"
+              "                        runOnUiThread { result.success(null) }\n"
+              "                    }\n"
+              "                }.start()\n"
+              "            } else {\n"
+              "                bitmap.recycle()\n"
+              "                result.success(null)\n"
+              "            }\n"
+              "        }\n"
+              "        try {\n"
+              "            val handler = Handler(Looper.getMainLooper())\n"
+              "            if (surfaceView != null) {\n"
+              "                PixelCopy.request(surfaceView, bitmap, listener, handler)\n"
+              "            } else {\n"
+              "                PixelCopy.request(window, bitmap, listener, handler)\n"
+              "            }\n"
+              "        } catch (_: Throwable) {\n"
+              "            bitmap.recycle()\n"
+              "            result.success(null)\n"
+              "        }\n"
+              "    }\n"
+              "}\n"
+          )
           mt = mt[:s_idx] + new_methods
           ma.write_text(mt, encoding="utf-8")
 
           # 2. Update frame_capture_helper.dart with black-frame guard
           fch = Path("lib/services/ai_companion/frame_capture_helper.dart")
-          fch.write_text('''import 'dart:io' show Platform;
-import 'dart:ui' as ui;
-
-import 'package:flutter/services.dart';
-
-class FrameCaptureHelper {
-  FrameCaptureHelper._();
-
-  static const _channel = MethodChannel('piliplus/screen_capture');
-
-  static Future<Uint8List?> capturePlayerOrScreen(
-    Future<ui.Image?> Function()? mpvScreenshot,
-  ) async {
-    try {
-      final img = await mpvScreenshot?.call();
-      if (img != null) {
-        try {
-          if (!(await _isBlackFrame(img))) {
-            final bytes = await _encodeResizedPng(img, maxSide: 960);
-            if (bytes != null && bytes.isNotEmpty) {
-              return bytes;
-            }
-          }
-        } finally {
-          img.dispose();
-        }
-      }
-    } catch (_) {}
-
-    if (Platform.isAndroid) {
-      try {
-        final bytes = await _channel.invokeMethod<Uint8List>('captureWindow');
-        if (bytes != null && bytes.isNotEmpty) {
-          return bytes;
-        }
-      } catch (_) {}
-    }
-    return null;
-  }
-
-  static Future<bool> _isBlackFrame(ui.Image img) async {
-    try {
-      final recorder = ui.PictureRecorder();
-      final canvas = ui.Canvas(recorder);
-      canvas.drawImageRect(
-        img,
-        ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-        const ui.Rect.fromLTWH(0, 0, 8, 8),
-        ui.Paint()..filterQuality = ui.FilterQuality.low,
-      );
-      final picture = recorder.endRecording();
-      final tiny = await picture.toImage(8, 8);
-      try {
-        final data = await tiny.toByteData(format: ui.ImageByteFormat.rawRgba);
-        if (data == null) return false;
-        final bytes = data.buffer.asUint8List();
-        for (int i = 0; i + 3 < bytes.length; i += 4) {
-          if (bytes[i] > 4 || bytes[i + 1] > 4 || bytes[i + 2] > 4) {
-            return false;
-          }
-        }
-        return true;
-      } finally {
-        tiny.dispose();
-        picture.dispose();
-      }
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static Future<Uint8List?> _encodeResizedPng(
-    ui.Image img, {
-    int maxSide = 960,
-  }) async {
-    final w = img.width;
-    final h = img.height;
-    if (w <= maxSide && h <= maxSide) {
-      final data = await img.toByteData(format: ui.ImageByteFormat.png);
-      return data?.buffer.asUint8List();
-    }
-    final scale = maxSide / (w > h ? w : h);
-    final tw = (w * scale).round().clamp(1, maxSide);
-    final th = (h * scale).round().clamp(1, maxSide);
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder);
-    canvas.drawImageRect(
-      img,
-      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
-      ui.Rect.fromLTWH(0, 0, tw.toDouble(), th.toDouble()),
-      ui.Paint()..filterQuality = ui.FilterQuality.medium,
-    );
-    final picture = recorder.endRecording();
-    final resized = await picture.toImage(tw, th);
-    try {
-      final data = await resized.toByteData(format: ui.ImageByteFormat.png);
-      return data?.buffer.asUint8List();
-    } finally {
-      resized.dispose();
-      picture.dispose();
-    }
-  }
-}
-''', encoding="utf-8")
+          fch_code = (
+              "import 'dart:io' show Platform;\n"
+              "import 'dart:ui' as ui;\n\n"
+              "import 'package:flutter/services.dart';\n\n"
+              "class FrameCaptureHelper {\n"
+              "  FrameCaptureHelper._();\n\n"
+              "  static const _channel = MethodChannel('piliplus/screen_capture');\n\n"
+              "  static Future<Uint8List?> capturePlayerOrScreen(\n"
+              "    Future<ui.Image?> Function()? mpvScreenshot,\n"
+              "  ) async {\n"
+              "    try {\n"
+              "      final img = await mpvScreenshot?.call();\n"
+              "      if (img != null) {\n"
+              "        try {\n"
+              "          if (!(await _isBlackFrame(img))) {\n"
+              "            final bytes = await _encodeResizedPng(img, maxSide: 960);\n"
+              "            if (bytes != null && bytes.isNotEmpty) {\n"
+              "              return bytes;\n"
+              "            }\n"
+              "          }\n"
+              "        } finally {\n"
+              "          img.dispose();\n"
+              "        }\n"
+              "      }\n"
+              "    } catch (_) {}\n\n"
+              "    if (Platform.isAndroid) {\n"
+              "      try {\n"
+              "        final bytes = await _channel.invokeMethod<Uint8List>('captureWindow');\n"
+              "        if (bytes != null && bytes.isNotEmpty) {\n"
+              "          return bytes;\n"
+              "        }\n"
+              "      } catch (_) {}\n"
+              "    }\n"
+              "    return null;\n"
+              "  }\n\n"
+              "  static Future<bool> _isBlackFrame(ui.Image img) async {\n"
+              "    try {\n"
+              "      final recorder = ui.PictureRecorder();\n"
+              "      final canvas = ui.Canvas(recorder);\n"
+              "      canvas.drawImageRect(\n"
+              "        img,\n"
+              "        ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),\n"
+              "        const ui.Rect.fromLTWH(0, 0, 8, 8),\n"
+              "        ui.Paint()..filterQuality = ui.FilterQuality.low,\n"
+              "      );\n"
+              "      final picture = recorder.endRecording();\n"
+              "      final tiny = await picture.toImage(8, 8);\n"
+              "      try {\n"
+              "        final data = await tiny.toByteData(format: ui.ImageByteFormat.rawRgba);\n"
+              "        if (data == null) return false;\n"
+              "        final bytes = data.buffer.asUint8List();\n"
+              "        for (int i = 0; i + 3 < bytes.length; i += 4) {\n"
+              "          if (bytes[i] > 4 || bytes[i + 1] > 4 || bytes[i + 2] > 4) {\n"
+              "            return false;\n"
+              "          }\n"
+              "        }\n"
+              "        return true;\n"
+              "      } finally {\n"
+              "        tiny.dispose();\n"
+              "        picture.dispose();\n"
+              "      }\n"
+              "    } catch (_) {\n"
+              "      return false;\n"
+              "    }\n"
+              "  }\n\n"
+              "  static Future<Uint8List?> _encodeResizedPng(\n"
+              "    ui.Image img, {\n"
+              "    int maxSide = 960,\n"
+              "  }) async {\n"
+              "    final w = img.width;\n"
+              "    final h = img.height;\n"
+              "    if (w <= maxSide && h <= maxSide) {\n"
+              "      final data = await img.toByteData(format: ui.ImageByteFormat.png);\n"
+              "      return data?.buffer.asUint8List();\n"
+              "    }\n"
+              "    final scale = maxSide / (w > h ? w : h);\n"
+              "    final tw = (w * scale).round().clamp(1, maxSide);\n"
+              "    final th = (h * scale).round().clamp(1, maxSide);\n"
+              "    final recorder = ui.PictureRecorder();\n"
+              "    final canvas = ui.Canvas(recorder);\n"
+              "    canvas.drawImageRect(\n"
+              "      img,\n"
+              "      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),\n"
+              "      ui.Rect.fromLTWH(0, 0, tw.toDouble(), th.toDouble()),\n"
+              "      ui.Paint()..filterQuality = ui.FilterQuality.medium,\n"
+              "    );\n"
+              "    final picture = recorder.endRecording();\n"
+              "    final resized = await picture.toImage(tw, th);\n"
+              "    try {\n"
+              "      final data = await resized.toByteData(format: ui.ImageByteFormat.png);\n"
+              "      return data?.buffer.asUint8List();\n"
+              "    } finally {\n"
+              "      resized.dispose();\n"
+              "      picture.dispose();\n"
+              "    }\n"
+              "  }\n"
+              "}\n"
+          )
+          fch.write_text(fch_code, encoding="utf-8")
           print("PATCHED OK")
           PYEOF
       - uses: subosito/flutter-action@v2
