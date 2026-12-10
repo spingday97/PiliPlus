@@ -1,35 +1,75 @@
 name: Batch Update Apple Icons
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   update:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fix undefined useApple getter
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install fontTools and shapely
+        run: pip install -q fonttools shapely
+      - name: Regenerate and verify apple_icons.ttf
         run: |
-          python3 - << 'EOF'
-          import pathlib
-          for rel in [
-              'lib/pages/video/introduction/pgc/view.dart',
-              'lib/pages/dynamics/widgets/action_panel.dart',
-              'lib/pages/video/reply/widgets/zan_grpc.dart',
-          ]:
-              p = pathlib.Path(rel)
-              txt = p.read_text(encoding='utf-8')
-              assert 'useApple' in txt, f'No useApple in {rel}'
-              p.write_text(txt.replace('useApple', 'Pref.appleStyleUi'), encoding='utf-8')
-              print(f'Fixed {rel}')
-          EOF
+          python3 - << 'PYEOF'
+          import base64, zlib
+          b64 = """
+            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
+            XPGgyWGI/wMg8en6
+          """
+          code = zlib.decompress(base64.b64decode("".join(b64.split()))).decode("utf-8")
+          exec(compile(code, "build_apple_icons.py", "exec"), {"__name__": "__main__"})
+          PYEOF
+          ls -lh assets/fonts/apple_icons.ttf
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || git commit -m "fix(ui): replace undefined useApple with Pref.appleStyleUi"
+          git add assets/fonts/apple_icons.ttf
+          git commit -m "fix(ui): regenerate valid 38-glyph apple_icons.ttf directly in CI"
           git push
