@@ -15,9 +15,11 @@ class FrameCaptureHelper {
       final img = await mpvScreenshot?.call();
       if (img != null) {
         try {
-          final bytes = await _encodeResizedPng(img, maxSide: 960);
-          if (bytes != null && bytes.isNotEmpty) {
-            return bytes;
+          if (!(await _isBlackFrame(img))) {
+            final bytes = await _encodeResizedPng(img, maxSide: 960);
+            if (bytes != null && bytes.isNotEmpty) {
+              return bytes;
+            }
           }
         } finally {
           img.dispose();
@@ -34,6 +36,37 @@ class FrameCaptureHelper {
       } catch (_) {}
     }
     return null;
+  }
+
+  static Future<bool> _isBlackFrame(ui.Image img) async {
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawImageRect(
+        img,
+        ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        const ui.Rect.fromLTWH(0, 0, 8, 8),
+        ui.Paint()..filterQuality = ui.FilterQuality.low,
+      );
+      final picture = recorder.endRecording();
+      final tiny = await picture.toImage(8, 8);
+      try {
+        final data = await tiny.toByteData(format: ui.ImageByteFormat.rawRgba);
+        if (data == null) return false;
+        final bytes = data.buffer.asUint8List();
+        for (int i = 0; i + 3 < bytes.length; i += 4) {
+          if (bytes[i] > 4 || bytes[i + 1] > 4 || bytes[i + 2] > 4) {
+            return false;
+          }
+        }
+        return true;
+      } finally {
+        tiny.dispose();
+        picture.dispose();
+      }
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<Uint8List?> _encodeResizedPng(

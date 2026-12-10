@@ -19,6 +19,9 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
 import java.io.ByteArrayOutputStream
 
 class MainActivity : AudioServiceActivity() {
@@ -175,6 +178,30 @@ result.success(true)
         super.onDestroy()
     }
 
+    private fun findLargestSurfaceView(root: View): SurfaceView? {
+        var best: SurfaceView? = null
+        var bestArea = 0
+        fun walk(v: View) {
+            if (v is SurfaceView && v.visibility == View.VISIBLE && v.width > 0 && v.height > 0) {
+                val surf = v.holder?.surface
+                if (surf != null && surf.isValid) {
+                    val area = v.width * v.height
+                    if (area > bestArea) {
+                        bestArea = area
+                        best = v
+                    }
+                }
+            }
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    walk(v.getChildAt(i))
+                }
+            }
+        }
+        walk(root)
+        return best
+    }
+
     private fun captureWindowJpeg(result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             result.success(null)
@@ -184,48 +211,50 @@ result.success(true)
             result.success(null)
             return
         }
-        val w = view.width
-        val h = view.height
+        val surfaceView = findLargestSurfaceView(view)
+        val w = surfaceView?.width?.takeIf { it > 0 } ?: view.width
+        val h = surfaceView?.height?.takeIf { it > 0 } ?: view.height
         if (w <= 0 || h <= 0) {
             result.success(null)
             return
         }
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        try {
-            PixelCopy.request(
-                window,
-                bitmap,
-                { copyResult ->
-                    if (copyResult == PixelCopy.SUCCESS) {
-                        Thread {
-                            try {
-                                val maxSide = 960
-                                val scaled = if (w > maxSide || h > maxSide) {
-                                    val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()
-                                    val tw = maxOf(1, (w * ratio).toInt())
-                                    val th = maxOf(1, (h * ratio).toInt())
-                                    Bitmap.createScaledBitmap(bitmap, tw, th, true)
-                                } else {
-                                    bitmap
-                                }
-                                val out = ByteArrayOutputStream()
-                                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
-                                if (scaled !== bitmap) scaled.recycle()
-                                bitmap.recycle()
-                                val bytes = out.toByteArray()
-                                runOnUiThread { result.success(bytes) }
-                            } catch (_: Throwable) {
-                                bitmap.recycle()
-                                runOnUiThread { result.success(null) }
-                            }
-                        }.start()
-                    } else {
+        val listener = PixelCopy.OnPixelCopyFinishedListener { copyResult ->
+            if (copyResult == PixelCopy.SUCCESS) {
+                Thread {
+                    try {
+                        val maxSide = 960
+                        val scaled = if (w > maxSide || h > maxSide) {
+                            val ratio = maxSide.toFloat() / maxOf(w, h).toFloat()
+                            val tw = maxOf(1, (w * ratio).toInt())
+                            val th = maxOf(1, (h * ratio).toInt())
+                            Bitmap.createScaledBitmap(bitmap, tw, th, true)
+                        } else {
+                            bitmap
+                        }
+                        val out = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                        if (scaled !== bitmap) scaled.recycle()
                         bitmap.recycle()
-                        result.success(null)
+                        val bytes = out.toByteArray()
+                        runOnUiThread { result.success(bytes) }
+                    } catch (_: Throwable) {
+                        bitmap.recycle()
+                        runOnUiThread { result.success(null) }
                     }
-                },
-                Handler(Looper.getMainLooper()),
-            )
+                }.start()
+            } else {
+                bitmap.recycle()
+                result.success(null)
+            }
+        }
+        try {
+            val handler = Handler(Looper.getMainLooper())
+            if (surfaceView != null) {
+                PixelCopy.request(surfaceView, bitmap, listener, handler)
+            } else {
+                PixelCopy.request(window, bitmap, listener, handler)
+            }
         } catch (_: Throwable) {
             bitmap.recycle()
             result.success(null)
