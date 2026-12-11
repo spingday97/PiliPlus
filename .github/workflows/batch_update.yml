@@ -11,70 +11,137 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install fontTools and shapely
-        run: pip install -q fonttools shapely
-      - name: Generate modern_icons.ttf
+      - name: Wire ModernIcons across pubspec and lib
         run: |
           python3 - << 'PYEOF'
-          import base64, lzma
-          b = """
-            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
-          """
-          exec(compile(lzma.decompress(base64.b64decode("".join(b.split()))).decode("utf-8"), "build_modern_icons.py", "exec"), {"__name__": "__main__"})
+          import re, pathlib
+
+          ROOT = pathlib.Path('.')
+          imp_modern = "import 'package:PiliPlus/common/widgets/modern_icons.dart';"
+
+          # 1. pubspec.yaml: register modern_icons font family
+          pub_p = ROOT / 'pubspec.yaml'
+          pub_t = pub_p.read_text(encoding='utf-8')
+          if 'family: modern_icons' not in pub_t:
+              old_font = "    - family: apple_icons\n      fonts:\n        - asset: assets/fonts/apple_icons.ttf\n"
+              new_font = old_font + "    - family: modern_icons\n      fonts:\n        - asset: assets/fonts/modern_icons.ttf\n"
+              assert old_font in pub_t, "apple_icons block not found in pubspec.yaml"
+              pub_p.write_text(pub_t.replace(old_font, new_font, 1), encoding='utf-8')
+              print("Updated pubspec.yaml")
+
+          # 2. lib/common/widgets/apple_icons.dart: delegate to ModernIcons in modernCardUi
+          ai_p = ROOT / 'lib/common/widgets/apple_icons.dart'
+          ai_t = ai_p.read_text(encoding='utf-8')
+          if imp_modern not in ai_t:
+              ai_t = ai_t.replace(
+                  "import 'package:PiliPlus/common/widgets/custom_icon.dart';",
+                  "import 'package:PiliPlus/common/widgets/custom_icon.dart';\n" + imp_modern,
+                  1,
+              )
+          old_resolve = "  static IconData resolve(IconData icon) {\n    if (!Pref.appleStyleUi) return icon;\n    return _appleMap[icon] ?? icon;\n  }"
+          new_resolve = "  static IconData resolve(IconData icon) {\n    if (Pref.appleStyleUi) return _appleMap[icon] ?? icon;\n    if (Pref.modernCardUi) return ModernIcons.resolve(icon);\n    return icon;\n  }"
+          assert old_resolve in ai_t, "resolve() not found in apple_icons.dart"
+          ai_t = ai_t.replace(old_resolve, new_resolve, 1)
+
+          old_wrap = "  static Widget? wrapLeading(Widget? leading) {\n    if (!Pref.appleStyleUi || leading == null) return leading;\n    if (leading is Icon && leading.icon != null) {\n      final mapped = _appleMap[leading.icon!];\n      if (mapped == null) return leading;"
+          new_wrap = "  static Widget? wrapLeading(Widget? leading) {\n    if ((!Pref.appleStyleUi && !Pref.modernCardUi) || leading == null) return leading;\n    if (leading is Icon && leading.icon != null) {\n      final mapped = resolve(leading.icon!);\n      if (mapped == leading.icon) return leading;"
+          assert old_wrap in ai_t, "wrapLeading() not found in apple_icons.dart"
+          ai_t = ai_t.replace(old_wrap, new_wrap, 1)
+          ai_p.write_text(ai_t, encoding='utf-8')
+          print("Updated lib/common/widgets/apple_icons.dart")
+
+          # 3. lib/pages/setting/view.dart: wrap isModernCard squircle icon
+          sv_p = ROOT / 'lib/pages/setting/view.dart'
+          sv_t = sv_p.read_text(encoding='utf-8')
+          old_mc = "child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: icon)"
+          new_mc = "child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: AppleIcons.wrapLeading(icon) ?? icon)"
+          if old_mc in sv_t:
+              sv_p.write_text(sv_t.replace(old_mc, new_mc, 1), encoding='utf-8')
+              print("Updated lib/pages/setting/view.dart")
+
+          # 4. lib/models/common/nav_bar_config.dart: add modernIcon & modernSelectIcon
+          nb_p = ROOT / 'lib/models/common/nav_bar_config.dart'
+          if nb_p.exists():
+              nb_t = nb_p.read_text(encoding='utf-8')
+              if 'modernIcon' not in nb_t:
+                  nb_t = imp_modern + "\n" + nb_t
+                  nb_t = nb_t.replace(
+                      "    Icon(AppleIcons.home),\n    Icon(AppleIcons.homeFill),",
+                      "    Icon(AppleIcons.home),\n    Icon(AppleIcons.homeFill),\n    Icon(ModernIcons.home),\n    Icon(ModernIcons.homeFill),",
+                      1,
+                  ).replace(
+                      "    Icon(AppleIcons.dynamic),\n    Icon(AppleIcons.dynamicFill),",
+                      "    Icon(AppleIcons.dynamic),\n    Icon(AppleIcons.dynamicFill),\n    Icon(ModernIcons.dynamic),\n    Icon(ModernIcons.dynamicFill),",
+                      1,
+                  ).replace(
+                      "    Icon(AppleIcons.watchLater),\n    Icon(AppleIcons.watchLaterFill),",
+                      "    Icon(AppleIcons.watchLater),\n    Icon(AppleIcons.watchLaterFill),\n    Icon(ModernIcons.watchLater),\n    Icon(ModernIcons.watchLaterFill),",
+                      1,
+                  ).replace(
+                      "    Icon(AppleIcons.person),\n    Icon(AppleIcons.personFill),",
+                      "    Icon(AppleIcons.person),\n    Icon(AppleIcons.personFill),\n    Icon(ModernIcons.person),\n    Icon(ModernIcons.personFill),",
+                      1,
+                  ).replace(
+                      "  final Icon appleIcon;\n  final Icon appleSelectIcon;",
+                      "  final Icon appleIcon;\n  final Icon appleSelectIcon;\n  final Icon modernIcon;\n  final Icon modernSelectIcon;",
+                      1,
+                  ).replace(
+                      "    this.appleIcon,\n    this.appleSelectIcon,",
+                      "    this.appleIcon,\n    this.appleSelectIcon,\n    this.modernIcon,\n    this.modernSelectIcon,",
+                      1,
+                  )
+                  nb_p.write_text(nb_t, encoding='utf-8')
+                  print("Updated lib/models/common/nav_bar_config.dart")
+
+          # 5. Sweep all Dart files in lib/ for AppleIcons ternaries & nav bar refs
+          patched_count = 0
+          for dart_file in sorted((ROOT / 'lib').rglob('*.dart')):
+              rel = dart_file.relative_to(ROOT).as_posix()
+              if rel in ('lib/common/widgets/apple_icons.dart', 'lib/common/widgets/modern_icons.dart', 'lib/models/common/nav_bar_config.dart'):
+                  continue
+              orig = dart_file.read_text(encoding='utf-8')
+              txt = orig
+              txt = re.sub(
+                  r'\b(Pref\.appleStyleUi|isApple)\s*\?\s*([A-Za-z_]\w*\.(?:appleIcon|appleSelectIcon))\s*:',
+                  lambda m: (
+                      f"({m.group(1)} || Pref.modernCardUi) ? ({m.group(1)} ? {m.group(2)} : "
+                      f"{m.group(2).replace('appleSelectIcon', 'modernSelectIcon').replace('appleIcon', 'modernIcon')}) :"
+                  ),
+                  txt,
+              )
+              txt = re.sub(
+                  r'\b(Pref\.appleStyleUi|useApple|isApple)\s*\?\s*\(([^()]+?)\s*\?\s*AppleIcons\.(\w+)\s*:\s*AppleIcons\.(\w+)\)\s*:',
+                  lambda m: (
+                      f"({m.group(1)} || Pref.modernCardUi) ? "
+                      f"({m.group(1)} ? ({m.group(2)} ? AppleIcons.{m.group(3)} : AppleIcons.{m.group(4)}) "
+                      f": ({m.group(2)} ? ModernIcons.{m.group(3)} : ModernIcons.{m.group(4)})) :"
+                  ),
+                  txt,
+              )
+              txt = re.sub(
+                  r'\b(Pref\.appleStyleUi|useApple|isApple)\s*\?\s*AppleIcons\.(\w+)\s*:',
+                  lambda m: (
+                      f"({m.group(1)} || Pref.modernCardUi) ? "
+                      f"({m.group(1)} ? AppleIcons.{m.group(2)} : ModernIcons.{m.group(2)}) :"
+                  ),
+                  txt,
+              )
+              if txt != orig:
+                  if 'ModernIcons.' in txt and imp_modern not in txt:
+                      txt = imp_modern + '\n' + txt
+                  if 'Pref.modernCardUi' in txt and "storage_pref.dart" not in txt:
+                      txt = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + txt
+                  assert (txt.count('(') - txt.count(')')) == (orig.count('(') - orig.count(')')), f"Paren delta mismatch in {rel}"
+                  assert (txt.count('{') - txt.count('}')) == (orig.count('{') - orig.count('}')), f"Brace delta mismatch in {rel}"
+                  dart_file.write_text(txt, encoding='utf-8')
+                  patched_count += 1
+                  print(f"  Wired ModernIcons in {rel}")
+          print(f"Total Dart files auto-wired with ModernIcons: {patched_count}")
           PYEOF
-          mkdir -p assets/fonts && cp /tmp/modern_icons.ttf assets/fonts/modern_icons.ttf
-          ls -lh assets/fonts/modern_icons.ttf
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add assets/fonts/modern_icons.ttf
-          git commit -m "feat(ui): add 38-glyph modern_icons.ttf font"
+          git add pubspec.yaml lib/
+          git commit -m "feat(ui): wire ModernIcons across app for modernCardUi mode"
           git push
