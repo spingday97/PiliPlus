@@ -69,6 +69,7 @@ jobs:
           """
           exec(compile(lzma.decompress(base64.b64decode("".join(b.split()))).decode("utf-8"), "build_modern_icons.py", "exec"), {"__name__": "__main__"})
           PYEOF
+          mkdir -p assets/fonts && cp /tmp/modern_icons.ttf assets/fonts/modern_icons.ttf
           ls -lh assets/fonts/modern_icons.ttf
       - name: Commit and push
         run: |
