@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:io';
@@ -427,7 +428,7 @@ class _MainAppState extends PopScopeState<MainApp>
         IconButton(
           tooltip: '搜索',
           icon: Icon(
-            Pref.appleStyleUi ? AppleIcons.search : Icons.search_outlined,
+            (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.search : ModernIcons.search) : Icons.search_outlined,
             semanticLabel: '搜索',
           ),
           onPressed: () => Get.toNamed('/search'),

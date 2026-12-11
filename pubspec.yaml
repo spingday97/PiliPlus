@@ -284,3 +284,6 @@ flutter:
     - family: apple_icons
       fonts:
         - asset: assets/fonts/apple_icons.ttf
+    - family: modern_icons
+      fonts:
+        - asset: assets/fonts/modern_icons.ttf

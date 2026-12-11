@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/assets.dart';
@@ -277,15 +278,11 @@ class _DynTopicPageState extends State<DynTopicPage>
                     onPressed: _controller.onLike,
                     icon: _controller.isLike.value
                         ? Icon(
-                            Pref.appleStyleUi
-                                ? AppleIcons.likeFill
-                                : FontAwesomeIcons.solidThumbsUp,
+                            (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.likeFill : ModernIcons.likeFill) : FontAwesomeIcons.solidThumbsUp,
                             size: 13,
                           )
                         : Icon(
-                            Pref.appleStyleUi
-                                ? AppleIcons.like
-                                : FontAwesomeIcons.thumbsUp,
+                            (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.like : ModernIcons.like) : FontAwesomeIcons.thumbsUp,
                             size: 13,
                           ),
                     label: Text(
@@ -311,15 +308,11 @@ class _DynTopicPageState extends State<DynTopicPage>
                     onPressed: _controller.onFav,
                     icon: _controller.isFav.value
                         ? Icon(
-                            Pref.appleStyleUi
-                                ? AppleIcons.starFill
-                                : FontAwesomeIcons.solidStar,
+                            (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.starFill : ModernIcons.starFill) : FontAwesomeIcons.solidStar,
                             size: 13,
                           )
                         : Icon(
-                            Pref.appleStyleUi
-                                ? AppleIcons.star
-                                : FontAwesomeIcons.star,
+                            (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.star : ModernIcons.star) : FontAwesomeIcons.star,
                             size: 13,
                           ),
                     label: Text(

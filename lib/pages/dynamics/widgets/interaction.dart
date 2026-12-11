@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
@@ -65,8 +66,8 @@ Widget _item(
               size: 13,
               color: theme.colorScheme.outline,
               switch (item.type) {
-                1 => Pref.appleStyleUi ? AppleIcons.comment : FontAwesomeIcons.comment,
-                _ => Pref.appleStyleUi ? AppleIcons.like : FontAwesomeIcons.thumbsUp,
+                1 => (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.comment : ModernIcons.comment) : FontAwesomeIcons.comment,
+                _ => (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.like : ModernIcons.like) : FontAwesomeIcons.thumbsUp,
               },
             ),
           ),

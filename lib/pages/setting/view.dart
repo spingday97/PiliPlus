@@ -329,7 +329,7 @@ class _SettingPageState extends State<SettingPage> {
         leading: NeuStyle.enabled
             ? Container(width: 36, height: 36, decoration: NeuStyle.raised(isDark: isDark, radius: 18, blur: 6, offset: 2.5), child: Center(child: IconTheme(data: IconThemeData(color: color, size: 19), child: icon)))
             : isModernCard
-                ? Container(width: 36, height: 36, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, color.withValues(alpha: 0.72)])), child: Center(child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: icon)))
+                ? Container(width: 36, height: 36, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, color.withValues(alpha: 0.72)])), child: Center(child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: AppleIcons.wrapLeading(icon) ?? icon)))
                 : (isApple || Pref.iosStyleUi)
                     ? Container(
                         width: 28,

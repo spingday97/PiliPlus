@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:math' show min;
@@ -674,12 +675,10 @@ class _AudioPageState extends State<AudioPage> {
             () => ActionItem(
               animation: _controller.tripleAnimation,
               icon: Icon(
-                Pref.appleStyleUi ? AppleIcons.like : FontAwesomeIcons.thumbsUp,
+                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.like : ModernIcons.like) : FontAwesomeIcons.thumbsUp,
               ),
               selectIcon: Icon(
-                Pref.appleStyleUi
-                    ? AppleIcons.likeFill
-                    : FontAwesomeIcons.solidThumbsUp,
+                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.likeFill : ModernIcons.likeFill) : FontAwesomeIcons.solidThumbsUp,
               ),
               selectStatus: _controller.hasLike.value,
               semanticsLabel: '点赞',
@@ -692,10 +691,10 @@ class _AudioPageState extends State<AudioPage> {
             () => ActionItem(
               animation: _controller.tripleAnimation,
               icon: Icon(
-                Pref.appleStyleUi ? AppleIcons.coin : FontAwesomeIcons.b,
+                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.coin : ModernIcons.coin) : FontAwesomeIcons.b,
               ),
               selectIcon: Icon(
-                Pref.appleStyleUi ? AppleIcons.coinFill : FontAwesomeIcons.b,
+                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.coinFill : ModernIcons.coinFill) : FontAwesomeIcons.b,
               ),
               onTap: _controller.actionCoinVideo,
               selectStatus: _controller.hasCoin,
@@ -709,12 +708,10 @@ class _AudioPageState extends State<AudioPage> {
             () => ActionItem(
               animation: _controller.tripleAnimation,
               icon: Icon(
-                Pref.appleStyleUi ? AppleIcons.star : FontAwesomeIcons.star,
+                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.star : ModernIcons.star) : FontAwesomeIcons.star,
               ),
               selectIcon: Icon(
-                Pref.appleStyleUi
-                    ? AppleIcons.starFill
-                    : FontAwesomeIcons.solidStar,
+                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.starFill : ModernIcons.starFill) : FontAwesomeIcons.solidStar,
               ),
               onTap: () => _controller.showFavBottomSheet(context),
               onLongPress: () => _controller.showFavBottomSheet(
@@ -729,7 +726,7 @@ class _AudioPageState extends State<AudioPage> {
             ),
           ),
           ActionItem(
-            icon: Icon(Pref.appleStyleUi ? AppleIcons.comment : FontAwesomeIcons.comment),
+            icon: Icon((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.comment : ModernIcons.comment) : FontAwesomeIcons.comment),
             onTap: _controller.showReply,
             semanticsLabel: '评论',
             text: NumUtils.numFormat(
@@ -738,9 +735,7 @@ class _AudioPageState extends State<AudioPage> {
           ),
           ActionItem(
             icon: Icon(
-              Pref.appleStyleUi
-                  ? AppleIcons.share
-                  : FontAwesomeIcons.shareFromSquare,
+              (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.share : ModernIcons.share) : FontAwesomeIcons.shareFromSquare,
             ),
             onTap: () => _controller.actionShareVideo(context),
             selectStatus: false,

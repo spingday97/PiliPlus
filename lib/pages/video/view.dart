@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/design/apple_tokens.dart';
@@ -1509,8 +1510,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     icon: Icon(
                       size: 22,
                       enableShowDanmaku
-                          ? (Pref.appleStyleUi ? AppleIcons.danmakuFill : CustomIcons.dm_on)
-                          : (Pref.appleStyleUi ? AppleIcons.dmOff : CustomIcons.dm_off),
+                          ? ((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.danmakuFill : ModernIcons.danmakuFill) : CustomIcons.dm_on)
+                          : ((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dmOff : ModernIcons.dmOff) : CustomIcons.dm_off),
                       color: enableShowDanmaku
                           ? colorScheme.secondary
                           : colorScheme.outline,

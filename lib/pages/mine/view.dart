@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/apple/apple_grouped_section.dart';
 import 'dart:async';
@@ -591,7 +592,7 @@ else
     return PopupMenuButton<String>(
       tooltip: '更多操作',
       icon: Icon(
-        Pref.appleStyleUi ? AppleIcons.ellipsis : Icons.more_vert,
+        (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.ellipsis : ModernIcons.ellipsis) : Icons.more_vert,
         size: 22,
         color: hasCustomBg ? Colors.white : theme.colorScheme.onSurface,
         shadows: hasCustomBg
@@ -631,7 +632,7 @@ else
               spacing: 10,
               children: [
                 Icon(
-                  Pref.appleStyleUi ? AppleIcons.search : Icons.search,
+                  (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.search : ModernIcons.search) : Icons.search,
                   size: 20,
                 ),
                 const Text('搜索'),
@@ -645,9 +646,7 @@ else
               spacing: 10,
               children: [
                 Icon(
-                  Pref.appleStyleUi
-                      ? AppleIcons.comment
-                      : Icons.message_outlined,
+                  (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.comment : ModernIcons.comment) : Icons.message_outlined,
                   size: 20,
                 ),
                 const Text('评论记录'),
@@ -716,9 +715,7 @@ else
             spacing: 10,
             children: [
               Icon(
-                Pref.appleStyleUi
-                    ? AppleIcons.settings
-                    : Icons.settings_outlined,
+                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.settings : ModernIcons.settings) : Icons.settings_outlined,
                 size: 20,
               ),
               const Text('设置'),
@@ -1120,7 +1117,7 @@ else
           trailing: IconButton(
             tooltip: '刷新',
             onPressed: tabCtr.onRefresh,
-            icon: Icon(Pref.appleStyleUi ? AppleIcons.refresh : Icons.refresh, size: 20),
+            icon: Icon((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.refresh : ModernIcons.refresh) : Icons.refresh, size: 20),
           ),
         ),
         child,

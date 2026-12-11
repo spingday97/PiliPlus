@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
 import 'package:PiliPlus/http/reply.dart';
@@ -142,8 +143,8 @@ final useModernIcons = Pref.modernCardUi || NeuStyle.enabled;
                 : _toastNotLogin,
             child: Icon(
               isDislike
-                  ? (Pref.appleStyleUi ? AppleIcons.dislikeFill : (useModernIcons ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown))
-                  : (Pref.appleStyleUi ? AppleIcons.dislike : (useModernIcons ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown)),
+                  ? ((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dislikeFill : ModernIcons.dislikeFill) : (useModernIcons ? Icons.thumb_down_rounded : FontAwesomeIcons.solidThumbsDown))
+                  : ((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dislike : ModernIcons.dislike) : (useModernIcons ? Icons.thumb_down_outlined : FontAwesomeIcons.thumbsDown)),
               size: 16,
               color: isDislike ? primary : outline,
               semanticLabel: isDislike ? '已踩' : '点踩',
@@ -163,8 +164,8 @@ decoration: isLike ? (NeuStyle.enabled ? NeuStyle.inset(isDark: isDark, radius: 
               children: [
                 Icon(
                   isLike
-                      ? (Pref.appleStyleUi ? AppleIcons.likeFill : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp))
-                      : (Pref.appleStyleUi ? AppleIcons.like : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),
+                      ? ((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.likeFill : ModernIcons.likeFill) : (useModernIcons ? Icons.thumb_up_rounded : FontAwesomeIcons.solidThumbsUp))
+                      : ((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.like : ModernIcons.like) : (useModernIcons ? Icons.thumb_up_outlined : FontAwesomeIcons.thumbsUp)),
                   size: 16,
                   color: isLike ? primary : outline,
                   semanticLabel: isLike ? '已赞' : '点赞',

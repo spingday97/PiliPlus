@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:async';
@@ -570,7 +571,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                     builder: (btnContext) {
                       final forward = moduleStat?.forward;
                       return textIconButton(
-                        icon: Pref.appleStyleUi ? AppleIcons.share : FontAwesomeIcons.shareFromSquare,
+                        icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.share : ModernIcons.share) : FontAwesomeIcons.shareFromSquare,
                         text: '转发',
                         stat: forward,
                         onPressed: (_) => showModalBottomSheet(
@@ -602,7 +603,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                 ),
                 Expanded(
                   child: textIconButton(
-                    icon: Pref.appleStyleUi ? AppleIcons.share : CustomIcons.share_node,
+                    icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.share : ModernIcons.share) : CustomIcons.share_node,
                     text: '分享',
                     stat: null,
                     onPressed: (_) => ShareUtils.shareText(
@@ -612,7 +613,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                 ),
                 Expanded(
                   child: textIconButton(
-                    icon: Pref.appleStyleUi ? AppleIcons.comment : FontAwesomeIcons.comment,
+                    icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.comment : ModernIcons.comment) : FontAwesomeIcons.comment,
                     text: '评论',
                     stat: moduleStat?.comment,
                     onPressed: _jumpToComment,
@@ -622,8 +623,8 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                   child: Builder(
                     builder: (context) {
                       return textIconButton(
-                        icon: Pref.appleStyleUi ? AppleIcons.like : FontAwesomeIcons.thumbsUp,
-                        activatedIcon: Pref.appleStyleUi ? AppleIcons.likeFill : FontAwesomeIcons.solidThumbsUp,
+                        icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.like : ModernIcons.like) : FontAwesomeIcons.thumbsUp,
+                        activatedIcon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.likeFill : ModernIcons.likeFill) : FontAwesomeIcons.solidThumbsUp,
                         text: '点赞',
                         stat: moduleStat?.like,
                         onPressed: (iconColor) => RequestUtils.onLikeDynamic(

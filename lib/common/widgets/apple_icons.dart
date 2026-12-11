@@ -1,6 +1,7 @@
 // ignore_for_file: constant_identifier_names
 
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' show Icons;
@@ -285,17 +286,18 @@ abstract final class AppleIcons {
   /// Maps Material / Mdi / FontAwesome / Custom icons to Apple SF / Cupertino equivalents
   /// strictly when Apple-style UI is active; returns [icon] unchanged otherwise.
   static IconData resolve(IconData icon) {
-    if (!Pref.appleStyleUi) return icon;
-    return _appleMap[icon] ?? icon;
+    if (Pref.appleStyleUi) return _appleMap[icon] ?? icon;
+    if (Pref.modernCardUi) return ModernIcons.resolve(icon);
+    return icon;
   }
 
   /// Replaces an [Icon] widget's [IconData] with its Apple-style equivalent when
   /// [Pref.appleStyleUi] is enabled; leaves non-Icon widgets and non-Apple themes untouched.
   static Widget? wrapLeading(Widget? leading) {
-    if (!Pref.appleStyleUi || leading == null) return leading;
+    if ((!Pref.appleStyleUi && !Pref.modernCardUi) || leading == null) return leading;
     if (leading is Icon && leading.icon != null) {
-      final mapped = _appleMap[leading.icon!];
-      if (mapped == null) return leading;
+      final mapped = resolve(leading.icon!);
+      if (mapped == leading.icon) return leading;
       return Icon(
         mapped,
         key: leading.key,

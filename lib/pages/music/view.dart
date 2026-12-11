@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:io';
@@ -300,7 +301,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                 // ),
                 Expanded(
                   child: textIconButton(
-                    icon: Pref.appleStyleUi ? AppleIcons.share : CustomIcons.share_node,
+                    icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.share : ModernIcons.share) : CustomIcons.share_node,
                     text: '分享',
                     onPressed: () => ShareUtils.shareText(controller.shareUrl),
                   ),
@@ -308,8 +309,8 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                 Expanded(
                   child: Builder(
                     builder: (context) => textIconButton(
-                      icon: Pref.appleStyleUi ? AppleIcons.like : FontAwesomeIcons.thumbsUp,
-                      activatedIcon: Pref.appleStyleUi ? AppleIcons.likeFill : FontAwesomeIcons.solidThumbsUp,
+                      icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.like : ModernIcons.like) : FontAwesomeIcons.thumbsUp,
+                      activatedIcon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.likeFill : ModernIcons.likeFill) : FontAwesomeIcons.solidThumbsUp,
                       text: '点赞',
                       count: item.wishCount,
                       status: item.wishListen ?? false,

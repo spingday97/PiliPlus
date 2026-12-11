@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/services/ai_companion/frame_capture_helper.dart';
 import 'dart:io';
@@ -1018,16 +1019,12 @@ captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(
                         icon: enableShowLiveDanmaku
                             ? Icon(
                                 size: 22,
-                                Pref.appleStyleUi
-                                    ? AppleIcons.danmaku
-                                    : CustomIcons.dm_on,
+                                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.danmaku : ModernIcons.danmaku) : CustomIcons.dm_on,
                                 color: baseWhite,
                               )
                             : Icon(
                                 size: 22,
-                                Pref.appleStyleUi
-                                    ? AppleIcons.dmOff
-                                    : CustomIcons.dm_off,
+                                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dmOff : ModernIcons.dmOff) : CustomIcons.dm_off,
                                 color: baseWhite,
                               ),
                       ),

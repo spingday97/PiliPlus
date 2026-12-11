@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
@@ -14,6 +15,8 @@ enum NavigationBarType implements EnumWithLabel {
     Icon(Icons.home),
     Icon(AppleIcons.home),
     Icon(AppleIcons.homeFill),
+    Icon(ModernIcons.home),
+    Icon(ModernIcons.homeFill),
     HomePage(),
   ),
   dynamics(
@@ -22,6 +25,8 @@ enum NavigationBarType implements EnumWithLabel {
     Icon(CustomIcons.motion_photos_on),
     Icon(AppleIcons.dynamic),
     Icon(AppleIcons.dynamicFill),
+    Icon(ModernIcons.dynamic),
+    Icon(ModernIcons.dynamicFill),
     DynamicsPage(),
   ),
   history(
@@ -30,6 +35,8 @@ enum NavigationBarType implements EnumWithLabel {
     Icon(Icons.watch_later),
     Icon(AppleIcons.watchLater),
     Icon(AppleIcons.watchLaterFill),
+    Icon(ModernIcons.watchLater),
+    Icon(ModernIcons.watchLaterFill),
     HistoryPage(isTab: true),
   ),
   mine(
@@ -38,6 +45,8 @@ enum NavigationBarType implements EnumWithLabel {
     Icon(Icons.person),
     Icon(AppleIcons.person),
     Icon(AppleIcons.personFill),
+    Icon(ModernIcons.person),
+    Icon(ModernIcons.personFill),
     MinePage(),
   ),
   ;
@@ -48,6 +57,8 @@ enum NavigationBarType implements EnumWithLabel {
   final Icon selectIcon;
   final Icon appleIcon;
   final Icon appleSelectIcon;
+  final Icon modernIcon;
+  final Icon modernSelectIcon;
   final Widget page;
 
   const NavigationBarType(
@@ -56,6 +67,8 @@ enum NavigationBarType implements EnumWithLabel {
     this.selectIcon,
     this.appleIcon,
     this.appleSelectIcon,
+    this.modernIcon,
+    this.modernSelectIcon,
     this.page,
   );
 }

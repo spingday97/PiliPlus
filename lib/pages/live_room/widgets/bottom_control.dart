@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -98,16 +99,12 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                   icon: enableShowLiveDanmaku
                       ? Icon(
                           size: 18,
-                          Pref.appleStyleUi
-                              ? AppleIcons.danmaku
-                              : CustomIcons.dm_on,
+                          (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.danmaku : ModernIcons.danmaku) : CustomIcons.dm_on,
                           color: Colors.white,
                         )
                       : Icon(
                           size: 18,
-                          Pref.appleStyleUi
-                              ? AppleIcons.dmOff
-                              : CustomIcons.dm_off,
+                          (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dmOff : ModernIcons.dmOff) : CustomIcons.dm_off,
                           color: Colors.white,
                         ),
                   onTap: () {
@@ -128,9 +125,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
               tooltip: '弹幕设置',
               icon: Icon(
                 size: 18,
-                Pref.appleStyleUi
-                    ? AppleIcons.dmSettings
-                    : CustomIcons.dm_settings,
+                (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dmSettings : ModernIcons.dmSettings) : CustomIcons.dm_settings,
                 color: Colors.white,
               ),
               onTap: () => showSetDanmaku(isLive: true),

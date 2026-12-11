@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:async' show Timer;
 import 'dart:convert' show utf8;
@@ -691,7 +692,7 @@ class HeaderControlState extends State<HeaderControl>
                     Get.back();
                     showDanmakuPool();
                   },
-                  leading: Icon(Pref.appleStyleUi ? AppleIcons.danmaku : CustomIcons.dm_on, size: 20),
+                  leading: Icon((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.danmaku : ModernIcons.danmaku) : CustomIcons.dm_on, size: 20),
                   title: const Text('弹幕列表', style: titleStyle),
                 ),
                 ListTile(
@@ -700,7 +701,7 @@ class HeaderControlState extends State<HeaderControl>
                     Get.back();
                     showSetDanmaku();
                   },
-                  leading: Icon(Pref.appleStyleUi ? AppleIcons.dmSettings : CustomIcons.dm_settings, size: 20),
+                  leading: Icon((Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dmSettings : ModernIcons.dmSettings) : CustomIcons.dm_settings, size: 20),
                   title: const Text('弹幕设置', style: titleStyle),
                 ),
                 ListTile(
@@ -1875,16 +1876,12 @@ class HeaderControlState extends State<HeaderControl>
                           icon: enableShowDanmaku
                               ? Icon(
                                   size: 20,
-                                  Pref.appleStyleUi
-                                      ? AppleIcons.danmaku
-                                      : CustomIcons.dm_on,
+                                  (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.danmaku : ModernIcons.danmaku) : CustomIcons.dm_on,
                                   color: Colors.white,
                                 )
                               : Icon(
                                   size: 20,
-                                  Pref.appleStyleUi
-                                      ? AppleIcons.dmOff
-                                      : CustomIcons.dm_off,
+                                  (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dmOff : ModernIcons.dmOff) : CustomIcons.dm_off,
                                   color: Colors.white,
                                 ),
                         );
@@ -1901,9 +1898,7 @@ class HeaderControlState extends State<HeaderControl>
                     onPressed: showSetDanmaku,
                     icon: Icon(
                       size: 20,
-                      Pref.appleStyleUi
-                          ? AppleIcons.dmSettings
-                          : CustomIcons.dm_settings,
+                      (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.dmSettings : ModernIcons.dmSettings) : CustomIcons.dm_settings,
                       color: Colors.white,
                     ),
                   ),

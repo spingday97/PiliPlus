@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/modern_icons.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/apple_icons.dart';
 import 'dart:math';
@@ -520,7 +521,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                         final forward = stats.forward;
                         return textIconButton(
                           text: '转发',
-                          icon: Pref.appleStyleUi ? AppleIcons.share : FontAwesomeIcons.shareFromSquare,
+                          icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.share : ModernIcons.share) : FontAwesomeIcons.shareFromSquare,
                           stat: forward,
                           onPressed: () {
                             if (controller.opusData == null &&
@@ -573,8 +574,8 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   // ),
                   Expanded(
                     child: textIconButton(
-                      icon: Pref.appleStyleUi ? AppleIcons.star : FontAwesomeIcons.star,
-                      activatedIcon: Pref.appleStyleUi ? AppleIcons.starFill : FontAwesomeIcons.solidStar,
+                      icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.star : ModernIcons.star) : FontAwesomeIcons.star,
+                      activatedIcon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.starFill : ModernIcons.starFill) : FontAwesomeIcons.solidStar,
                       text: '收藏',
                       stat: stats.favorite,
                       onPressed: controller.onFav,
@@ -582,7 +583,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   ),
                   Expanded(
                     child: textIconButton(
-                      icon: Pref.appleStyleUi ? AppleIcons.comment : FontAwesomeIcons.comment,
+                      icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.comment : ModernIcons.comment) : FontAwesomeIcons.comment,
                       text: '评论',
                       stat: stats.comment,
                       onPressed: _jumpToComment,
@@ -590,8 +591,8 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   ),
                   Expanded(
                     child: textIconButton(
-                      icon: Pref.appleStyleUi ? AppleIcons.like : FontAwesomeIcons.thumbsUp,
-                      activatedIcon: Pref.appleStyleUi ? AppleIcons.likeFill : FontAwesomeIcons.solidThumbsUp,
+                      icon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.like : ModernIcons.like) : FontAwesomeIcons.thumbsUp,
+                      activatedIcon: (Pref.appleStyleUi || Pref.modernCardUi) ? (Pref.appleStyleUi ? AppleIcons.likeFill : ModernIcons.likeFill) : FontAwesomeIcons.solidThumbsUp,
                       text: '点赞',
                       stat: stats.like,
                       onPressed: controller.onLike,
