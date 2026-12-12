@@ -5,6 +5,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/http/search.dart';
@@ -135,7 +136,8 @@ class VideoCardV extends StatelessWidget {
         ],
       ),
     );
-    return Stack(clipBehavior: Clip.none, children: [
+    return PressScale(
+      child: Stack(clipBehavior: Clip.none, children: [
       isApple ? inkWell : Card(child: inkWell),
         if (videoItem.goto == 'av')
           Positioned(
@@ -150,6 +152,7 @@ class VideoCardV extends StatelessWidget {
             ),
           ),
       ],
+    ),
     );
   }
 

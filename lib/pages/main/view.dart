@@ -399,9 +399,22 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget _buildIcon({required NavigationBarType type, bool selected = false}) {
-    final icon = Pref.appleStyleUi
+    final baseIcon = Pref.appleStyleUi
         ? (selected ? type.appleSelectIcon : type.appleIcon)
-        : (selected ? type.selectIcon : type.icon);
+        : Pref.modernCardUi
+            ? (selected ? type.modernSelectIcon : type.modernIcon)
+            : (selected ? type.selectIcon : type.icon);
+    final Widget icon = (Pref.uiMicroAnimations && selected)
+        ? TweenAnimationBuilder<double>(
+            key: ValueKey('${type.name}_$selected'),
+            tween: Tween(begin: 0.86, end: 1.0),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: baseIcon,
+          )
+        : baseIcon;
     return type == .dynamics
         ? Obx(
             () {

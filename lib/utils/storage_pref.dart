@@ -815,6 +815,9 @@ _setting.get(SettingBoxKey.appIconAlias, defaultValue: 'LauncherDefault');
         defaultValue: Transition.native.index,
       )];
 
+  static bool get uiMicroAnimations =>
+      _setting.get(SettingBoxKey.uiMicroAnimations, defaultValue: true);
+
   static bool get enableQuickDouble =>
       _setting.get(SettingBoxKey.enableQuickDouble, defaultValue: true);
 

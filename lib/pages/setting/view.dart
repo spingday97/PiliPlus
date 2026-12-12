@@ -13,6 +13,7 @@ import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/neu_style.dart';
+import 'package:PiliPlus/common/widgets/press_scale.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -359,7 +360,7 @@ class _SettingPageState extends State<SettingPage> {
             : (NeuStyle.enabled || isModernCard || Pref.iosStyleUi || isApple
                 ? Icon(AppleIcons.resolve(Icons.chevron_right_rounded), size: 20, color: theme.colorScheme.outline.withValues(alpha: 0.55))
                 : null),
-      ); return NeuStyle.enabled ? Container(margin: const EdgeInsets.only(bottom: 10), decoration: NeuStyle.raised(isDark: isDark, radius: 16), clipBehavior: Clip.antiAlias, child: tile) : tile;
+      ); final wrapped = NeuStyle.enabled ? Container(margin: const EdgeInsets.only(bottom: 10), decoration: NeuStyle.raised(isDark: isDark, radius: 16), clipBehavior: Clip.antiAlias, child: tile) : tile; return PressScale(scale: 0.985, child: wrapped);
     }
 
     Widget buildSettingTile(SettingType type, String title) {

@@ -48,6 +48,16 @@ class ActionItem extends StatelessWidget {
       color: selectStatus ? primary : icon.color ?? colorScheme.outline,
       semanticLabel: semanticsLabel,
     );
+    if (Pref.uiMicroAnimations && selectStatus) {
+      child = TweenAnimationBuilder<double>(
+        key: ValueKey(selectStatus),
+        tween: Tween(begin: 0.78, end: 1.0),
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutBack,
+        builder: (context, scale, c) => Transform.scale(scale: scale, child: c),
+        child: child,
+      );
+    }
 
     if (animation != null) {
       child = Stack(
@@ -114,7 +124,7 @@ class ActionItem extends StatelessWidget {
         fontSize: theme.textTheme.labelSmall!.fontSize,
       ),
     );
-    if (hasText) {
+    if (hasText && Pref.uiMicroAnimations) {
       return AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
         transitionBuilder: (child, animation) =>

@@ -100,8 +100,15 @@ List<SettingsModel> get styleSettings => _prioritizeStyle([
   NormalModel(
     title: '页面过渡动画',
     leading: const Icon(Icons.animation),
-    getSubtitle: () => '当前：${Pref.pageTransition.name}',
+    getSubtitle: () => '当前：${_transitionLabel(Pref.pageTransition)}',
     onTap: _showTransitionDialog,
+  ),
+  const SwitchModel(
+    title: '界面微动效',
+    subtitle: '卡片按压回弹、底栏图标轻弹、点赞缩放与封面淡入（低开销）',
+    leading: Icon(Icons.auto_awesome_outlined),
+    setKey: SettingBoxKey.uiMicroAnimations,
+    defaultVal: true,
   ),
   const SwitchModel(
     title: 'MD3样式底栏',
@@ -483,7 +490,7 @@ List<SettingsModel> get styleSettings => _prioritizeStyle([
     ),
 ]);
 List<SettingsModel> _prioritizeStyle(List<SettingsModel> list) {
-    const order = ['界面风格', '全局预设配色', '主题模式', '纯黑主题', '应用主题', '桌面应用图标', '屏幕帧率', 'App字体设置', '界面缩放', '悬浮底栏', 'MD3样式底栏', 'Navbar编辑', '我的页卡片', '我的页观看历史封面', '默认启动页', '顶/底栏收起类型', '首页标签页', '首页顶栏收起', '首页底栏收起', '首页切换页面动画', '首页显示刷新按钮', '动态标签页', '动态页启用瀑布流', '动态页UP主显示位置', '动态页显示所有已关注UP主', '动态页展开正在直播UP列表', '动态未读标记', '视频播放页使用深色主题', '播放页移除安全边距', '用户页默认展示TAB', '显示UP主页小店TAB', '图片质量', '查看大图质量', '深色下图片颜色叠加', '显示粉丝勋章', '展示头像/评论/动态装饰', '点击表情显示 Tooltip', '气泡提示不透明度', '消息未读标记', '消息未读类型', '页面过渡动画', '滑动动画弹簧参数', '列表宽度（dp）限制', '返回时直接退出'];
+    const order = ['界面风格', '全局预设配色', '主题模式', '纯黑主题', '应用主题', '桌面应用图标', '屏幕帧率', 'App字体设置', '界面缩放', '悬浮底栏', 'MD3样式底栏', 'Navbar编辑', '我的页卡片', '我的页观看历史封面', '默认启动页', '顶/底栏收起类型', '首页标签页', '首页顶栏收起', '首页底栏收起', '首页切换页面动画', '首页显示刷新按钮', '动态标签页', '动态页启用瀑布流', '动态页UP主显示位置', '动态页显示所有已关注UP主', '动态页展开正在直播UP列表', '动态未读标记', '视频播放页使用深色主题', '播放页移除安全边距', '用户页默认展示TAB', '显示UP主页小店TAB', '图片质量', '查看大图质量', '深色下图片颜色叠加', '显示粉丝勋章', '展示头像/评论/动态装饰', '点击表情显示 Tooltip', '气泡提示不透明度', '消息未读标记', '消息未读类型', '页面过渡动画', '界面微动效', '滑动动画弹簧参数', '列表宽度（dp）限制', '返回时直接退出'];
     final orderMap = {for (var i = 0; i < order.length; i++) order[i]: i};
 final prioritized = List.generate(order.length, (_) => <SettingsModel>[]);
 final rest = <SettingsModel>[];
@@ -804,6 +811,21 @@ void _showSpringDialog(BuildContext context, _) {
   );
 }
 
+const _curatedTransitions = <(Transition, String)>[
+  (Transition.native, '系统默认 (native)'),
+  (Transition.cupertino, '平滑右滑 (cupertino)'),
+  (Transition.fadeIn, '轻柔淡入 (fadeIn)'),
+  (Transition.rightToLeftWithFade, '右滑淡入 (rightToLeftWithFade)'),
+  (Transition.noTransition, '无动画 (noTransition)'),
+];
+
+String _transitionLabel(Transition t) {
+  for (final item in _curatedTransitions) {
+    if (item.$1 == t) return item.$2;
+  }
+  return t.name;
+}
+
 Future<void> _showTransitionDialog(
   BuildContext context,
   VoidCallback setState,
@@ -813,7 +835,7 @@ Future<void> _showTransitionDialog(
     builder: (context) => SelectDialog<Transition>(
       title: '页面过渡动画',
       value: Pref.pageTransition,
-      values: Transition.values.map((e) => (e, e.name)).toList(),
+      values: _curatedTransitions,
     ),
   );
   if (res != null) {

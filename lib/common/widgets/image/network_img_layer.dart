@@ -79,8 +79,8 @@ class NetworkImgLayer extends StatelessWidget {
       memCacheHeight: memCacheHeight,
       fit: fit,
       alignment: alignment,
-      fadeOutDuration: fadeOutDuration,
-      fadeInDuration: fadeInDuration,
+      fadeOutDuration: Pref.uiMicroAnimations ? fadeOutDuration : Duration.zero,
+      fadeInDuration: Pref.uiMicroAnimations ? fadeInDuration : Duration.zero,
       filterQuality: FilterQuality.low,
       placeholder: (_, _) =>
           getPlaceHolder?.call() ??
