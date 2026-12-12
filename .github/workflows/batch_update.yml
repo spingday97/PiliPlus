@@ -8,140 +8,161 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Wire ModernIcons across pubspec and lib
+      - name: Apply micro-animations and prune transitions
         run: |
           python3 - << 'PYEOF'
-          import re, pathlib
+          import os
 
-          ROOT = pathlib.Path('.')
-          imp_modern = "import 'package:PiliPlus/common/widgets/modern_icons.dart';"
+          def patch_file(path, replacements):
+              with open(path, 'r', encoding='utf-8') as f:
+                  src = f.read()
+              for old, new in replacements:
+                  if new in src:
+                      print(f'SKIP (already applied) in {path}')
+                      continue
+                  assert old in src, f'ANCHOR NOT FOUND in {path}'
+                  assert src.count(old) == 1, f'ANCHOR NOT UNIQUE in {path}'
+                  src = src.replace(old, new, 1)
+              with open(path, 'w', encoding='utf-8') as f:
+                  f.write(src)
+              print(f'PATCHED {path}')
 
-          # 1. pubspec.yaml: register modern_icons font family
-          pub_p = ROOT / 'pubspec.yaml'
-          pub_t = pub_p.read_text(encoding='utf-8')
-          if 'family: modern_icons' not in pub_t:
-              old_font = "    - family: apple_icons\n      fonts:\n        - asset: assets/fonts/apple_icons.ttf\n"
-              new_font = old_font + "    - family: modern_icons\n      fonts:\n        - asset: assets/fonts/modern_icons.ttf\n"
-              assert old_font in pub_t, "apple_icons block not found in pubspec.yaml"
-              pub_p.write_text(pub_t.replace(old_font, new_font, 1), encoding='utf-8')
-              print("Updated pubspec.yaml")
+          os.makedirs('lib/common/widgets', exist_ok=True)
+          with open('lib/common/widgets/press_scale.dart', 'w', encoding='utf-8') as f:
+              f.write("""import 'package:PiliPlus/utils/storage_pref.dart';
+          import 'package:material_ui/material_ui.dart';
 
-          # 2. lib/common/widgets/apple_icons.dart: delegate to ModernIcons in modernCardUi
-          ai_p = ROOT / 'lib/common/widgets/apple_icons.dart'
-          ai_t = ai_p.read_text(encoding='utf-8')
-          if imp_modern not in ai_t:
-              ai_t = ai_t.replace(
-                  "import 'package:PiliPlus/common/widgets/custom_icon.dart';",
-                  "import 'package:PiliPlus/common/widgets/custom_icon.dart';\n" + imp_modern,
-                  1,
-              )
-          old_resolve = "  static IconData resolve(IconData icon) {\n    if (!Pref.appleStyleUi) return icon;\n    return _appleMap[icon] ?? icon;\n  }"
-          new_resolve = "  static IconData resolve(IconData icon) {\n    if (Pref.appleStyleUi) return _appleMap[icon] ?? icon;\n    if (Pref.modernCardUi) return ModernIcons.resolve(icon);\n    return icon;\n  }"
-          assert old_resolve in ai_t, "resolve() not found in apple_icons.dart"
-          ai_t = ai_t.replace(old_resolve, new_resolve, 1)
+          class PressScale extends StatefulWidget {
+            const PressScale({
+              super.key,
+              required this.child,
+              this.scale = 0.97,
+            });
 
-          old_wrap = "  static Widget? wrapLeading(Widget? leading) {\n    if (!Pref.appleStyleUi || leading == null) return leading;\n    if (leading is Icon && leading.icon != null) {\n      final mapped = _appleMap[leading.icon!];\n      if (mapped == null) return leading;"
-          new_wrap = "  static Widget? wrapLeading(Widget? leading) {\n    if ((!Pref.appleStyleUi && !Pref.modernCardUi) || leading == null) return leading;\n    if (leading is Icon && leading.icon != null) {\n      final mapped = resolve(leading.icon!);\n      if (mapped == leading.icon) return leading;"
-          assert old_wrap in ai_t, "wrapLeading() not found in apple_icons.dart"
-          ai_t = ai_t.replace(old_wrap, new_wrap, 1)
-          ai_p.write_text(ai_t, encoding='utf-8')
-          print("Updated lib/common/widgets/apple_icons.dart")
+            final Widget child;
+            final double scale;
 
-          # 3. lib/pages/setting/view.dart: wrap isModernCard squircle icon
-          sv_p = ROOT / 'lib/pages/setting/view.dart'
-          sv_t = sv_p.read_text(encoding='utf-8')
-          old_mc = "child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: icon)"
-          new_mc = "child: IconTheme(data: const IconThemeData(color: Colors.white, size: 19), child: AppleIcons.wrapLeading(icon) ?? icon)"
-          if old_mc in sv_t:
-              sv_p.write_text(sv_t.replace(old_mc, new_mc, 1), encoding='utf-8')
-              print("Updated lib/pages/setting/view.dart")
+            @override
+            State<PressScale> createState() => _PressScaleState();
+          }
 
-          # 4. lib/models/common/nav_bar_config.dart: add modernIcon & modernSelectIcon
-          nb_p = ROOT / 'lib/models/common/nav_bar_config.dart'
-          if nb_p.exists():
-              nb_t = nb_p.read_text(encoding='utf-8')
-              if 'modernIcon' not in nb_t:
-                  nb_t = imp_modern + "\n" + nb_t
-                  nb_t = nb_t.replace(
-                      "    Icon(AppleIcons.home),\n    Icon(AppleIcons.homeFill),",
-                      "    Icon(AppleIcons.home),\n    Icon(AppleIcons.homeFill),\n    Icon(ModernIcons.home),\n    Icon(ModernIcons.homeFill),",
-                      1,
-                  ).replace(
-                      "    Icon(AppleIcons.dynamic),\n    Icon(AppleIcons.dynamicFill),",
-                      "    Icon(AppleIcons.dynamic),\n    Icon(AppleIcons.dynamicFill),\n    Icon(ModernIcons.dynamic),\n    Icon(ModernIcons.dynamicFill),",
-                      1,
-                  ).replace(
-                      "    Icon(AppleIcons.watchLater),\n    Icon(AppleIcons.watchLaterFill),",
-                      "    Icon(AppleIcons.watchLater),\n    Icon(AppleIcons.watchLaterFill),\n    Icon(ModernIcons.watchLater),\n    Icon(ModernIcons.watchLaterFill),",
-                      1,
-                  ).replace(
-                      "    Icon(AppleIcons.person),\n    Icon(AppleIcons.personFill),",
-                      "    Icon(AppleIcons.person),\n    Icon(AppleIcons.personFill),\n    Icon(ModernIcons.person),\n    Icon(ModernIcons.personFill),",
-                      1,
-                  ).replace(
-                      "  final Icon appleIcon;\n  final Icon appleSelectIcon;",
-                      "  final Icon appleIcon;\n  final Icon appleSelectIcon;\n  final Icon modernIcon;\n  final Icon modernSelectIcon;",
-                      1,
-                  ).replace(
-                      "    this.appleIcon,\n    this.appleSelectIcon,",
-                      "    this.appleIcon,\n    this.appleSelectIcon,\n    this.modernIcon,\n    this.modernSelectIcon,",
-                      1,
-                  )
-                  nb_p.write_text(nb_t, encoding='utf-8')
-                  print("Updated lib/models/common/nav_bar_config.dart")
+          class _PressScaleState extends State<PressScale> {
+            bool _pressed = false;
+            Offset? _downPos;
 
-          # 5. Sweep all Dart files in lib/ for AppleIcons ternaries & nav bar refs
-          patched_count = 0
-          for dart_file in sorted((ROOT / 'lib').rglob('*.dart')):
-              rel = dart_file.relative_to(ROOT).as_posix()
-              if rel in ('lib/common/widgets/apple_icons.dart', 'lib/common/widgets/modern_icons.dart', 'lib/models/common/nav_bar_config.dart'):
-                  continue
-              orig = dart_file.read_text(encoding='utf-8')
-              txt = orig
-              txt = re.sub(
-                  r'\b(Pref\.appleStyleUi|isApple)\s*\?\s*([A-Za-z_]\w*\.(?:appleIcon|appleSelectIcon))\s*:',
-                  lambda m: (
-                      f"({m.group(1)} || Pref.modernCardUi) ? ({m.group(1)} ? {m.group(2)} : "
-                      f"{m.group(2).replace('appleSelectIcon', 'modernSelectIcon').replace('appleIcon', 'modernIcon')}) :"
-                  ),
-                  txt,
-              )
-              txt = re.sub(
-                  r'\b(Pref\.appleStyleUi|useApple|isApple)\s*\?\s*\(([^()]+?)\s*\?\s*AppleIcons\.(\w+)\s*:\s*AppleIcons\.(\w+)\)\s*:',
-                  lambda m: (
-                      f"({m.group(1)} || Pref.modernCardUi) ? "
-                      f"({m.group(1)} ? ({m.group(2)} ? AppleIcons.{m.group(3)} : AppleIcons.{m.group(4)}) "
-                      f": ({m.group(2)} ? ModernIcons.{m.group(3)} : ModernIcons.{m.group(4)})) :"
-                  ),
-                  txt,
-              )
-              txt = re.sub(
-                  r'\b(Pref\.appleStyleUi|useApple|isApple)\s*\?\s*AppleIcons\.(\w+)\s*:',
-                  lambda m: (
-                      f"({m.group(1)} || Pref.modernCardUi) ? "
-                      f"({m.group(1)} ? AppleIcons.{m.group(2)} : ModernIcons.{m.group(2)}) :"
-                  ),
-                  txt,
-              )
-              if txt != orig:
-                  if 'ModernIcons.' in txt and imp_modern not in txt:
-                      txt = imp_modern + '\n' + txt
-                  if 'Pref.modernCardUi' in txt and "storage_pref.dart" not in txt:
-                      txt = "import 'package:PiliPlus/utils/storage_pref.dart';\n" + txt
-                  assert (txt.count('(') - txt.count(')')) == (orig.count('(') - orig.count(')')), f"Paren delta mismatch in {rel}"
-                  assert (txt.count('{') - txt.count('}')) == (orig.count('{') - orig.count('}')), f"Brace delta mismatch in {rel}"
-                  dart_file.write_text(txt, encoding='utf-8')
-                  patched_count += 1
-                  print(f"  Wired ModernIcons in {rel}")
-          print(f"Total Dart files auto-wired with ModernIcons: {patched_count}")
+            void _setPressed(bool value) {
+              if (_pressed != value && mounted) {
+                setState(() => _pressed = value);
+              }
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              if (!Pref.uiMicroAnimations) {
+                return widget.child;
+              }
+              return Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (e) {
+                  _downPos = e.position;
+                  _setPressed(true);
+                },
+                onPointerMove: (e) {
+                  if (_pressed && _downPos != null) {
+                    if ((e.position - _downPos!).distanceSquared > 100) {
+                      _setPressed(false);
+                    }
+                  }
+                },
+                onPointerUp: (_) {
+                  _downPos = null;
+                  _setPressed(false);
+                },
+                onPointerCancel: (_) {
+                  _downPos = null;
+                  _setPressed(false);
+                },
+                child: AnimatedScale(
+                  scale: _pressed ? widget.scale : 1.0,
+                  duration: Duration(milliseconds: _pressed ? 95 : 175),
+                  curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+                  child: widget.child,
+                ),
+              );
+            }
+          }
+          """)
+
+          patch_file('lib/utils/storage_key.dart', [
+              ("pageTransition = 'pageTransition',",
+               "pageTransition = 'pageTransition',\n      uiMicroAnimations = 'uiMicroAnimations',"),
+          ])
+
+          patch_file('lib/utils/storage_pref.dart', [
+              ("static Transition get pageTransition =>\n      Transition.values[_setting.get(\n        SettingBoxKey.pageTransition,\n        defaultValue: Transition.native.index,\n      )];",
+               "static Transition get pageTransition =>\n      Transition.values[_setting.get(\n        SettingBoxKey.pageTransition,\n        defaultValue: Transition.native.index,\n      )];\n\n  static bool get uiMicroAnimations =>\n      _setting.get(SettingBoxKey.uiMicroAnimations, defaultValue: true);"),
+          ])
+
+          patch_file('lib/pages/setting/models/style_settings.dart', [
+              ("  NormalModel(\n    title: '页面过渡动画',\n    leading: const Icon(Icons.animation),\n    getSubtitle: () => '当前：${Pref.pageTransition.name}',\n    onTap: _showTransitionDialog,\n  ),",
+               "  NormalModel(\n    title: '页面过渡动画',\n    leading: const Icon(Icons.animation),\n    getSubtitle: () => '当前：${_transitionLabel(Pref.pageTransition)}',\n    onTap: _showTransitionDialog,\n  ),\n  const SwitchModel(\n    title: '界面微动效',\n    subtitle: '卡片按压回弹、底栏图标轻弹、点赞缩放与封面淡入（低开销）',\n    leading: Icon(Icons.auto_awesome_outlined),\n    setKey: SettingBoxKey.uiMicroAnimations,\n    defaultVal: true,\n  ),"),
+              ("'页面过渡动画', '滑动动画弹簧参数'",
+               "'页面过渡动画', '界面微动效', '滑动动画弹簧参数'"),
+              ("Future<void> _showTransitionDialog(\n  BuildContext context,\n  VoidCallback setState,\n) async {\n  final res = await showDialog<Transition>(\n    context: context,\n    builder: (context) => SelectDialog<Transition>(\n      title: '页面过渡动画',\n      value: Pref.pageTransition,\n      values: Transition.values.map((e) => (e, e.name)).toList(),\n    ),\n  );",
+               "const _curatedTransitions = <(Transition, String)>[\n  (Transition.native, '系统默认 (native)'),\n  (Transition.cupertino, '平滑右滑 (cupertino)'),\n  (Transition.fadeIn, '轻柔淡入 (fadeIn)'),\n  (Transition.rightToLeftWithFade, '右滑淡入 (rightToLeftWithFade)'),\n  (Transition.noTransition, '无动画 (noTransition)'),\n];\n\nString _transitionLabel(Transition t) {\n  for (final item in _curatedTransitions) {\n    if (item.$1 == t) return item.$2;\n  }\n  return t.name;\n}\n\nFuture<void> _showTransitionDialog(\n  BuildContext context,\n  VoidCallback setState,\n) async {\n  final res = await showDialog<Transition>(\n    context: context,\n    builder: (context) => SelectDialog<Transition>(\n      title: '页面过渡动画',\n      value: Pref.pageTransition,\n      values: _curatedTransitions,\n    ),\n  );"),
+          ])
+
+          patch_file('lib/common/widgets/video_card/video_card_v.dart', [
+              ("import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';",
+               "import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';\nimport 'package:PiliPlus/common/widgets/press_scale.dart';"),
+              ("    return Stack(clipBehavior: Clip.none, children: [\n      isApple ? inkWell : Card(child: inkWell),",
+               "    return PressScale(\n      child: Stack(clipBehavior: Clip.none, children: [\n      isApple ? inkWell : Card(child: inkWell),"),
+              ("            child: VideoPopupMenu(\n              iconSize: 17,\n              videoItem: videoItem,\n              onRemove: onRemove,\n            ),\n          ),\n      ],\n    );",
+               "            child: VideoPopupMenu(\n              iconSize: 17,\n              videoItem: videoItem,\n              onRemove: onRemove,\n            ),\n          ),\n      ],\n    ),\n    );"),
+          ])
+
+          patch_file('lib/common/widgets/video_card/video_card_h.dart', [
+              ("import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';",
+               "import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';\nimport 'package:PiliPlus/common/widgets/press_scale.dart';"),
+              ("    if (Pref.appleStyleUi) {\n      return Padding(\n        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),\n        child: AppleCard(child: child),\n      );\n    }\n    return child;",
+               "    if (Pref.appleStyleUi) {\n      return Padding(\n        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),\n        child: PressScale(child: AppleCard(child: child)),\n      );\n    }\n    return PressScale(child: child);"),
+          ])
+
+          patch_file('lib/pages/main/view.dart', [
+              ("  Widget _buildIcon({required NavigationBarType type, bool selected = false}) {\n    final icon = Pref.appleStyleUi\n        ? (selected ? type.appleSelectIcon : type.appleIcon)\n        : (selected ? type.selectIcon : type.icon);",
+               "  Widget _buildIcon({required NavigationBarType type, bool selected = false}) {\n    final baseIcon = Pref.appleStyleUi\n        ? (selected ? type.appleSelectIcon : type.appleIcon)\n        : Pref.modernCardUi\n            ? (selected ? type.modernSelectIcon : type.modernIcon)\n            : (selected ? type.selectIcon : type.icon);\n    final Widget icon = (Pref.uiMicroAnimations && selected)\n        ? TweenAnimationBuilder<double>(\n            key: ValueKey('${type.name}_$selected'),\n            tween: Tween(begin: 0.86, end: 1.0),\n            duration: const Duration(milliseconds: 220),\n            curve: Curves.easeOutBack,\n            builder: (context, scale, child) =>\n                Transform.scale(scale: scale, child: child),\n            child: baseIcon,\n          )\n        : baseIcon;"),
+          ])
+
+          patch_file('lib/pages/video/introduction/ugc/widgets/action_item.dart', [
+              ("    Widget child = Icon(\n      selectStatus ? selectIcon!.icon! : icon.icon,\n      size: 18,\n      color: selectStatus ? primary : icon.color ?? colorScheme.outline,\n      semanticLabel: semanticsLabel,\n    );",
+               "    Widget child = Icon(\n      selectStatus ? selectIcon!.icon! : icon.icon,\n      size: 18,\n      color: selectStatus ? primary : icon.color ?? colorScheme.outline,\n      semanticLabel: semanticsLabel,\n    );\n    if (Pref.uiMicroAnimations && selectStatus) {\n      child = TweenAnimationBuilder<double>(\n        key: ValueKey(selectStatus),\n        tween: Tween(begin: 0.78, end: 1.0),\n        duration: const Duration(milliseconds: 240),\n        curve: Curves.easeOutBack,\n        builder: (context, scale, c) => Transform.scale(scale: scale, child: c),\n        child: child,\n      );\n    }"),
+              ("    if (hasText) {\n      return AnimatedSwitcher(",
+               "    if (hasText && Pref.uiMicroAnimations) {\n      return AnimatedSwitcher("),
+          ])
+
+          patch_file('lib/pages/setting/view.dart', [
+              ("import 'package:PiliPlus/utils/storage_pref.dart';",
+               "import 'package:PiliPlus/common/widgets/press_scale.dart';\nimport 'package:PiliPlus/utils/storage_pref.dart';"),
+              ("); return NeuStyle.enabled ? Container(margin: const EdgeInsets.only(bottom: 10), decoration: NeuStyle.raised(isDark: isDark, radius: 16), clipBehavior: Clip.antiAlias, child: tile) : tile;",
+               "); final wrapped = NeuStyle.enabled ? Container(margin: const EdgeInsets.only(bottom: 10), decoration: NeuStyle.raised(isDark: isDark, radius: 16), clipBehavior: Clip.antiAlias, child: tile) : tile; return PressScale(scale: 0.985, child: wrapped);"),
+          ])
+
+          patch_file('lib/pages/mine/view.dart', [
+              ("import 'package:PiliPlus/utils/storage_pref.dart';",
+               "import 'package:PiliPlus/common/widgets/press_scale.dart';\nimport 'package:PiliPlus/utils/storage_pref.dart';"),
+              (");  return Material(color: bgColor, shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: isIos ? theme.dividerColor : borderColor, width: isIos ? 0.5 : 1)), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, borderRadius: radius, child: tileChild));",
+               ");  return PressScale(child: Material(color: bgColor, shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: isIos ? theme.dividerColor : borderColor, width: isIos ? 0.5 : 1)), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, borderRadius: radius, child: tileChild)));"),
+          ])
+
+          patch_file('lib/common/widgets/image/network_img_layer.dart', [
+              ("      fadeOutDuration: fadeOutDuration,\n      fadeInDuration: fadeInDuration,",
+               "      fadeOutDuration: Pref.uiMicroAnimations ? fadeOutDuration : Duration.zero,\n      fadeInDuration: Pref.uiMicroAnimations ? fadeInDuration : Duration.zero,"),
+          ])
           PYEOF
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add pubspec.yaml lib/
-          git commit -m "feat(ui): wire ModernIcons across app for modernCardUi mode"
+          git add -A
+          git diff --cached --quiet || git commit -m "feat: add low-overhead UI micro-animations and prune redundant transitions"
           git push
