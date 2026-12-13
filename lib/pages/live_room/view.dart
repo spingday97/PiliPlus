@@ -402,6 +402,7 @@ captureFrame: () => FrameCaptureHelper.capturePlayerOrScreen(
               plPlayerController: plPlayerController,
               liveRoomCtr: liveController,
               onRefresh: liveController.queryLiveUrl,
+              onSendDanmaku: liveController.onSendDanmaku,
             ),
             danmuWidget: !needDm
                 ? null

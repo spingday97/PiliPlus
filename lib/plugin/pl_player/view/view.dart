@@ -48,6 +48,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/danmaku_input_pill.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
@@ -425,7 +426,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: '上一集',
         icon: Icon(
-          Pref.appleStyleUi ? AppleIcons.resolve(Icons.fast_rewind_rounded) : Icons.skip_previous,
+          Pref.appleStyleUi ? AppleIcons.resolve(Icons.skip_previous) : Icons.skip_previous,
           size: Pref.appleStyleUi ? 18 : 22,
           color: Colors.white,
         ),
@@ -442,7 +443,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         height: 30,
         tooltip: '下一集',
         icon: Icon(
-          Pref.appleStyleUi ? AppleIcons.resolve(Icons.fast_forward_rounded) : Icons.skip_next,
+          Pref.appleStyleUi ? AppleIcons.resolve(Icons.skip_next) : Icons.skip_next,
           size: Pref.appleStyleUi ? 18 : 22,
           color: Colors.white,
         ),
@@ -921,6 +922,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     return PlayerBar(
       left: leftRow,
       right: rightRow,
+      title: isNotFileSource && flag
+          ? DanmakuInputPill(
+              onTap: videoDetailController.showShootDanmakuSheet,
+            )
+          : null,
     );
   }
 

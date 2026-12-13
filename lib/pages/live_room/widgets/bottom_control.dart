@@ -8,6 +8,8 @@ import 'package:PiliPlus/pages/video/widgets/header_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/danmaku_input_pill.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -23,6 +25,7 @@ class BottomControl extends StatefulWidget {
     required this.plPlayerController,
     required this.liveRoomCtr,
     required this.onRefresh,
+    required this.onSendDanmaku,
     this.subTitleStyle = const TextStyle(fontSize: 12),
     this.titleStyle = const TextStyle(fontSize: 14),
   });
@@ -30,6 +33,7 @@ class BottomControl extends StatefulWidget {
   final PlPlayerController plPlayerController;
   final LiveRoomController liveRoomCtr;
   final VoidCallback onRefresh;
+  final VoidCallback onSendDanmaku;
 
   final TextStyle subTitleStyle;
   final TextStyle titleStyle;
@@ -65,7 +69,14 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
               ),
               onTap: widget.onRefresh,
             ),
-            const Spacer(),
+            if (isFullScreen || PlatformUtils.isDesktop)
+              Expanded(
+                child: DanmakuInputPill(
+                  onTap: widget.onSendDanmaku,
+                ),
+              )
+            else
+              const Spacer(),
             ComBtn(
               height: 30,
               tooltip: '屏蔽',
