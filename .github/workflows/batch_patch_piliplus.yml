@@ -1,0 +1,180 @@
+name: Batch Patch PiliPlus
+on:
+  workflow_dispatch:
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      workflows: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply player UI layout patch
+        run: |
+          python3 - << 'PYEOF'
+          def rep(path, old, new, tag):
+              s = open(path, encoding="utf-8").read()
+              assert s.count(old) == 1, f"{tag} in {path}: count={s.count(old)}"
+              open(path, "w", encoding="utf-8").write(s.replace(old, new, 1))
+
+          pill_code = """import 'package:PiliPlus/common/widgets/apple_icons.dart';
+          import 'package:material_ui/material_ui.dart';
+
+          class DanmakuInputPill extends StatelessWidget {
+            const DanmakuInputPill({
+              super.key,
+              required this.onTap,
+              this.hintText = '发条弹幕...',
+            });
+
+            final VoidCallback onTap;
+            final String hintText;
+
+            @override
+            Widget build(BuildContext context) {
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 44) {
+                    return const SizedBox.shrink();
+                  }
+                  final showText = constraints.maxWidth >= 96;
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 210),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Material(
+                          color: const Color(0x33000000),
+                          shape: StadiumBorder(
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.28),
+                              width: 0.8,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: onTap,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: showText ? 12 : 8,
+                                vertical: 5,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    AppleIcons.resolve(Icons.comment_outlined),
+                                    size: 15,
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                  ),
+                                  if (showText) ...[
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        hintText,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(alpha: 0.85),
+                                          fontSize: 12,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            }
+          }
+          """
+          pill_lines = [line[10:] if line.startswith("          ") else line for line in pill_code.splitlines()]
+          open("lib/plugin/pl_player/widgets/danmaku_input_pill.dart", "w", encoding="utf-8").write("\n".join(pill_lines) + "\n")
+
+          rep(
+              "lib/plugin/pl_player/view/view.dart",
+              "import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';",
+              "import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';\nimport 'package:PiliPlus/plugin/pl_player/widgets/danmaku_input_pill.dart';",
+              "view_import"
+          )
+          rep(
+              "lib/plugin/pl_player/view/view.dart",
+              "Pref.appleStyleUi ? AppleIcons.resolve(Icons.fast_rewind_rounded) : Icons.skip_previous,",
+              "Pref.appleStyleUi ? AppleIcons.resolve(Icons.skip_previous) : Icons.skip_previous,",
+              "view_prev_icon"
+          )
+          rep(
+              "lib/plugin/pl_player/view/view.dart",
+              "Pref.appleStyleUi ? AppleIcons.resolve(Icons.fast_forward_rounded) : Icons.skip_next,",
+              "Pref.appleStyleUi ? AppleIcons.resolve(Icons.skip_next) : Icons.skip_next,",
+              "view_next_icon"
+          )
+          rep(
+              "lib/plugin/pl_player/view/view.dart",
+              "    return PlayerBar(\n      left: leftRow,\n      right: rightRow,\n    );",
+              "    return PlayerBar(\n      left: leftRow,\n      right: rightRow,\n      title: isNotFileSource && flag\n          ? DanmakuInputPill(\n              onTap: videoDetailController.showShootDanmakuSheet,\n            )\n          : null,\n    );",
+              "view_player_bar_pill"
+          )
+
+          rep(
+              "lib/pages/video/widgets/header_control.dart",
+              "                if (!isPortrait || isFullScreen || PlatformUtils.isDesktop) ...[\n                  SizedBox(\n                    width: btnWidth,\n                    height: btnHeight,\n                    child: IconButton(\n                      tooltip: '发弹幕',\n                      style: btnStyle,\n                      onPressed: videoDetailCtr.showShootDanmakuSheet,\n                      icon: Icon(\n                        AppleIcons.resolve(Icons.comment_outlined),\n                        size: 19,\n                        color: Colors.white,\n                      ),\n                    ),\n                  ),\n                  SizedBox(",
+              "                if (!isPortrait || isFullScreen || PlatformUtils.isDesktop) ...[\n                  SizedBox(",
+              "video_header_remove_dm"
+          )
+
+          rep(
+              "lib/pages/live_room/widgets/header_control.dart",
+              "          if (isFullScreen || PlatformUtils.isDesktop)\n            ComBtn(\n              height: btnHeight,\n              tooltip: '发弹幕',\n              icon: const Icon(\n                size: 18,\n                Icons.comment_outlined,\n                color: Colors.white,\n              ),\n              onTap: widget.onSendDanmaku,\n            ),\n",
+              "",
+              "live_header_remove_dm"
+          )
+
+          rep(
+              "lib/pages/live_room/widgets/bottom_control.dart",
+              "import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';",
+              "import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';\nimport 'package:PiliPlus/plugin/pl_player/widgets/danmaku_input_pill.dart';\nimport 'package:PiliPlus/utils/platform_utils.dart';",
+              "live_bottom_import"
+          )
+          rep(
+              "lib/pages/live_room/widgets/bottom_control.dart",
+              "    required this.onRefresh,\n    this.subTitleStyle = const TextStyle(fontSize: 12),",
+              "    required this.onRefresh,\n    required this.onSendDanmaku,\n    this.subTitleStyle = const TextStyle(fontSize: 12),",
+              "live_bottom_ctor"
+          )
+          rep(
+              "lib/pages/live_room/widgets/bottom_control.dart",
+              "  final VoidCallback onRefresh;\n\n  final TextStyle subTitleStyle;",
+              "  final VoidCallback onRefresh;\n  final VoidCallback onSendDanmaku;\n\n  final TextStyle subTitleStyle;",
+              "live_bottom_field"
+          )
+          rep(
+              "lib/pages/live_room/widgets/bottom_control.dart",
+              "            const Spacer(),",
+              "            if (isFullScreen || PlatformUtils.isDesktop)\n              Expanded(\n                child: DanmakuInputPill(\n                  onTap: widget.onSendDanmaku,\n                ),\n              )\n            else\n              const Spacer(),",
+              "live_bottom_pill"
+          )
+
+          rep(
+              "lib/pages/live_room/view.dart",
+              "            bottomControl: BottomControl(\n              plPlayerController: plPlayerController,\n              liveRoomCtr: liveController,\n              onRefresh: liveController.queryLiveUrl,\n            ),",
+              "            bottomControl: BottomControl(\n              plPlayerController: plPlayerController,\n              liveRoomCtr: liveController,\n              onRefresh: liveController.queryLiveUrl,\n              onSendDanmaku: liveController.onSendDanmaku,\n            ),",
+              "live_view_pass_cb"
+          )
+          PYEOF
+      - name: Commit and remove workflow
+        run: |
+          rm -f .github/workflows/batch_patch_piliplus.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "ui: fix prev/next episode icons and move danmaku input pill to bottom bar"
+          git push origin main
