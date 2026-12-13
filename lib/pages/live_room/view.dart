@@ -122,7 +122,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       hideSystemBar();
     }
     _registerLiveAiContext();
-    WatchMemoryRecorder.instance.startLive(dmFn: () => AiPageContextTracker.current.value?.recentDanmakuProvider?.call() ?? const <String>[], frameFn: () async => await AiPageContextTracker.current.value?.captureFrame?.call(), onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm), isBufferingFn: () => plPlayerController.isBuffering.value, onSuggestSwitchLine: () { final fn = AiPageContextTracker.current.value?.switchNextCdnLine; if (fn != null) AiFloatingController.instance.suggestSwitchLine(fn); });
+    WatchMemoryRecorder.instance.startLive(dmFn: () => AiPageContextTracker.current.value?.recentDanmakuProvider?.call() ?? const <String>[], frameFn: () async => await AiPageContextTracker.current.value?.captureFrame?.call(), onLiveHighlight: (reason, dm) => AiFloatingController.instance.triggerLiveBurstRoast(reason, dm), isBufferingFn: () => plPlayerController.isBuffering.value, onSuggestSwitchLine: () { final fn = AiPageContextTracker.current.value?.switchNextCdnLine; if (fn != null) AiFloatingController.instance.suggestSwitchLine(fn); }, onLocalMood: (m) => AiFloatingController.instance.triggerMoodByName(m));
   }
 
   void _registerLiveAiContext() {

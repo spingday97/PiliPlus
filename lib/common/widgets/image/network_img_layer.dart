@@ -45,14 +45,7 @@ class NetworkImgLayer extends StatelessWidget {
     final isEmote = type == ImageType.emote;
     final isAvatar = type == ImageType.avatar;
     if (src?.isNotEmpty == true) {
-      Widget child = _buildImage(context, isEmote: isEmote, isAvatar: isAvatar);
-      if (isEmote) {
-        return child;
-      } else if (isAvatar) {
-        return ClipOval(child: child);
-      } else {
-        return ClipRRect(borderRadius: borderRadius, child: child);
-      }
+      return _buildImage(context, isEmote: isEmote, isAvatar: isAvatar);
     } else {
       return getPlaceHolder?.call() ??
           _placeholder(context, isEmote: isEmote, isAvatar: isAvatar);
@@ -82,6 +75,24 @@ class NetworkImgLayer extends StatelessWidget {
       fadeOutDuration: Pref.uiMicroAnimations ? fadeOutDuration : Duration.zero,
       fadeInDuration: Pref.uiMicroAnimations ? fadeInDuration : Duration.zero,
       filterQuality: FilterQuality.low,
+      imageBuilder: isEmote
+          ? null
+          : (_, imageProvider) => DecoratedBox(
+              decoration: BoxDecoration(
+                shape: isAvatar ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: isAvatar ? null : borderRadius,
+                image: DecorationImage(
+                  image: imageProvider,
+                  fit: fit,
+                  alignment: alignment,
+                  filterQuality: FilterQuality.low,
+                  colorFilter: reduce && reduceLuxColor != null
+                      ? ColorFilter.mode(reduceLuxColor!, BlendMode.modulate)
+                      : null,
+                ),
+              ),
+              child: SizedBox(width: width, height: height),
+            ),
       placeholder: (_, _) =>
           getPlaceHolder?.call() ??
           _placeholder(context, isEmote: isEmote, isAvatar: isAvatar),

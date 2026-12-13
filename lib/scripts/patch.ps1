@@ -320,27 +320,16 @@ foreach ($patch in $patches_cupertino) {
     }
 }
 
-$CanvasDanmakuPatch = "$env:GITHUB_WORKSPACE/lib/scripts/canvas_danmaku/emote_cache.patch"
-if (Test-Path $CanvasDanmakuPatch) {
-    (Get-Content $CanvasDanmakuPatch -Raw) -replace "`r`n", "`n" |
-        Set-Content -NoNewline $CanvasDanmakuPatch
+$CanvasDanmakuScript = "$env:GITHUB_WORKSPACE/lib/scripts/canvas_danmaku/apply_danmaku_perf.py"
+if (Test-Path $CanvasDanmakuScript) {
     $CanvasDanmakuDirs = Get-ChildItem "$PubCacheDir/git" -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like "canvas_danmaku-*" }
     foreach ($cdDir in $CanvasDanmakuDirs) {
         $utilsFile = Join-Path $cdDir.FullName "lib/utils/utils.dart"
         if (Test-Path $utilsFile) {
-            $content = Get-Content $utilsFile -Raw
-            if ($content -notmatch "_emoteRasterCache") {
-                Write-Host "Patching canvas_danmaku at $($cdDir.FullName)"
-                Push-Location $cdDir.FullName
-                git apply $CanvasDanmakuPatch
-                $rc = $LASTEXITCODE
-                Pop-Location
-                if ($rc -ne 0) {
-                    throw "canvas_danmaku patch failed: $rc"
-                }
-            } else {
-                Write-Host "canvas_danmaku already patched at $($cdDir.FullName)"
+            python3 $CanvasDanmakuScript $utilsFile
+            if ($LASTEXITCODE -ne 0) {
+                throw "canvas_danmaku perf patch failed: $LASTEXITCODE"
             }
         }
     }

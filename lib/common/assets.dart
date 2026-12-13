@@ -45,4 +45,8 @@ abstract final class Assets {
     'Anime4K_Clamp_Highlights.glsl',
     'Anime4K_Restore_CNN_S.glsl',
   ];
+
+  static const mpvFilmCasDebandShaders = [
+    'Pili_Film_CAS_Deband.glsl',
+  ];
 }

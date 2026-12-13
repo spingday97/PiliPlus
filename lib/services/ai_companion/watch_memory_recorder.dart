@@ -22,6 +22,10 @@ class WatchMemoryRecorder {
     ),
   );
   static final _posRe = RegExp(r'(硬核|泪目|封神|下次一定|牛逼|神作|三连|太强了|好活)');
+  static final _laughRe = RegExp(r'(哈哈|笑死|绷不住|233|草|乐死了|awsl)');
+  static final _shockRe = RegExp(r'(卧槽|离谱|高能|？？？|\?\?\?|震惊|反转|牛哇|什么鬼)');
+  static final _smugRe = RegExp(r'(牛逼|太强了|封神|好活|666|硬核|稳了)');
+  DateTime? _lastLocalMood;
 
   final List<WatchTimelineEntry> _vod = [];
   final List<({DateTime at, String text})> _live = [];
@@ -66,6 +70,7 @@ class WatchMemoryRecorder {
     void Function(String, List<String>)? onLiveHighlight,
     bool Function()? isBufferingFn,
     void Function()? onSuggestSwitchLine,
+    void Function(String mood)? onLocalMood,
   }) {
     stop();
     _lastDm = dmFn().length;
@@ -94,6 +99,29 @@ class WatchMemoryRecorder {
         ),
       );
       _live.removeWhere((e) => now.difference(e.at) > const Duration(seconds: 60));
+      if (onLocalMood != null &&
+          recent.isNotEmpty &&
+          (_lastLocalMood == null ||
+              now.difference(_lastLocalMood!) >= const Duration(seconds: 12))) {
+        int laughHits = 0, shockHits = 0, smugHits = 0;
+        for (final line in recent) {
+          if (_laughRe.hasMatch(line)) laughHits++;
+          if (_shockRe.hasMatch(line)) shockHits++;
+          if (_smugRe.hasMatch(line)) smugHits++;
+        }
+        String? mood;
+        if (laughHits >= 3 && laughHits >= shockHits && laughHits >= smugHits) {
+          mood = 'laugh';
+        } else if (shockHits >= 3 && shockHits >= smugHits) {
+          mood = 'shock';
+        } else if (smugHits >= 3) {
+          mood = 'smug';
+        }
+        if (mood != null) {
+          _lastLocalMood = now;
+          onLocalMood(mood);
+        }
+      }
       if ((_lastBurst == null ||
               now.difference(_lastBurst!) >= const Duration(seconds: 45)) &&
           delta >= 12 &&

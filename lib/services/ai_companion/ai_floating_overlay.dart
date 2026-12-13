@@ -110,6 +110,8 @@ class AiFloatingController {
     });
   }
 
+  void triggerMoodByName(String name) => triggerMood(PetMood.fromString(name));
+
   void triggerMood(PetMood nextMood) {
     if (isDragging.value) return;
     _moodRevertTimer?.cancel();

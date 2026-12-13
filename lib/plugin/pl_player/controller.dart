@@ -815,7 +815,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     return shadersDirPath = await AssetUtils.getOrCopy(
       'assets/shaders',
-      Assets.mpvAnime4KShaders.followedBy(Assets.mpvAnime4KShadersLite),
+      Assets.mpvAnime4KShaders
+          .followedBy(Assets.mpvAnime4KShadersLite)
+          .followedBy(Assets.mpvFilmCasDebandShaders),
       path.join(appSupportDirPath, 'anime_shaders'),
     );
   }
@@ -834,7 +836,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
     pp ??= _videoPlayerController!;
     final vh = _videoPlayerController?.state.height ?? 0;
-    if (type != SuperResolutionType.disable && vh > 1080) {
+    if (type != SuperResolutionType.disable && type != SuperResolutionType.filmCas && vh > 1080) {
       return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
     }
     switch (type) {
@@ -858,6 +860,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           PathUtils.buildShadersAbsolutePath(
             await copyShadersToExternalDirectory,
             Assets.mpvAnime4KShaders,
+          ),
+        ]);
+      case SuperResolutionType.filmCas:
+        return pp.command([
+          'change-list',
+          'glsl-shaders',
+          'set',
+          PathUtils.buildShadersAbsolutePath(
+            await copyShadersToExternalDirectory,
+            Assets.mpvFilmCasDebandShaders,
           ),
         ]);
     }

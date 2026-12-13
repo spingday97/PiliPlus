@@ -97,8 +97,9 @@ class BottomControl extends StatelessWidget {
                   clipBehavior: Clip.none,
                   alignment: Alignment.bottomCenter,
                   children: [
-                    Obx(
-                      () => ProgressBar(
+                    RepaintBoundary(
+                      child: Obx(
+                        () => ProgressBar(
                         progress: controller.progress,
                         buffered: controller.buffered.value,
                         total: controller.duration.value,
@@ -116,6 +117,7 @@ class BottomControl extends StatelessWidget {
                         onHover: enableHover ? _onHover : null,
                         onExit: enableHover ? _onExit : null,
                       ),
+                    ),
                     ),
                     if (controller.enableBlock &&
                         videoDetailController.segmentProgressList.isNotEmpty)

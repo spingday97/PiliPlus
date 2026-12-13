@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:PiliPlus/grpc/bilibili/rpc.pb.dart';
@@ -11,7 +13,53 @@ import 'package:flutter/foundation.dart' show kDebugMode, compute;
 import 'package:protobuf/protobuf.dart' show GeneratedMessage;
 
 abstract final class GrpcReq {
-  static const _isolateSize = 256 * 1024;
+  static const _isolateSize = 48 * 1024;
+  static SendPort? _workerSendPort;
+  static Future<SendPort>? _workerStarting;
+
+  static void _workerEntry(SendPort mainPort) {
+    final rx = ReceivePort();
+    mainPort.send(rx.sendPort);
+    rx.listen((dynamic msg) {
+      if (msg is (SendPort, Uint8List, dynamic Function(Uint8List))) {
+        final (replyPort, raw, parser) = msg;
+        try {
+          final data = decompressProtobuf(raw);
+          replyPort.send((true, parser(data)));
+        } catch (e) {
+          replyPort.send((false, e.toString()));
+        }
+      }
+    });
+  }
+
+  static Future<SendPort> _ensureWorker() {
+    if (_workerSendPort != null) return Future.value(_workerSendPort!);
+    return _workerStarting ??= () async {
+      final ready = ReceivePort();
+      await Isolate.spawn(_workerEntry, ready.sendPort, debugName: 'PiliGrpcWorker');
+      final sp = await ready.first as SendPort;
+      ready.close();
+      _workerSendPort = sp;
+      return sp;
+    }();
+  }
+
+  static Future<LoadingState<T>> _parseInWorker<T extends GeneratedMessage>(
+    Uint8List raw,
+    T Function(Uint8List) parser,
+  ) async {
+    try {
+      final sp = await _ensureWorker();
+      final reply = ReceivePort();
+      sp.send((reply.sendPort, raw, parser));
+      final res = await reply.first as (bool, dynamic);
+      reply.close();
+      return res.$1 ? Success(res.$2 as T) : Error(res.$2 as String);
+    } catch (_) {
+      return compute(_parse, (raw, parser));
+    }
+  }
   static const _gzipMinLength = 64;
 
   static final options = Options(
@@ -71,7 +119,7 @@ abstract final class GrpcReq {
       final data = response.data;
       if (data is Uint8List) {
         return isolate && data.length > _isolateSize
-            ? compute(_parse, (data, grpcParser))
+            ? _parseInWorker(data, grpcParser)
             : _parse((data, grpcParser));
       } else {
         return Error('grpc: ${data.runtimeType} is not Uint8List');

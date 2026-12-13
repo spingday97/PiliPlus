@@ -102,7 +102,7 @@ class LiveMedia3Manager(
         }
 
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(6000, 20000, 1200, 2500)
+            .setBufferDurationsMs(5000, 25000, 500, 1000)
             .build()
 
         val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
