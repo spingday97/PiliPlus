@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
@@ -114,7 +115,6 @@ void main() async {
         } catch (_) {}
     }
     });
-    MediaKit.ensureInitialized();
   await _initAppPath();
   try {
     await GStorage.init();
@@ -139,7 +139,6 @@ void main() async {
     if (Platform.isAndroid) MaxScreenSize.init();
     await Future.wait([
       if (Pref.horizontalScreen) ?fullMode() else ?portraitUpMode(),
-      setupServiceLocator(),
       if (Platform.isIOS) IOSPipHelper.init(),
     ]);
   } else if (Platform.isWindows) {
@@ -156,7 +155,13 @@ void main() async {
 
   Request();
   Request.setCookie();
-  RequestUtils.syncHistoryStatus();
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    PlPlayerController.ensureMediaKitInitialized();
+    if (PlatformUtils.isMobile) {
+      setupServiceLocator();
+    }
+    RequestUtils.syncHistoryStatus();
+  });
 
   SmartDialog.config.toast = SmartConfigToast(displayType: .onlyRefresh);
 
@@ -202,8 +207,7 @@ void main() async {
         format: DateFormatUtils.longFormatDs,
       ),
       'Commit Hash': BuildConfig.commitHash,
-      'MPV Api Version':
-          '${NativePlayer.apiVersion >> 16}.${NativePlayer.apiVersion & 0xFFFF}',
+      'MPV Api Version': 'lazy-init',
     };
     final fileHandler = await JsonFileHandler.init();
 

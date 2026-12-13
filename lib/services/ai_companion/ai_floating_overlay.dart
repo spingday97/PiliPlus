@@ -921,8 +921,11 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       AiFloatingController.instance.startFollowLiveMonitor();
+      AiFloatingController.instance.syncAutoTimer();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
       AiFloatingController.instance.stopFollowLiveMonitor();
+      AiFloatingController.instance._stopAutoTimer();
+      AiFloatingController.instance._inactivityTimer?.cancel();
     }
   }
 

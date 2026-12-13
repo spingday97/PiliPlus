@@ -863,7 +863,17 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
   }
 
+  static bool _mediaKitInitialized = false;
+
+  static void ensureMediaKitInitialized() {
+    if (!_mediaKitInitialized) {
+      _mediaKitInitialized = true;
+      MediaKit.ensureInitialized();
+    }
+  }
+
   Future<Player> _initPlayer() async {
+    ensureMediaKitInitialized();
     assert(_videoPlayerController == null);
     final opt = {
       'video-sync': Pref.videoSync,

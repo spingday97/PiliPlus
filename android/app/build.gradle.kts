@@ -35,7 +35,7 @@ android {
         versionName = flutter.versionName
     }
 
-    packagingOptions.jniLibs.useLegacyPackaging = true
+    packagingOptions.jniLibs.useLegacyPackaging = false
 
     val keyProperties = Properties().also {
         val properties = rootProject.file("key.properties")

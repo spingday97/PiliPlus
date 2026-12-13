@@ -53,6 +53,34 @@ abstract final class Pref {
   static final Box _video = GStorage.video;
   static final Box _localCache = GStorage.localCache;
 
+  static final Map<String, dynamic> _hotSettingCache = <String, dynamic>{};
+  static bool _cacheWatched = false;
+
+  static void initCache() {
+    if (_cacheWatched) return;
+    _cacheWatched = true;
+    _setting.watch().listen((event) {
+      final k = event.key;
+      if (k is String) {
+        if (event.deleted) {
+          _hotSettingCache.remove(k);
+        } else {
+          _hotSettingCache[k] = event.value;
+        }
+      }
+    });
+  }
+
+  static T _hotSetting<T>(String key, T defaultValue) {
+    if (_hotSettingCache.containsKey(key)) {
+      final v = _hotSettingCache[key];
+      return v is T ? v : defaultValue;
+    }
+    final v = _setting.get(key, defaultValue: defaultValue);
+    _hotSettingCache[key] = v;
+    return v is T ? v : defaultValue;
+  }
+
   static UserInfoData? get userInfoCache =>
       GStorage.userInfo.get('userInfoCache');
 
@@ -429,8 +457,7 @@ abstract final class Pref {
     return length;
   }
 
-  static int get defaultPicQa =>
-      _setting.get(SettingBoxKey.defaultPicQa, defaultValue: 10);
+  static int get defaultPicQa => _hotSetting<int>(SettingBoxKey.defaultPicQa, 10);
 
   static double get danmakuLineHeight =>
       _setting.get(SettingBoxKey.danmakuLineHeight, defaultValue: 1.6);
@@ -686,8 +713,7 @@ abstract final class Pref {
   static bool get allowPlayWithOthers =>
      _setting.get(SettingBoxKey.allowPlayWithOthers, defaultValue: false);
 
-  static bool get modernCardUi =>
-      _setting.get(SettingBoxKey.modernCardUi, defaultValue: false);
+  static bool get modernCardUi => _hotSetting<bool>(SettingBoxKey.modernCardUi, false);
   static bool get iosStyleUi => false;
   static bool get appleStyleUi =>
       _setting.get(SettingBoxKey.appleStyleUi, defaultValue: false);
@@ -815,8 +841,7 @@ _setting.get(SettingBoxKey.appIconAlias, defaultValue: 'LauncherDefault');
         defaultValue: Transition.native.index,
       )];
 
-  static bool get uiMicroAnimations =>
-      _setting.get(SettingBoxKey.uiMicroAnimations, defaultValue: true);
+  static bool get uiMicroAnimations => _hotSetting<bool>(SettingBoxKey.uiMicroAnimations, true);
 
   static bool get enableQuickDouble =>
       _setting.get(SettingBoxKey.enableQuickDouble, defaultValue: true);

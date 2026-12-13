@@ -64,6 +64,8 @@ abstract final class GStorage {
       ).then((res) => watchProgress = res),
     ]);
 
+    Pref.initCache();
+
     if (Pref.saveReply) {
       reply = await Hive.openBox<Uint8List>(
         'reply',

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:ui' as ui;
 part of 'package:PiliPlus/pages/live_room/controller.dart';
 
 mixin _LiveDMStreamMixin
@@ -28,46 +30,52 @@ mixin _LiveDMStreamMixin
     'AREA_RANK_CHANGED',
   };
             
-  static final Map<String, dynamic> _emoteImgCache = <String, dynamic>{};
-  static final Map<String, Future<dynamic>> _emotePending =
-      <String, Future<dynamic>>{};
+  static final Map<String, ui.Image> _emoteImgCache = <String, ui.Image>{};
+  static final Map<String, Future<ui.Image?>> _emotePending =
+      <String, Future<ui.Image?>>{};
 
   static String _toHttps(String url) =>
       url.startsWith('http://') ? 'https://${url.substring(7)}' : url;
 
-  Future<dynamic> _loadEmoteImage(String rawUrl) {
+  Future<ui.Image?> _loadEmoteImage(String rawUrl) {
     final url = _toHttps(rawUrl);
-    if (_emoteImgCache.containsKey(url)) {
-      return Future.value(_emoteImgCache[url]);
+    final cached = _emoteImgCache[url];
+    if (cached != null) {
+      return Future.value(cached);
     }
     return _emotePending[url] ??= () async {
-      var done = false;
-      dynamic loadedImg;
+      final completer = Completer<ui.Image?>();
       final stream = NetworkImage(url).resolve(ImageConfiguration.empty);
       late final ImageStreamListener listener;
       listener = ImageStreamListener(
         (info, _) {
           stream.removeListener(listener);
+          final cloned = info.image.clone();
           if (_emoteImgCache.length >= 200) {
-            _emoteImgCache.remove(_emoteImgCache.keys.first);
+            final oldestKey = _emoteImgCache.keys.first;
+            _emoteImgCache.remove(oldestKey)?.dispose();
           }
-          _emoteImgCache[url] = info.image;
-          loadedImg = info.image;
-          done = true;
+          _emoteImgCache[url] = cloned;
+          if (!completer.isCompleted) {
+            completer.complete(cloned);
+          }
         },
         onError: (_, _) {
           stream.removeListener(listener);
-          done = true;
+          if (!completer.isCompleted) {
+            completer.complete(null);
+          }
         },
       );
       stream.addListener(listener);
       try {
-        var elapsed = 0;
-        while (!done && elapsed < 1500) {
-          await Future.delayed(const Duration(milliseconds: 25));
-          elapsed += 25;
-        }
-        return loadedImg;
+        return await completer.future.timeout(
+          const Duration(milliseconds: 1500),
+          onTimeout: () {
+            stream.removeListener(listener);
+            return null;
+          },
+        );
       } finally {
         _emotePending.remove(url);
       }
