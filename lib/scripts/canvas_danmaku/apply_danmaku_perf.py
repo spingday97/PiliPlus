@@ -5,7 +5,10 @@ s = open(path, encoding="utf-8").read()
 if "_emoteRasterCache" in s and "_textRasterCache" in s:
     print("canvas_danmaku already patched:", path)
     sys.exit(0)
-
+if "static final Paint _emotePaint" not in s:
+    print("canvas_danmaku legacy version skipped:", path)
+    sys.exit(0)
+    
 def rep(text, old, new, tag):
     assert text.count(old) == 1, f"{tag}: count={text.count(old)}"
     return text.replace(old, new, 1)
