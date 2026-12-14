@@ -56,7 +56,7 @@ dependencies:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git
       path: cached_network_image
-      ref: develop
+      ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
   canvas_danmaku:
     git:
       url: https://github.com/spingday97/canvas_danmaku.git
