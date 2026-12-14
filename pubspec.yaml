@@ -181,6 +181,11 @@ dependencies:
   window_manager: ^0.6.0
 
 dependency_overrides:
+  cached_network_image_ce:
+    git:
+      url: https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git
+      path: cached_network_image
+      ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
   flutter_inappwebview_android:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_inappwebview.git
