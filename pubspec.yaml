@@ -187,9 +187,9 @@ dependency_overrides:
       path: cached_network_image
       ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
   octo_image:
-  git:
-  url: https://github.com/bggRGjQaUbCoE/octo_image.git
-  ref: 78472680933ac632e2f1ee1eb5994ca2951d562c
+    git:
+      url: https://github.com/bggRGjQaUbCoE/octo_image.git
+      ref: 78472680933ac632e2f1ee1eb5994ca2951d562c
   flutter_inappwebview_android:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_inappwebview.git
