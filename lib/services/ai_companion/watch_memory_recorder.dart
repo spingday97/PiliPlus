@@ -32,6 +32,7 @@ class WatchMemoryRecorder {
   Uint8List? lastSampledFrame;
   Timer? _vodTimer, _liveTimer;
   int _lastDm = 0;
+  int _lastVodPos = -1;
   int _stallHits = 0;
   DateTime? _lastBurst;
   DateTime? _lastStallPrompt;
@@ -48,6 +49,8 @@ class WatchMemoryRecorder {
     stop();
     _vodTimer = Timer.periodic(const Duration(seconds: 9), (_) {
       final pos = posFn(), dur = durFn(), dm = dmFn?.call() ?? const <String>[];
+      if (pos == _lastVodPos && dm.isEmpty) return;
+      _lastVodPos = pos;
       _vod.add(
         WatchTimelineEntry(
           positionSec: pos,
@@ -57,6 +60,7 @@ class WatchMemoryRecorder {
       if (_vod.length > 30) _vod.removeAt(0);
       if (dur > 30 && pos / dur >= 0.75 && !_tripled.contains(bvid)) {
         if (dm.any(_posRe.hasMatch) || dur >= 180) {
+          if (_tripled.length >= 100) _tripled.clear();
           _tripled.add(bvid);
           onSuggestTriple?.call();
         }
@@ -172,5 +176,6 @@ class WatchMemoryRecorder {
     lastSampledFrame = null;
     _lastDm = 0;
     _stallHits = 0;
+    _lastVodPos = -1;
   }
 }
