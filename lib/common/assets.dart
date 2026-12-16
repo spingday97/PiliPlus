@@ -38,7 +38,8 @@ abstract final class Assets {
   static const List<String> mpvAnime4KShaders = [
     'Anime4K_Clamp_Highlights.glsl',
     'Anime4K_Restore_CNN_M.glsl',
-    'Anime4K_Upscale_CNN_x2_S.glsl',
+    'Anime4K_Upscale_CNN_x2_M.glsl',
+    'Anime4K_AutoDownscalePre_x2.glsl',
   ];
 
   static const mpvAnime4KShadersLite = [
@@ -48,5 +49,9 @@ abstract final class Assets {
 
   static const mpvFilmCasDebandShaders = [
     'Pili_Film_CAS_Deband.glsl',
+  ];
+
+  static const mpvFsrDebandShaders = [
+    'Pili_FSR_Deband.glsl',
   ];
 }
