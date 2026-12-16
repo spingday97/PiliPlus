@@ -817,14 +817,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       'assets/shaders',
       Assets.mpvAnime4KShaders
           .followedBy(Assets.mpvAnime4KShadersLite)
-          .followedBy(Assets.mpvFilmCasDebandShaders),
+          .followedBy(Assets.mpvFilmCasDebandShaders)
+          .followedBy(Assets.mpvFsrDebandShaders),
       path.join(appSupportDirPath, 'anime_shaders'),
     );
   }
 
   late final isAnim = _pgcType == 1 || _pgcType == 4;
-  late final Rx<SuperResolutionType> superResolutionType =
-      (isAnim ? Pref.superResolutionType : SuperResolutionType.disable).obs;
+  late final Rx<SuperResolutionType> superResolutionType = (() {
+    final pref = Pref.superResolutionType;
+    if (pref == SuperResolutionType.disable) return SuperResolutionType.disable;
+    if (isAnim) return pref;
+    return pref == SuperResolutionType.filmCas
+        ? SuperResolutionType.filmCas
+        : SuperResolutionType.fsr;
+  })().obs;
   Future<void> setShader([SuperResolutionType? type, NativePlayer? pp]) async {
     if (type == null) {
       type = superResolutionType.value;
@@ -836,7 +843,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
     pp ??= _videoPlayerController!;
     final vh = _videoPlayerController?.state.height ?? 0;
-    if (type != SuperResolutionType.disable && type != SuperResolutionType.filmCas && vh > 1080) {
+    if (type != SuperResolutionType.disable && type != SuperResolutionType.filmCas && type != SuperResolutionType.fsr && vh > 1080) {
       return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
     }
     switch (type) {
@@ -870,6 +877,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           PathUtils.buildShadersAbsolutePath(
             await copyShadersToExternalDirectory,
             Assets.mpvFilmCasDebandShaders,
+          ),
+        ]);
+      case SuperResolutionType.fsr:
+        return pp.command([
+          'change-list',
+          'glsl-shaders',
+          'set',
+          PathUtils.buildShadersAbsolutePath(
+            await copyShadersToExternalDirectory,
+            Assets.mpvFsrDebandShaders,
           ),
         ]);
     }
@@ -1012,7 +1029,7 @@ if (player == null) {
         return;
       }
       _videoPlayerController = player;
-      if (isAnim && superResolutionType.value != .disable) {
+      if (superResolutionType.value != .disable) {
         await setShader();
       }
     }
