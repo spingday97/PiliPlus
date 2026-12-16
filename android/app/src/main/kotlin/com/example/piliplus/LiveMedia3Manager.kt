@@ -31,7 +31,7 @@ class LiveMedia3Manager(
     private var surface: Surface? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoRetryCount = 0
-    private val maxAutoRetries = 2
+    private val maxAutoRetries = 4
     private var pendingRetryRunnable: Runnable? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -102,7 +102,8 @@ class LiveMedia3Manager(
         }
 
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(5000, 25000, 500, 1000)
+            .setBufferDurationsMs(3000, 15000, 350, 600)
+            .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
         val mediaSourceFactory = DefaultMediaSourceFactory(httpFactory)
@@ -160,7 +161,7 @@ class LiveMedia3Manager(
                         }
                     }
                     pendingRetryRunnable = r
-                    mainHandler.postDelayed(r, 800L)
+                    mainHandler.postDelayed(r, 500L * autoRetryCount)
                     return
                 }
                 mainHandler.post {
@@ -173,6 +174,14 @@ class LiveMedia3Manager(
         })
 
         val mediaItemBuilder = MediaItem.Builder().setUri(url)
+val liveConfig = MediaItem.LiveConfiguration.Builder()
+    .setTargetOffsetMs(2500L)
+.setMinOffsetMs(1200L)
+.setMaxOffsetMs(6000L)
+.setMinPlaybackSpeed(0.97f)
+.setMaxPlaybackSpeed(1.04f)
+.build()
+mediaItemBuilder.setLiveConfiguration(liveConfig)
         if (url.contains(".m3u8", ignoreCase = true) || url.contains("hls", ignoreCase = true)) {
             mediaItemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
         }
