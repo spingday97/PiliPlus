@@ -1,13 +1,18 @@
-## v2.4.2 更新说明
+## v2.4.3 更新说明
 
-### 在线更新通道提速
-- **并发测速竞速选源**：检查更新与下载安装包前先并发探测多个镜像与直连节点，按实时延迟自动优选最快通道。
-- **低速熔断自动换源**：遇到连接卡顿或前几秒速度过慢时自动切换下一备选镜像，并对进度刷新做节流优化。
+### 超分辨率与画质引擎升级
+- **双模式智能超分**：新增 AMD FSR 1.0 + 去色带着色器（`Pili_FSR_Deband.glsl`），非番剧开启超分默认使用 FSR，番剧升级至 Anime4K `Restore_CNN_M + Upscale_CNN_x2_M + AutoDownscalePre_x2`；清理 4 个未用着色器减重约 305 KB。
+- **4K 动态适配与硬解联动**：新增 `stream.size` 分辨率监听，4K 片源自动跳过 Anime4K CNN；超分开启自动切换 `mediacodec-copy`，关闭自动恢复零拷贝硬解。
+- **libmpv 2K 与 HDR 调优**：补充 `dscale=mitchell`、`correct-downscaling`、`linear-downscaling`、`tone-mapping=bt.2446a`、`gamut-mapping-mode=perceptual`、`hdr-compute-peak=no` 与 `gpu-shader-cache-dir` 着色器缓存。
 
-### Apple 风格与现代轻卡片打磨
-- **Apple 风格全面补齐**：设置一级与全部二级子页面统一为 `InsetGrouped` 圆角分组卡片；「我的收藏」（含追番/追剧/笔记分段与空状态按钮）、历史记录、直播分区栏均已移除 MD3 残留；「我的」页面将「我的收藏」合并进「我的内容」分组。
-- **现代轻卡片优化**：优化视频详情页「更多」悬浮圆角弹窗与直播页分区胶囊。
+### 冷启动提速与 2K 列表内存治理
+- **启动链路并行化**：将 `main.dart` 动态取色与日志句柄初始化并入 `Future.wait` 并行执行，下载目录初始化延后至首帧后。
+- **2K 显存与预览图治理**：列表封面图解码 DPR 限幅至 `2.5x`，大幅降低高分屏解码显存与 GC；进度条雪碧图 `previewCache` 增加 6 张 LRU 上限并在淘汰/退出时主动 `dispose()`。
 
-### AI 搭子识图与桌宠修复
-- **Android 原生截帧兜底**：接入 `FlutterSurfaceView` `PixelCopy` 截帧与 `8×8` 全黑帧检测，修复硬解与直播间「看一眼画面」黑屏问题，并在音视频设置中开放「硬解模式」选项。
-- **全屏底部吸附与横竖屏切换修复**：保留并修复全屏拖到底部的 `peek_bottom` 贴边探头吸附，同时修复进入全屏误触底部以及切回竖屏时的坐标错位。
+### 直播内核升级与弹幕合帧
+- **Media3 升级与追帧调优**：原生 Media3 升级至 `1.9.4`，精细调优 `DefaultLoadControl`（弱网更快恢复）与 `LiveConfiguration`（延迟偏高时 `1.04x` 平滑追帧不跳画）。
+- **高能弹幕 60ms 合帧**：`dm_stream.dart` 引入 60ms 批处理队列，降低高能弹幕潮的 UI 重绘与滚动压力。
+
+### AI 搭子减负与构建修复
+- **记忆读写与采样减负**：`PetMemoryStore` 增加同 UP 主记忆去重与 1.5s 防抖落盘，`WatchMemoryRecorder` 跳过暂停态冗余采样并限制已提示集合上限。
+- **编译修复**：修复 `gallery_viewer.dart` 中 `LoadingIndicator` 导入符号冲突。
