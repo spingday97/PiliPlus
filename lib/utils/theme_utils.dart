@@ -266,7 +266,7 @@ abstract final class ThemeUtils {
       ),
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: const ZoomPageTransitionsBuilder(),
+          TargetPlatform.android: isApple ? const CupertinoPageTransitionsBuilder() : const ZoomPageTransitionsBuilder(),
           TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
         },
       ),
