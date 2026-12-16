@@ -6,7 +6,7 @@ import 'package:PiliPlus/common/widgets/apple/apple_glass_surface.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
-
+import 'package:flutter/services.dart' show HapticFeedback;
 const double _kMaxLabelTextScaleFactor = 1.3;
 
 const _kNavigationHeight = 58.0;
@@ -60,7 +60,12 @@ class FloatingNavigationBar extends StatelessWidget {
 
   VoidCallback _handleTap(int index) {
     return onDestinationSelected != null
-        ? () => onDestinationSelected!(index)
+       ? () {
+        if (index != selectedIndex) {
+          HapticFeedback.selectionClick();
+        }
+      onDestinationSelected!(index);
+    }
         : () {};
   }
 
