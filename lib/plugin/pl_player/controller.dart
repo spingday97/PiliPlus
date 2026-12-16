@@ -453,7 +453,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   final bool showVipDanmaku = Pref.showVipDanmaku; // loop unswitching
   late double subtitleStrokeWidth = Pref.subtitleStrokeWidth;
   late int subtitleFontWeight = Pref.subtitleFontWeight;
-
+  double subtitleDelay = 0.0;
+    void setSubtitleDelay(double val) {
+        subtitleDelay = val;
+        if (_videoPlayerController?.platform case final NativePlayer player) {
+            player.setProperty('sub-delay', val.toStringAsFixed(1));
+        }
+    }
   // settings
   late final showFSActionItem = Pref.showFSActionItem;
   late final enableShrinkVideoSize = Pref.enableShrinkVideoSize;
