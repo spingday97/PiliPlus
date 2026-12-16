@@ -133,21 +133,41 @@ mixin _LiveDMStreamMixin
           ..init();
   }
 
+  final List<(dynamic, DanmakuContentItem<DanmakuExtra>?)> _dmBatchQueue = [];
+  Timer? _dmBatchTimer;
+
   void addDm(dynamic msg, [DanmakuContentItem<DanmakuExtra>? item]) {
+    _dmBatchQueue.add((msg, item));
+    _dmBatchTimer ??= Timer(const Duration(milliseconds: 60), _flushDmBatch);
+  }
+
+  void _flushDmBatch() {
+    _dmBatchTimer = null;
+    if (_dmBatchQueue.isEmpty) return;
+    final batch = List<(dynamic, DanmakuContentItem<DanmakuExtra>?)>.of(_dmBatchQueue);
+    _dmBatchQueue.clear();
     _trimDm();
 
-    if (plPlayerController.showDanmaku) {
-      if (item != null && plPlayerController.enableShowLiveDanmaku.value) {
+    final showDm = plPlayerController.showDanmaku;
+    final showLiveDm = showDm && plPlayerController.enableShowLiveDanmaku.value;
+    final shouldAutoScroll = showDm && autoScroll && !disableAutoScroll.value;
+
+    final pendingMsgs = <dynamic>[];
+    for (final (msg, item) in batch) {
+      if (showLiveDm && item != null) {
         danmakuController?.addDanmaku(item);
       }
-      if (autoScroll && !disableAutoScroll.value) {
-        messages.add(msg);
-        scrollToBottom();
-        return;
-      }
+      pendingMsgs.add(msg);
     }
 
-    messages.addOnly(msg);
+    if (shouldAutoScroll) {
+      messages.addAll(pendingMsgs);
+      scrollToBottom();
+    } else {
+      for (final m in pendingMsgs) {
+        messages.addOnly(m);
+      }
+    }
   }
 
   @pragma('vm:notify-debugger-on-exception')
@@ -320,5 +340,8 @@ mixin _LiveDMStreamMixin
   void stopLiveMsgStream() {
     _msgStream?.close();
     _msgStream = null;
+    _dmBatchTimer?.cancel();
+    _dmBatchTimer = null;
+    _dmBatchQueue.clear();
   }
 }
