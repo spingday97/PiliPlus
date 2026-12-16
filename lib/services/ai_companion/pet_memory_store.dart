@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:get/get.dart';
@@ -19,6 +20,7 @@ abstract final class PetMemoryStore {
   static const maxItems = 40;
   static final RxList<PetMemoryItem> items = <PetMemoryItem>[].obs;
   static bool _loaded = false;
+  static Timer? _saveTimer;
 
   static void ensureLoaded() {
     if (_loaded) return;
@@ -34,13 +36,23 @@ abstract final class PetMemoryStore {
     } catch (_) {}
   }
 
-  static Future<void> _save() => GStorage.setting.put(_k, jsonEncode(items.map((e) => e.toJson()).toList()));
+  static Future<void> _save() async {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 1500), () {
+      _saveTimer = null;
+      GStorage.setting.put(_k, jsonEncode(items.map((e) => e.toJson()).toList()));
+    });
+  }
 
   static Future<void> addFact(String text, {String category = 'habit'}) async {
     ensureLoaded();
     final c = text.trim();
     if (c.isEmpty) return;
     items.removeWhere((e) => e.text == c);
+    if (category == 'up' && c.contains('（')) {
+      final prefix = c.substring(0, c.indexOf('（') + 1);
+      items.removeWhere((e) => e.category == 'up' && e.text.startsWith(prefix));
+    }
     items.insert(0, PetMemoryItem(text: c, category: category, updatedAtMs: DateTime.now().millisecondsSinceEpoch));
     if (items.length > maxItems) items.removeRange(maxItems, items.length);
     await _save();
