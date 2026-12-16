@@ -832,6 +832,15 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         ? SuperResolutionType.filmCas
         : SuperResolutionType.fsr;
   })().obs;
+int _lastShaderHeight = 0;
+String? _effectiveHwdec(SuperResolutionType type) {
+final base = hwdec;
+if (base == null || base == 'no') return base;
+if (type != SuperResolutionType.disable && !base.contains('copy')) {
+return Platform.isAndroid ? 'mediacodec-copy,auto-copy' : 'auto-copy';
+}
+return base;
+}
   Future<void> setShader([SuperResolutionType? type, NativePlayer? pp]) async {
     if (type == null) {
       type = superResolutionType.value;
@@ -842,7 +851,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
     pp ??= _videoPlayerController!;
-    final vh = _videoPlayerController?.state.height ?? 0;
+final targetHwdec = _effectiveHwdec(type);
+if (targetHwdec != null) {
+pp.setProperty('hwdec', targetHwdec);
+}
+    final stateH = _videoPlayerController?.state.height ?? 0; final vh = stateH > 0 ? stateH : _lastShaderHeight;
     if (type != SuperResolutionType.disable && type != SuperResolutionType.filmCas && type != SuperResolutionType.fsr && vh > 1080) {
       return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
     }
@@ -907,6 +920,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     final opt = {
       'video-sync': Pref.videoSync,
       if (Platform.isAndroid) 'ao': Pref.audioOutput,
+'dscale': 'mitchell',
+'correct-downscaling': 'yes',
+'linear-downscaling': 'yes',
+'tone-mapping': 'bt.2446a',
+'gamut-mapping-mode': 'perceptual',
+'hdr-compute-peak': 'no',
+'gpu-shader-cache-dir': path.join(appSupportDirPath, 'mpv_shader_cache'),
     };
     final autosync = Pref.autosync;
     if (autosync != '0') {
@@ -927,13 +947,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     );
 
     assert(_videoController == null);
-
+    final initHwdec = _effectiveHwdec(superResolutionType.value);
+      
     _videoController = await VideoController.create(
       player,
       configuration: VideoControllerConfiguration(
-        enableHardwareAcceleration: hwdec != null,
+        enableHardwareAcceleration: initHwdec != null,
         androidAttachSurfaceAfterVideoParameters: false,
-        hwdec: hwdec,
+        hwdec: initHwdec,
       ),
     );
 
@@ -1229,6 +1250,21 @@ if (player == null) {
           _updatePlaybackState();
         }
       }),
+        stream.size.listen(((int, int) size) {
+            final vh = size.$2;
+            if (vh <= 0) return;
+final wasHighRes = _lastShaderHeight > 1080;
+final isHighRes = vh > 1080;
+     if (_lastShaderHeight == 0 || wasHighRes != isHighRes) {       
+        _lastShaderHeight = vh;
+          final type = superResolutionType.value;
+          if (type == SuperResolutionType.quality ||
+              type == SuperResolutionType.efficiency) {
+            setShader(type, player);
+          }
+        }
+      }),
+    
       if (kDebugMode)
         stream.log.listen(((PlayerLog log) {
           if (log.level == 'error' || log.level == 'fatal') {
