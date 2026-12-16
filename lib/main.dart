@@ -124,11 +124,12 @@ void main() async {
     DeviceUtils.exitApp();
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
+  final fileHandlerFuture = Pref.enableLog ? JsonFileHandler.init() : null;
   await Future.wait([
-    _initDownPath(),
     _initTmpPath(),
     CacheManager.ensureInitialized(),
     ?FontUtils.init(),
+    if (Pref.dynamicColor) MyApp.initPlatformState(),
   ]);
   Get
     ..lazyPut(AccountService.new)
@@ -161,6 +162,7 @@ void main() async {
       setupServiceLocator();
     }
     RequestUtils.syncHistoryStatus();
+    _initDownPath();
   });
 
   SmartDialog.config.toast = SmartConfigToast(displayType: .onlyRefresh);
@@ -195,10 +197,6 @@ void main() async {
     }
   }
 
-  if (Pref.dynamicColor) {
-    await MyApp.initPlatformState();
-  }
-
   if (Pref.enableLog) {
     // 异常捕获 logo记录
     final customParameters = {
@@ -209,7 +207,7 @@ void main() async {
       'Commit Hash': BuildConfig.commitHash,
       'MPV Api Version': 'lazy-init',
     };
-    final fileHandler = await JsonFileHandler.init();
+    final fileHandler = await fileHandlerFuture;
 
     Catcher2(
       [?fileHandler, const ConsoleHandler()],
