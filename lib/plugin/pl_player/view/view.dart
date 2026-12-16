@@ -1155,7 +1155,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     } else {
       type = DoubleTapType.right;
     }
-    plPlayerController.doubleTapFuc(type);
+    HapticFeedback.lightImpact();
+     plPlayerController.doubleTapFuc(type);
   }
 
   void _onTapUp(TapUpDetails details) {
@@ -1212,9 +1213,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               ? const Duration(milliseconds: 300)
               : null,
         )
-        ..onLongPressStart = ((_) =>
-            plPlayerController.setLongPressStatus(true))
-        ..onLongPressEnd = ((_) => plPlayerController.setLongPressStatus(false))
+        ..onLongPressStart = ((_) {
+            HapticFeedback.mediumImpact();
+            plPlayerController.setLongPressStatus(true);
+         })
+      ..onLongPressEnd = ((_) => plPlayerController.setLongPressStatus(false))
         ..onLongPressCancel = (() =>
             plPlayerController.setLongPressStatus(false));
   late final ImmediateTapGestureRecognizer _tapGestureRecognizer;
@@ -1745,7 +1748,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 }
                 return Offstage(
                   offstage: offstage,
-                  child: Stack(
+                  child:RepaintBoundary(child:  Stack(
                     clipBehavior: Clip.none,
                     alignment: Alignment.bottomCenter,
                     children: [
@@ -1797,7 +1800,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                             case final list?)
                           buildDmChart(primary, list, videoDetailController),
                     ],
-                  ),
+                  )),
                 );
               },
             ),
