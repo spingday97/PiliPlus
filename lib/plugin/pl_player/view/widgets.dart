@@ -205,6 +205,7 @@ Future<ui.Image?> _loadImg(String path) async {
 }
 
 class _VideoShotImageState extends State<VideoShotImage> {
+  static const int _maxPreviewCacheSize = 6;
   late Size _size;
   late Rect _srcRect;
   late Rect _dstRect;
@@ -265,18 +266,32 @@ class _VideoShotImageState extends State<VideoShotImage> {
     final url = widget.url;
     _image = widget.imageCache[url];
     if (_image != null) {
+      widget.imageCache.remove(url);
+      widget.imageCache[url] = _image;
       _initSizeIfNeeded();
     } else if (!widget.imageCache.containsKey(url)) {
       widget.imageCache[url] = null;
       _getImg(url).then((image) {
         if (image != null) {
           if (widget.isMounted()) {
+            if (mounted) {
+              _image = image;
+              _initSizeIfNeeded();
+              setState(() {});
+            }
+            widget.imageCache.remove(url);
             widget.imageCache[url] = image;
-          }
-          if (mounted) {
-            _image = image;
-            _initSizeIfNeeded();
-            setState(() {});
+            while (widget.imageCache.length > _maxPreviewCacheSize) {
+              final oldestKey = widget.imageCache.keys.first;
+              if (oldestKey == url) break;
+              final evicted = widget.imageCache.remove(oldestKey);
+              if (evicted != null && evicted != _image) {
+                evicted.dispose();
+              }
+            }
+          } else {
+            widget.imageCache.remove(url);
+            image.dispose();
           }
         } else {
           widget.imageCache.remove(url);
