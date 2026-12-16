@@ -102,7 +102,7 @@ flutter {
 }
 
 dependencies {
-    val media3Version = "1.4.1"
+    val media3Version = "1.9.4"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
 }
