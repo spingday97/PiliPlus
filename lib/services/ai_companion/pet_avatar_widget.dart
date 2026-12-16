@@ -62,16 +62,14 @@ class _PetAvatarWidgetState extends State<PetAvatarWidget> {
     if (!_precached) {
       _precached = true;
       AiAvatarThemeManager.init();
-      for (final mood in PetMood.values) {
         precacheImage(
           ResizeImage(
-            AssetImage(mood.assetPath),
+            AssetImage(PetMood.idle.assetPath),
             width: 200,
             height: 200,
           ),
           context,
         ).catchError((_) {});
-      }
     }
   }
 
