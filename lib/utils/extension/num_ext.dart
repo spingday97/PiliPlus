@@ -9,7 +9,8 @@ extension ImageExtension on num {
     if (this == 0) {
       return null;
     }
-    return (this * MediaQuery.devicePixelRatioOf(context)).round();
+    final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.5);
+    return (this * dpr).round();
   }
 
   String get formatSize {
