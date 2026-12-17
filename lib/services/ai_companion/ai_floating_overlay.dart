@@ -941,6 +941,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
   }
 
   void _snapToEdge(double screenWidth, double velocityX, {double? screenHeight, bool isFullScreen = false}) {
+    HapticFeedback.selectionClick();
     final centerX = _dx + _avatarSize / 2;
     final bool snapLeft = velocityX.abs() > 350
         ? velocityX < 0
@@ -1088,7 +1089,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
           }
 
           final avatarOpacity = shouldPeek
-              ? 0.85
+              ? (isFullScreenPlayer ? 0.32 : 0.82)
               : (lowPower ? 0.78 : 1.0);
 
           final bubbleOnLeft = !_snappedLeft;
