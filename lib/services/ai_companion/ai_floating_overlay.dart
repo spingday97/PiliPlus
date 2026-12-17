@@ -493,25 +493,38 @@ void openPanel() {
     if (rawDm.length < 6) return;
 
     try {
-      final summaryRes = await AiCompanionClient.summarizeDanmaku(
-        config: cfg,
-        recentDanmaku: rawDm,
-      );
-      if (!summaryRes.isHighlight || summaryRes.summary.isEmpty) return;
-      if (summaryRes.summary == _lastHighlightSig) return;
-      _lastHighlightSig = summaryRes.summary;
+      final sameModel =
+          cfg.primary.model.trim() == cfg.resolveSummary().model.trim();
+      String? dmSummary;
+      if (!sameModel) {
+        final summaryRes = await AiCompanionClient.summarizeDanmaku(
+          config: cfg,
+          recentDanmaku: rawDm,
+        );
+        if (!summaryRes.isHighlight || summaryRes.summary.isEmpty) return;
+        if (summaryRes.summary == _lastHighlightSig) return;
+        _lastHighlightSig = summaryRes.summary;
+        dmSummary = summaryRes.summary;
+      } else {
+        final sig = rawDm.take(6).join('|');
+        if (sig == _lastHighlightSig) return;
+        _lastHighlightSig = sig;
+      }
 
       busy.value = true;
       final sysPrompt = await AiContextBuilder.buildSystemPrompt(
         config: cfg,
-        danmakuSummaryOverride: summaryRes.summary,
+        danmakuSummaryOverride: dmSummary,
       );
       final res = await AiCompanionClient.chatCompletion(
         config: cfg,
         systemPrompt: sysPrompt,
         history: _recentHistory(),
-        userPrompt: '直播间刚刚出现高能弹幕，请你自然地主动吐槽或搭一句话（不超过2句）。',
+        userPrompt: sameModel
+            ? '看看最近30秒直播弹幕，如果确实有高能或有趣梗，请自然吐槽或搭一句话（不超过2句）；如果没有明显高能，回复里只写“SKIP”。'
+            : '直播间刚刚出现高能弹幕，请你自然地主动吐槽或搭一句话（不超过2句）。',
       );
+      if (sameModel && res.reply.trim().toUpperCase() == 'SKIP') return;
       triggerMood(PetMood.fromString(res.mood));
       messages.add(
         AiBubbleMessage(
