@@ -13,6 +13,10 @@ class DynamicAiTranslateBar extends StatefulWidget {
   static final RegExp _emojiTokenRe = RegExp(r'\[[^\]]+\]');
   static final RegExp _urlRe = RegExp(r'https?://\S+');
   static final RegExp _foreignRe = RegExp(r'[\u3040-\u30FF\uAC00-\uD7AF]|[A-Za-z]{4,}');
+  static final RegExp _cjkRe = RegExp(r'[\u4E00-\u9FFF]');
+  static final RegExp _jpKrRe = RegExp(r'[\u3040-\u30FF\uAC00-\uD7AF]');
+  static final RegExp _latinRe = RegExp(r'[A-Za-z]');
+  static final RegExp _replyPrefixRe = RegExp(r'^回复\s*@[^\s:：]+[:：]?\s*');
   static final RegExp _fenceStartRe = RegExp(r'^```[a-zA-Z]*\s*');
   static final RegExp _fenceEndRe = RegExp(r'\s*```$');
   final DynamicItemModel item;
@@ -74,11 +78,15 @@ class DynamicAiTranslateBar extends StatefulWidget {
   static bool shouldShowForText(String text, {bool isDetail = false}) {
     if (text.isEmpty) return false;
     if (isDetail) return true;
-    // Strip [emoji] tags and URLs before checking for foreign text
     final cleaned = text
+        .replaceFirst(_replyPrefixRe, '')
         .replaceAll(_emojiTokenRe, ' ')
         .replaceAll(_urlRe, ' ');
-    return _foreignRe.hasMatch(cleaned);
+    if (_jpKrRe.hasMatch(cleaned)) return true;
+    if (!_foreignRe.hasMatch(cleaned)) return false;
+    final cjkCount = _cjkRe.allMatches(cleaned).length;
+    final latinCount = _latinRe.allMatches(cleaned).length;
+    return cjkCount == 0 || latinCount > cjkCount * 2;
   }
 
   static String cleanTranslation(String raw) {
