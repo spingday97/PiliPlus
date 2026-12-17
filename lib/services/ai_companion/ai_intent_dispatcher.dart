@@ -3,7 +3,10 @@ import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/common/search/search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/services/ai_companion/ai_config.dart';
+import 'package:PiliPlus/services/ai_companion/ai_context_builder.dart';
+import 'package:PiliPlus/services/ai_companion/pet_memory_store.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -102,6 +105,7 @@ class AiIntentDispatcher {
           SmartDialog.showToast('未找到匹配视频：$keyword');
         }
         return null;
+
       case 'open_user':
         final directMid = int.tryParse(midStr);
         if (directMid != null && directMid > 0) {
@@ -171,6 +175,56 @@ class AiIntentDispatcher {
       case 'go_home':
         Get.until((route) => route.isFirst);
         return '已返回首页';
+
+      case 'seek_to':
+        final secRaw = (structured.params['seconds'] ?? structured.params['sec'] ?? '').trim();
+        final sec = double.tryParse(secRaw);
+        if (sec == null || sec < 0) return null;
+        final pc = PlPlayerController.instance;
+        if (pc == null) return '当前没有正在播放的视频';
+        await pc.seekTo(Duration(seconds: sec.round()));
+        return '已跳转到 ${sec.round()} 秒';
+
+      case 'set_speed':
+        final speedRaw = (structured.params['speed'] ?? '').trim();
+        final speed = double.tryParse(speedRaw);
+        if (speed == null || speed <= 0) return null;
+        final pc = PlPlayerController.instance;
+        if (pc == null) return '当前没有正在播放的视频';
+        final clamped = speed.clamp(0.25, 5.0).toDouble();
+        await pc.setPlaybackSpeed(clamped);
+        return '已将倍速调整为 ${clamped}x';
+
+      case 'toggle_danmaku':
+        final pc = PlPlayerController.instance;
+        if (pc == null) return '当前没有正在播放的视频';
+        final enabledRaw = (structured.params['enabled'] ?? '').trim().toLowerCase();
+        if (enabledRaw == 'true' || enabledRaw == '1' || enabledRaw == 'on') {
+          pc.enableShowDanmakuAdaptive.value = true;
+        } else if (enabledRaw == 'false' || enabledRaw == '0' || enabledRaw == 'off') {
+          pc.enableShowDanmakuAdaptive.value = false;
+        } else {
+          pc.enableShowDanmakuAdaptive.toggle();
+        }
+        return pc.enableShowDanmakuAdaptive.value ? '已开启弹幕' : '已关闭弹幕';
+
+      case 'toggle_audio_only':
+        final pc = PlPlayerController.instance;
+        if (pc == null) return '当前没有正在播放的视频';
+        pc.onlyPlayAudio.toggle();
+        return pc.onlyPlayAudio.value ? '已切换为仅听音频' : '已恢复视频画面';
+
+      case 'triple':
+        final page = AiPageContextTracker.current.value;
+        if (page?.onTripleAction == null) return '当前页面不支持一键三连';
+        await page!.onTripleAction!.call();
+        return '已为你执行一键三连';
+
+      case 'save_memory':
+        final fact = (structured.params['fact'] ?? structured.keyword).trim();
+        if (fact.isEmpty) return null;
+        await PetMemoryStore.addFact(fact);
+        return '已记住：$fact';
 
       case 'none':
       default:
