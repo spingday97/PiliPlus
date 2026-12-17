@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/cropped_image.dart';
+import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/gesture/immediate_tap_gesture_recognizer.dart';
@@ -1378,6 +1379,81 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       children: <Widget>[
         _videoWidget,
 
+        if (!isLive)
+          Obx(() {
+            if (!plPlayerController.onlyPlayAudio.value) {
+              return const SizedBox.shrink();
+            }
+            final coverUrl = videoDetailController.cover.value;
+            return Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: Alignment.center,
+                      radius: 0.9,
+                      colors: [
+                        primary.withValues(alpha: 0.24),
+                        const Color(0xFF0A0A0D),
+                        Colors.black,
+                      ],
+                      stops: const [0.0, 0.55, 1.0],
+                    ),
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: isFullScreen ? 156 : 108,
+                          height: isFullScreen ? 156 : 108,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF14151A),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: primary.withValues(alpha: 0.28),
+                                blurRadius: 24,
+                              ),
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: coverUrl.isNotEmpty
+                                ? NetworkImgLayer(
+                                    src: coverUrl,
+                                    width: isFullScreen ? 128 : 80,
+                                    height: isFullScreen ? 128 : 80,
+                                    type: .avatar,
+                                  )
+                                : const Icon(
+                                    Icons.headphones_rounded,
+                                    color: Colors.white70,
+                                    size: 38,
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          '纯音频听播中',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.78),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
         if (widget.danmuWidget case final danmaku?)
           Positioned.fill(top: 4, child: danmaku),
 
