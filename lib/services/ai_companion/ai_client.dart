@@ -218,6 +218,7 @@ class AiCompanionClient {
       'model': endpoint.model.trim(),
       'messages': messages,
       'temperature': temperature,
+      'max_tokens': jsonMode ? 384 : 512,
     };
     if (disableThinking && _isVolcengineArk(endpoint)) {
       body['thinking'] = const {'type': 'disabled'};
@@ -240,8 +241,13 @@ class AiCompanionClient {
         ),
       );
     } on DioException catch (e) {
-      if (jsonMode && e.response?.statusCode == 400) {
-        body.remove('response_format');
+      if (e.response?.statusCode == 400 &&
+          (jsonMode || body.containsKey('thinking'))) {
+        if (jsonMode) body.remove('response_format');
+        if (body.containsKey('thinking')) {
+          body.remove('thinking');
+          body['reasoning_effort'] = 'none';
+        }
         resp = await dio.post(
           _endpointUrl(endpoint.baseUrl),
           data: body,
