@@ -1256,6 +1256,7 @@ class HeaderControlState extends State<HeaderControl>
   double get subtitleStrokeWidth => plPlayerController.subtitleStrokeWidth;
   int get subtitleFontWeight => plPlayerController.subtitleFontWeight;
 
+double get subtitleDelay => plPlayerController.subtitleDelay;
   /// 字幕设置
   void showSetSubtitle() {
     showBottomSheet(
@@ -1274,7 +1275,11 @@ class HeaderControlState extends State<HeaderControl>
           inactiveTrackColor: theme.colorScheme.onInverseSurface,
           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.0),
         );
-
+        void updateSubtitleDelay(double val) {
+            plPlayerController.setSubtitleDelay(val.toPrecision(1));
+setState(() {});
+        }
+          
         void updateStrokeWidth(double val) {
           plPlayerController
             ..subtitleStrokeWidth = val
@@ -1475,6 +1480,26 @@ class HeaderControlState extends State<HeaderControl>
                         onChanged: updateOpacity,
                       ),
                     ),
+Row(
+mainAxisAlignment: MainAxisAlignment.spaceBetween,
+children: [
+Text(
+'字幕时间偏移 ${subtitleDelay >= 0 ? '+' : ''}${subtitleDelay.toStringAsFixed(1)}s',
+),
+resetBtn(theme, '0.0s', () => updateSubtitleDelay(0.0)),
+],
+),
+Padding(
+padding: sliderPadding,
+child: Slider(
+min: -10.0,
+max: 10.0,
+divisions: 200,
+value: subtitleDelay.clamp(-10.0, 10.0),
+label: '${subtitleDelay >= 0 ? '+' : ''}${subtitleDelay.toStringAsFixed(1)}s',
+onChanged: updateSubtitleDelay,
+),
+),
                   ],
                 ),
               ),
