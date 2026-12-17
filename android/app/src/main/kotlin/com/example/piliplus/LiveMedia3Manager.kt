@@ -119,6 +119,7 @@ class LiveMedia3Manager(
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttrs, true)
             .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
         exo.setVideoSurface(surf)
