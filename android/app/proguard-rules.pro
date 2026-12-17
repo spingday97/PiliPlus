@@ -6,3 +6,4 @@
 -dontwarn javax.annotation.**
 -dontwarn org.checkerframework.**
 -dontwarn com.google.errorprone.**
+-dontwarn com.google.android.play.core.**
