@@ -127,6 +127,15 @@ class VideoCardV extends StatelessWidget {
                           videoItem.duration,
                         ),
                       ),
+                    if (videoItem case final RcmdVideoItemAppModel appItem
+                        when appItem.uri?.isVerticalFromUri == true)
+                      const PBadge(
+                        top: 6,
+                        right: 7,
+                        size: .small,
+                        type: .gray,
+                        text: '竖屏',
+                      ),
                   ],
                 );
               },
