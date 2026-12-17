@@ -607,7 +607,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             },
             body: MiniScaffold(
               key: videoDetailController.childKey,
-              body: Column(
+              body: DecoratedBox(
+                decoration: colorScheme.isDark
+                    ? BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0, -1.15),
+                          radius: 0.95,
+                          colors: [
+                            colorScheme.primary.withValues(alpha: 0.16),
+                            Colors.transparent,
+                          ],
+                          stops: const [0.0, 0.55],
+                        ),
+                      )
+                    : const BoxDecoration(),
+                child: Column(
                 children: [
                   buildTabBar(onTap: videoDetailController.animToTop),
                   Expanded(
@@ -623,6 +637,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           ),
