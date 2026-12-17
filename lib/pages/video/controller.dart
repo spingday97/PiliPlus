@@ -857,8 +857,45 @@ class VideoDetailController extends GetxController
         _playUrlCache.remove(_playUrlCache.keys.first);
       }
       _playUrlCache[key] = (at: DateTime.now(), res: res);
+      _prefetchNextPart(quality);
     }
     return res;
+  }
+
+  void _prefetchNextPart(int quality) {
+    if (!isUgc) return;
+    Future.delayed(const Duration(seconds: 8), () async {
+      if (isClosed) return;
+      try {
+        final pages = ugcIntroCtr.videoDetail.value.pages;
+        if (pages == null || pages.length <= 1) return;
+        final idx = pages.indexWhere((e) => e.cid == cid.value);
+        if (idx < 0 || idx + 1 >= pages.length) return;
+        final nextCid = pages[idx + 1].cid;
+        if (nextCid == null) return;
+        final nextKey = '${bvid}_${nextCid}_${quality}_${currLang.value ?? ''}';
+        final cached = _playUrlCache[nextKey];
+        if (cached != null &&
+            DateTime.now().difference(cached.at) < _playUrlCacheTtl) {
+          return;
+        }
+        final nextRes = await VideoHttp.videoUrl(
+          cid: nextCid,
+          bvid: bvid,
+          qn: quality,
+          tryLook: plPlayerController.tryLook,
+          videoType: _actualVideoType ?? videoType,
+          language: currLang.value,
+          voiceBalance: plPlayerController.enableAudioNormalization,
+        );
+        if (nextRes is Success<PlayUrlModel>) {
+          if (_playUrlCache.length >= 8) {
+            _playUrlCache.remove(_playUrlCache.keys.first);
+          }
+          _playUrlCache[nextKey] = (at: DateTime.now(), res: nextRes);
+        }
+      } catch (_) {}
+    });
   }
 
   Future<void> _supplementVideoQualities() async {
