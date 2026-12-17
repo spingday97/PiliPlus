@@ -456,7 +456,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   double subtitleDelay = 0.0;
     void setSubtitleDelay(double val) {
         subtitleDelay = val;
-        if (_videoPlayerController?.platform case final NativePlayer player) {
+        if (_videoPlayerController case final NativePlayer player) {
             player.setProperty('sub-delay', val.toStringAsFixed(1));
         }
     }
@@ -1765,7 +1765,7 @@ final isHighRes = vh > 1080;
   }) {
     if (isLive ||
         !enableHeart ||
-        progress == 0 ||
+        (progress < 2 && type != .completed) ||
         (playerStatus.isPaused && !isManual)) {
       return null;
     }
