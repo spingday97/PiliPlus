@@ -63,6 +63,7 @@ class NetworkImgLayer extends StatelessWidget {
     } else {
       memCacheHeight = height.cacheSize(context);
     }
+final imgFilterQuality = (width >= 260 || height >= 180) ? FilterQuality.medium : FilterQuality.low;
     return CachedNetworkImage(
       gaplessPlayback: true,
       imageUrl: ImageUtils.thumbnailUrl(src, quality),
@@ -74,7 +75,7 @@ class NetworkImgLayer extends StatelessWidget {
       alignment: alignment,
       fadeOutDuration: Pref.uiMicroAnimations ? fadeOutDuration : Duration.zero,
       fadeInDuration: Pref.uiMicroAnimations ? fadeInDuration : Duration.zero,
-      filterQuality: FilterQuality.low,
+      filterQuality: imgFilterQuality,
       imageBuilder: isEmote
           ? null
           : (_, imageProvider) => DecoratedBox(
@@ -85,7 +86,7 @@ class NetworkImgLayer extends StatelessWidget {
                   image: imageProvider,
                   fit: fit,
                   alignment: alignment,
-                  filterQuality: FilterQuality.low,
+                  filterQuality: imgFilterQuality,
                   colorFilter: reduce && reduceLuxColor != null
                       ? ColorFilter.mode(reduceLuxColor!, BlendMode.modulate)
                       : null,
