@@ -1,3 +1,5 @@
+import 'dart:async' show Completer;
+import 'dart:io' show HttpClient;
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
@@ -102,6 +104,88 @@ abstract final class VideoUtils {
         : Uri.parse(mcdnUpgcxcode)
               .replace(host: defaultCDNService.host ?? CDNService.ali.host)
               .toString();
+  }
+  static String? _cachedBestHost;
+  static DateTime? _cachedBestHostAt;
+    static const _probeCacheTtl = Duration(minutes: 15);
+
+  static Future<String> resolveFastestCdnUrl(
+    Iterable<String> urls, {
+    CDNService? defaultCDNService,
+    bool isAudio = false,
+  }) async {
+    final fallback = getCdnUrl(
+      urls,
+      defaultCDNService: defaultCDNService,
+      isAudio: isAudio,
+    );
+    final effectiveCdn = defaultCDNService ?? cdnService;
+    if (effectiveCdn != CDNService.baseUrl &&
+        effectiveCdn != CDNService.backupUrl) {
+      return fallback;
+    }
+
+    final candidates = <String>[];
+    final seenHosts = <String>{};
+    for (final u in urls) {
+      final host = Uri.tryParse(u)?.host;
+      if (host != null && host.isNotEmpty && seenHosts.add(host)) {
+        candidates.add(u);
+        if (candidates.length >= 3) break;
+      }
+    }
+    if (candidates.length < 2) return fallback;
+
+    final now = DateTime.now();
+    if (_cachedBestHost != null &&
+        _cachedBestHostAt != null &&
+        now.difference(_cachedBestHostAt!) < _probeCacheTtl) {
+      for (final u in candidates) {
+        if (Uri.tryParse(u)?.host == _cachedBestHost) {
+          return u;
+        }
+      }
+    }
+
+    final completer = Completer<String>();
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(milliseconds: 500);
+    int remaining = candidates.length;
+
+    for (final url in candidates) {
+      () async {
+        try {
+          final req = await client
+              .headUrl(Uri.parse(url))
+              .timeout(const Duration(milliseconds: 550));
+          req.headers.set('Referer', 'https://www.bilibili.com');
+          final res = await req.close().timeout(
+            const Duration(milliseconds: 550),
+          );
+          await res.drain<void>().catchError((_) {});
+          if (res.statusCode < 400 && !completer.isCompleted) {
+            _cachedBestHost = Uri.tryParse(url)?.host;
+            _cachedBestHostAt = DateTime.now();
+            completer.complete(url);
+          }
+        } catch (_) {
+        } finally {
+          remaining--;
+          if (remaining == 0 && !completer.isCompleted) {
+            completer.complete(fallback);
+          }
+        }
+      }();
+    }
+
+    try {
+      return await completer.future.timeout(
+        const Duration(milliseconds: 600),
+        onTimeout: () => fallback,
+      );
+    } finally {
+      client.close(force: true);
+    }
   }
 
   static String getLiveCdnUrl(CodecItem e, {int index = 0}) {
