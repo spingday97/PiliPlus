@@ -830,8 +830,18 @@ class VideoDetailController extends GetxController
     queryVideoUrl(fromReset: true);
   }
 
-  Future<LoadingState<PlayUrlModel>> _getVideoUrl(int quality) {
-    return VideoHttp.videoUrl(
+  static final Map<String, ({DateTime at, LoadingState<PlayUrlModel> res})>
+  _playUrlCache = {};
+  static const _playUrlCacheTtl = Duration(minutes: 2);
+
+  Future<LoadingState<PlayUrlModel>> _getVideoUrl(int quality) async {
+    final key = '${bvid}_${cid.value}_${quality}_${currLang.value ?? ''}';
+    final cached = _playUrlCache[key];
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < _playUrlCacheTtl) {
+      return cached.res;
+    }
+    final res = await VideoHttp.videoUrl(
       cid: cid.value,
       bvid: bvid,
       qn: quality,
@@ -842,6 +852,13 @@ class VideoDetailController extends GetxController
       language: currLang.value,
       voiceBalance: plPlayerController.enableAudioNormalization,
     );
+    if (res is Success<PlayUrlModel>) {
+      if (_playUrlCache.length >= 8) {
+        _playUrlCache.remove(_playUrlCache.keys.first);
+      }
+      _playUrlCache[key] = (at: DateTime.now(), res: res);
+    }
+    return res;
   }
 
   Future<void> _supplementVideoQualities() async {
