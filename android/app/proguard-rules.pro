@@ -1,2 +1,8 @@
--keep class com.example.piliplus.AndroidHelper { public *; }
--keep class com.example.piliplus.AndroidHelper$ToDart { public *; }
+-keep class com.example.piliplus.** { *; }
+-keep class androidx.media3.** { *; }
+-keep class io.flutter.** { *; }
+-keep class com.alexmercerind.** { *; }
+-keep class org.mpv.** { *; }
+-dontwarn javax.annotation.**
+-dontwarn org.checkerframework.**
+-dontwarn com.google.errorprone.**
