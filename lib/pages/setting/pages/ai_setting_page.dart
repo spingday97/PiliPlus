@@ -135,13 +135,13 @@ class _AiSettingPageState extends State<AiSettingPage> {
   void _applyArkPreset() {
     setState(() {
       _primaryUrl.text = 'https://ark.cn-beijing.volces.com/api/v3';
-      _primaryModel.text = 'doubao-1-5-pro-32k-250115';
-      _fallbackUrl.text = 'https://open.bigmodel.cn/api/paas/v4';
-      _fallbackModel.text = 'glm-4.7-flash';
-      _visionUrl.text = 'https://open.bigmodel.cn/api/paas/v4';
-      _visionModel.text = 'glm-4.1v-thinking-flash';
-      _summaryUrl.text = 'https://api.siliconflow.cn/v1';
-      _summaryModel.text = 'Qwen/Qwen3-8B';
+      _primaryModel.text = 'doubao-seed-evolving';
+      _fallbackUrl.text = 'https://ark.cn-beijing.volces.com/api/v3';
+      _fallbackModel.text = 'doubao-seed-evolving';
+      _visionUrl.text = 'https://ark.cn-beijing.volces.com/api/v3';
+      _visionModel.text = 'doubao-seed-evolving';
+      _summaryUrl.text = 'https://ark.cn-beijing.volces.com/api/v3';
+      _summaryModel.text = 'doubao-seed-evolving';
     });
     _save(toast: true);
   }
