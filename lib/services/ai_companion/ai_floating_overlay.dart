@@ -345,7 +345,8 @@ Future<void> generateSummaryNotes() async {
   } catch (e) {
     messages.add(AiBubbleMessage(role: 'assistant', text: '$e'));
   } finally { busy.value = false; }
-}
+}  Future<void> generateCatchUp() async { if (busy.value) return; touchInteraction(); final cfg = AiCompanionStorage.configNotifier.value; if (!cfg.isReady) { SmartDialog.showToast('请先填写 API Key'); Get.toNamed('/aiSetting'); return; } final page = AiPageContextTracker.current.value; if (page == null || (page.kind != AiPageKind.video && page.kind != AiPageKind.live)) { SmartDialog.showToast('请在视频或直播播放页使用「刚发生啥了」'); return; } busy.value = true; messages.add(const AiBubbleMessage(role: 'user', text: '刚刚发生了啥？')); try { final sys = await AiContextBuilder.buildSystemPrompt(config: cfg, includeSubtitles: page.kind == AiPageKind.video); final prompt = page.kind == AiPageKind.live ? '结合最近30秒直播弹幕与近1分钟直播滚动记录，用不超过3句话简洁总结刚刚发生了啥，没有足够信息请如实说明严禁编造。' : '结合视频已看剧情时间轴或字幕，用不超过3句话简洁总结刚刚发生了啥，没有足够信息请如实说明严禁编造。'; final res = await AiCompanionClient.chatCompletion(config: cfg, systemPrompt: sys, history: const [], userPrompt: prompt); triggerMood(PetMood.fromString(res.mood)); messages.add(AiBubbleMessage(role: 'assistant', text: res.reply, badge: '刚发生啥了')); } catch (e) { messages.add(AiBubbleMessage(role: 'assistant', text: '$e')); } finally { busy.value = false; } }
+  
 
 void startDrag() {
     touchInteraction();
@@ -840,7 +841,7 @@ void openPanel() {
     }
     final page = AiPageContextTracker.current.value;
     if (page?.captureFrame == null) {
-      SmartDialog.showToast('请在视频或直播播放页长按或点击「看一眼画面」');
+      SmartDialog.showToast('请在视频或直播播放页长按或点击「」');
       return;
     }
 
@@ -1362,6 +1363,7 @@ class _AiCompanionOverlayState extends State<AiCompanionOverlay>
                     ),
                   ),
                   const SizedBox(width: 6),
+Obx(() { final p = AiPageContextTracker.current.value; if (p == null || (p.kind != AiPageKind.video && p.kind != AiPageKind.live)) return const SizedBox.shrink(); return Row(mainAxisSize: MainAxisSize.min, children: [InkWell(borderRadius: BorderRadius.circular(14), onTap: () async { await ctrl.generateCatchUp(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: const Color(0x33F59E0B), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x66F59E0B))), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.history_rounded, size: 14, color: Colors.white), SizedBox(width: 4), Text('刚发生啥了', style: TextStyle(color: Colors.white, fontSize: 11.5))]))), const SizedBox(width: 6)]); }),
                   Obx(() { final deep = ctrl.deepWatchMode.value; return InkWell(borderRadius: BorderRadius.circular(12), onTap: () => ctrl.setDeepWatchMode(!deep), child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: deep ? const Color(0x55FB7299) : const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)), child: Text(deep ? '深度看片' : '极速模式', style: const TextStyle(color: Colors.white, fontSize: 11)))); }),
                   const SizedBox(width: 6),
                   Obx(() { final p = AiPageContextTracker.current.value; if (p?.kind != AiPageKind.video) return const SizedBox.shrink(); final isLong = (p?.durationSecondsProvider?.call() ?? 0) >= 600; return Row(mainAxisSize: MainAxisSize.min, children: [InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateSummaryNotes(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: isLong ? const Color(0x55FB7299) : const Color(0x33A78BFA), borderRadius: BorderRadius.circular(12)), child: Text(isLong ? '✨省流笔记' : '省流笔记', style: const TextStyle(color: Colors.white, fontSize: 11)))), const SizedBox(width: 6), InkWell(borderRadius: BorderRadius.circular(12), onTap: () async { await ctrl.generateReplyInsights(); _scrollBottom(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0x3334D399), borderRadius: BorderRadius.circular(12)), child: const Text('热评避坑', style: TextStyle(color: Colors.white, fontSize: 11))))]); }),
