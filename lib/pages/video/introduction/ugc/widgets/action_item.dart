@@ -4,6 +4,7 @@ import 'package:PiliPlus/utils/neu_style.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 class ActionItem extends StatelessWidget {
   const ActionItem({
@@ -93,12 +94,22 @@ class ActionItem extends StatelessWidget {
       type: .transparency,
       child: InkWell(
         borderRadius: const .all(.circular(6)),
-        onTap: _isThumbsUp ? null : onTap,
+        onTap: _isThumbsUp || onTap == null
+            ? null
+            : () {
+                HapticFeedback.lightImpact();
+                onTap!();
+              },
         onLongPress: _isThumbsUp ? null : onLongPress,
         onSecondaryTap: PlatformUtils.isMobile || _isThumbsUp
             ? null
             : onLongPress,
-        onTapDown: _isThumbsUp ? (_) => onStartTriple!() : null,
+        onTapDown: _isThumbsUp
+            ? (_) {
+                HapticFeedback.lightImpact();
+                onStartTriple!();
+              }
+            : null,
         onTapUp: _isThumbsUp ? (_) => onCancelTriple!(true) : null,
         onTapCancel: _isThumbsUp ? onCancelTriple : null,
         child: expand
