@@ -98,15 +98,27 @@ class AiContextBuilder {
     if (mem.isNotEmpty) sb.writeln('\n【搭子的长期记忆（可自然玩梗）】\n$mem');
 
     final page = AiPageContextTracker.current.value;
-    sb.writeln('\n【当前页面实时状态】');
-    if (page == null) {
-      sb.writeln('普通浏览页');
-    } else if (page.kind == AiPageKind.live) {
-      sb.writeln('直播间 | 房间号:${page.roomId ?? ""} | 主播:${page.author} | 标题:${page.title}');
-    } else {
-      final sec = page.positionSecondsProvider?.call() ?? 0;
-      final dur = page.durationSecondsProvider?.call() ?? 0;
-      sb.writeln('视频(${config.deepWatchMode ? "深度看片" : "极速模式"}) | BV:${page.bvid ?? ""} | UP:${page.author} | 标题:${page.title} | 进度:${sec ~/ 60}:${(sec % 60).toString().padLeft(2, "0")}/${dur ~/ 60}:${(dur % 60).toString().padLeft(2, "0")}'); if (page.desc.isNotEmpty) sb.writeln('视频简介：${page.desc.length > 400 ? page.desc.substring(0, 400) : page.desc}');
+    if (page != null && page.kind == AiPageKind.video) {
+      sb.writeln('\n【当前视频信息】\n模式:${config.deepWatchMode ? "深度看片" : "极速模式"} | BV:${page.bvid ?? ""} | UP:${page.author} | 标题:${page.title}');
+      if (page.desc.isNotEmpty) {
+        sb.writeln('视频简介：${page.desc.length > 400 ? page.desc.substring(0, 400) : page.desc}');
+      }
+      if (includeSubtitles && page.subtitleTextProvider != null) {
+        try {
+          final sub = await page.subtitleTextProvider!.call();
+          if (sub.trim().isNotEmpty) {
+            sb.writeln('\n【视频原生字幕】\n${sub.length > 5200 ? sub.substring(0, 5200) : sub}');
+          }
+        } catch (_) {}
+      }
+      if (includeReplies && page.topRepliesProvider != null) {
+        final reps = page.topRepliesProvider!.call();
+        if (reps.isNotEmpty) {
+          sb.writeln('\n【评论区热评节选（供避坑与勘误参考）】\n${reps.take(15).map((e) => '- $e').join('\n')}');
+        }
+      }
+    } else if (page != null && page.kind == AiPageKind.live) {
+      sb.writeln('\n【当前直播间】\n房间号:${page.roomId ?? ""} | 主播:${page.author} | 标题:${page.title}');
     }
 
     final follows = await _getFollowedLiveList();
@@ -117,25 +129,22 @@ class AiContextBuilder {
       }
     }
 
-    if (page != null && page.kind == AiPageKind.video) {
-      if (includeSubtitles && page.subtitleTextProvider != null) {
-        try {
-          final sub = await page.subtitleTextProvider!.call();
-          if (sub.trim().isNotEmpty) {
-            sb.writeln('\n【视频原生字幕】\n${sub.length > 5200 ? sub.substring(0, 5200) : sub}');
-          }
-        } catch (_) {}
-      }
-      if (includeReplies && page.topRepliesProvider != null) { final reps = page.topRepliesProvider!.call(); if (reps.isNotEmpty) { sb.writeln('\n【评论区热评节选（供避坑与勘误参考）】\n${reps.take(15).map((e) => '- $e').join('\n')}'); } }
-      final tl = WatchMemoryRecorder.instance.buildVodTimelineContext();
-      if (tl.isNotEmpty) sb.writeln('\n【视频已看剧情时间轴】\n$tl');
-    } else if (page != null && page.kind == AiPageKind.live) {
+    sb.writeln('\n【当前页面实时状态】');
+    if (page == null) {
+      sb.writeln('普通浏览页');
+    } else if (page.kind == AiPageKind.live) {
       final dm = (danmakuSummaryOverride != null && danmakuSummaryOverride.trim().isNotEmpty)
           ? danmakuSummaryOverride.trim()
           : compressDanmakuLocal(page.recentDanmakuProvider?.call() ?? const []);
-      if (dm.isNotEmpty) sb.writeln('\n【最近30秒直播弹幕】\n$dm');
+      if (dm.isNotEmpty) sb.writeln('【最近30秒直播弹幕】\n$dm');
       final roll = WatchMemoryRecorder.instance.buildLiveRollingContext();
-      if (roll.isNotEmpty) sb.writeln('\n【近1分钟直播滚动记录】\n$roll');
+      if (roll.isNotEmpty) sb.writeln('【近1分钟直播滚动记录】\n$roll');
+    } else {
+      final sec = page.positionSecondsProvider?.call() ?? 0;
+      final dur = page.durationSecondsProvider?.call() ?? 0;
+      sb.writeln('当前播放进度:${sec ~/ 60}:${(sec % 60).toString().padLeft(2, "0")}/${dur ~/ 60}:${(dur % 60).toString().padLeft(2, "0")}');
+      final tl = WatchMemoryRecorder.instance.buildVodTimelineContext();
+      if (tl.isNotEmpty) sb.writeln('【视频已看剧情时间轴】\n$tl');
     }
     return sb.toString();
   }
