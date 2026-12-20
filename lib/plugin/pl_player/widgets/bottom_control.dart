@@ -164,7 +164,7 @@ class BottomControl extends StatelessWidget {
                     if (Pref.appleStyleUi && controller.isSeeking.value)
                       Builder(
                         builder: (context) {
-                          final totalSec = controller.duration.value.inSeconds;
+                          final totalSec = controller.duration.value;
                           final targetSec = controller.seekPosition.value;
                           final curSec = controller.position.value;
                           final ratio = totalSec > 0
